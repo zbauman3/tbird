@@ -40,6 +40,24 @@ If a user would expect a feature or action to work, it should work, and it shoul
 
 **Caveat:** small, expected behaviors can simply be added. Confirm large-scale features with the project owner before adding them.
 
+## Tech stack
+
+- **Platform:** macOS 27.3 or later
+- **Language:** Swift 6
+- **UI:** AppKit for document windows and the text editor (`NSDocument`, TextKit 2), SwiftUI for panels and settings
+- **Project:** a standard Xcode project with a local Swift package, and no third-party project tools
+
+## Project structure
+
+A thin app target sits on top of a local Swift package. Each module has its own test target.
+
+- `EditorCore`: document model and editing commands, with no UI
+- `EditorUI`: text view, toolbar, and menus
+- `Speech`: audio in, text out, behind a protocol so engines can be swapped
+- `VoiceCommands`: turns speech into editing commands
+
+**Key rule:** menus, shortcuts, and voice all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
+
 ## Workflow
 
 - Commit each distinct piece of work separately.
