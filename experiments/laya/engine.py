@@ -40,7 +40,8 @@ class LayaEngine:
         self.classify("select the last word")  # The first call is slow, so get it out of the way.
 
     def _ask(self, text, questions, steps):
-        answers = self.agent.predict(text, questions)["answers"]
+        # Labeling the text as a voice command is far more accurate than passing it bare.
+        answers = self.agent.predict({"voice_command": text}, questions)["answers"]
         choices = {}
         for name in questions:
             ranked = sorted(answers[name]["probabilities"].items(), key=lambda pair: -pair[1])
