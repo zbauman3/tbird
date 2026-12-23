@@ -8,7 +8,7 @@ A place to collect features and ideas before they are explored. When we want to 
 
 ## Voice
 
-- Dictation (voice-to-text)
+- Dictation (speech-to-text)
 - Voice controls as rich and full-featured as the GUI
 
 ## Reusable foundations

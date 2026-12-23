@@ -7,7 +7,7 @@ tbird is a native macOS writing environment built around voice. It is designed f
 It has two layers:
 
 1. **Rich text editor:** a full-fledged editor with a core feature set very similar to Google Docs.
-2. **Voice:** dictation and voice controls layered on top of the editor, just as rich and full-featured as the GUI.
+2. **Voice:** speech-to-text dictation and voice controls layered on top of the editor, just as rich and full-featured as the GUI.
 
 Where practical, keep the underlying pieces generic so their concepts can be reused in other projects.
 

@@ -12,7 +12,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ## Future decisions
 
-- [ ] Should tbird also read text aloud (text-to-speech), in addition to dictation and voice controls?
+_None yet._
 
 ## In-progress research and ideas
 
