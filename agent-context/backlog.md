@@ -19,14 +19,9 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ## In-progress research and ideas
 
-### Write mode and edit mode
+### Mapping speech to commands in edit mode
 
-The user can switch between two voice modes:
-
-- **Write mode:** speech is dictated into the document.
-- **Edit mode:** speech is treated as commands that trigger editor functionality.
-
-Edit mode accepts natural language, so we need a cheap, local way to map speech onto the editor's commands. For example, "Select the last sentence. Delete." becomes:
+Voice input has a write mode and an edit mode (see ADR-0005 in [adr.md](adr.md)). Edit mode accepts natural language, so we need a cheap, local way to map speech onto the editor's commands. For example, "Select the last sentence. Delete." becomes:
 
 1. Selection: from the cursor back one sentence
 2. Backspace

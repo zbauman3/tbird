@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0005: Separate voice input into write mode and edit mode
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Speech can be text for the document or an instruction to the editor, and the app needs to know which one the user means.
+
+**Decision:** Voice input has two modes that the user switches between. In write mode, speech is dictated into the document. In edit mode, speech is treated as natural-language commands that trigger editor functionality.
+
+**Consequences:** Dictated words are not mistaken for commands, and the reverse. The user needs an easy way to switch modes and to tell which one is active. How to switch, and how to map speech to commands, are still open in the [backlog](backlog.md).
+
 ## ADR-0004: Keep project guidance in AGENTS.md
 
 - **Date:** 2026-12-23
