@@ -1,6 +1,6 @@
 # tbird
 
-A short description of what tbird is.
+A native macOS writing environment that pairs a full-featured rich text editor with equally capable voice controls, designed for people who find typing difficult.
 
 ## Getting started
 
