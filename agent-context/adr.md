@@ -17,6 +17,28 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0007: Make edit mode modal, with commands built from small steps
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Mapping a whole phrase to one finished command in a single go is the hardest version of the problem. Editing breaks down naturally: first choose the text, then act on it.
+
+**Decision:** Edit mode is modal: the current state determines what the user can do next. The user selects first, which leads to a state for acting on that selection, such as highlight, delete, or replace. A decision tree describes the states and the choices in each one. One phrase can move through several states, using several model calls if needed. For example, "bold the last word" becomes "select the last word", then "bold the selection".
+
+**Consequences:** The model can choose from only the options that make sense in the current state. Each step is a small `EditorCore` command that can be tested, shown, and undone on its own, and the user can see the selection before anything changes. The app must always show which state it is in and offer an easy way out. More steps can mean more model calls, at about 50 ms each in the prototype.
+
+## ADR-0006: Use Laya to turn speech into edit mode commands
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Edit mode needs a cheap, fast, local way to map natural language onto the editor's commands. A prototype on the `explore/laya-poc` branch tested Laya, a small open decision model (Apache 2.0, 421M parameters). See [explorations.md](explorations.md).
+
+**Decision:** Use Laya, fine-tuned on our own commands, to choose branches of the command tree.
+
+**Consequences:** Classification stays on the Mac. We need to maintain training data and retrain when the command tree changes. Laya only picks from options, so free text needs another approach. It also makes some confident mistakes, so the app must ask when unsure and make undo easy. Running it natively in Swift is not yet proven.
+
 ## ADR-0005: Separate voice input into write mode and edit mode
 
 - **Date:** 2026-12-23

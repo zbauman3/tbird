@@ -94,6 +94,7 @@ Planning documents live in `agent-context/`. Read the relevant ones before start
 
 - [features.md](agent-context/features.md): features and ideas that have not been explored yet.
 - [backlog.md](agent-context/backlog.md): future work, open decisions, and research in progress.
+- [explorations.md](agent-context/explorations.md): findings from experiments and prototypes.
 - [adr.md](agent-context/adr.md): completed work and settled decisions.
 
 Items move from features to backlog when we start exploring them, then from backlog to ADR once completed or decided.

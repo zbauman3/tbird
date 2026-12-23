@@ -4,3 +4,8 @@
 DerivedData/
 build/
 xcuserdata/
+
+# Local files left behind by exploration branches
+experiments/*/.venv/
+experiments/*/models/
+__pycache__/
