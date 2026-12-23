@@ -40,6 +40,12 @@ If a user would expect a feature or action to work, it should work, and it shoul
 
 **Caveat:** small, expected behaviors can simply be added. Confirm large-scale features with the project owner before adding them.
 
+## Workflow
+
+- Commit each distinct piece of work separately.
+- Work directly on `main` for most work that is meant to be kept.
+- Use a branch for large, exploratory pieces of work.
+
 ## Project context
 
 Planning documents live in `agent-context/`. Read the relevant ones before starting work, and keep them up to date:
