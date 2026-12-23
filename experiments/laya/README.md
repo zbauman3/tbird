@@ -39,6 +39,8 @@ Share of phrases where the whole command was right:
 
 **How far to trust these numbers:** the same author (Claude) wrote every phrase and the training templates, and the phrases are typed text, not real speech. The first run's mistakes on `test.txt` and `fresh.txt` guided the second run, so only `final.txt` is a clean score for the final model. Phrases from the person who will use the app are the real test.
 
+To score each question in the tree separately, run `.venv/bin/python steps.py`.
+
 ## Where it fails
 
 - **Commands outside the tree:** "replace banana with apple" became "delete word" at 76%. "Other" does not reliably catch commands the tree lacks.

@@ -26,14 +26,12 @@ Voice input has a write mode and an edit mode (see ADR-0005 in [adr.md](adr.md))
 1. Selection: from the cursor back one sentence
 2. Backspace
 
-**Current plan:** use a small, fast decision model that works in two stages:
-
-1. Parse the speech into high-level commands, such as select, delete, or format.
-2. Walk the tree of commands under each one, such as the selection range or bold text.
+**Current plan:** use a fine-tuned Laya model (ADR-0006) to walk a modal decision tree (ADR-0007). Select first, then act on the selection. Findings so far are in [explorations.md](explorations.md).
 
 **Open questions:**
 
-- [ ] Which decision model should we use? "Laya" is the leading candidate. A [prototype](../experiments/laya/README.md) got 94% of 50 unseen typed phrases fully right after fine-tuning, against 78% untrained and 74% for keyword matching, at about 95 ms per command.
+- [ ] What states does edit mode have, what can the user do in each one, and how do they move between them or back out?
+- [ ] Does offering Laya only the actions available in the current state make choosing the action more accurate?
 - [ ] How does it do on real phrases and real transcribed speech from the person who will use it?
 - [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
 - [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
