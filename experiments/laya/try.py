@@ -12,7 +12,7 @@ from tree import render
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--model", default="models/tuned" if os.path.exists("models/tuned/model.safetensors") else "models/base")
-parser.add_argument("--threshold", type=float, default=0.6, help="below this confidence, the app would ask")
+parser.add_argument("--threshold", type=float, default=0.8, help="below this confidence, the app would ask")
 args = parser.parse_args()
 
 print(f"Loading {args.model}...")

@@ -33,5 +33,10 @@ Voice input has a write mode and an edit mode (see ADR-0005 in [adr.md](adr.md))
 
 **Open questions:**
 
-- [ ] Which decision model should we use? "Laya" is the leading candidate.
+- [ ] Which decision model should we use? "Laya" is the leading candidate. A [prototype](../experiments/laya/README.md) got 94% of 50 unseen typed phrases fully right after fine-tuning, against 78% untrained and 74% for keyword matching, at about 95 ms per command.
+- [ ] How does it do on real phrases and real transcribed speech from the person who will use it?
+- [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
+- [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
+- [ ] How do we run it natively in Swift?
+- [ ] How do we handle free text, such as the words in a find and replace?
 - [ ] How does the user switch between modes?
