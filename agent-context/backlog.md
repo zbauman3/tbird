@@ -6,7 +6,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 - [ ] Create `AGENTS.md`
   - [x] Project description (high level)
-  - [ ] Project ethos
+  - [x] Project ethos
   - [ ] Other details (sections to be decided)
   - [x] Links to the features, backlog and ADR files, and how to use them
 

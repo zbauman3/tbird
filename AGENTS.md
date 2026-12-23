@@ -11,6 +11,35 @@ It has two layers:
 
 Where practical, keep the underlying pieces generic so their concepts can be reused in other projects.
 
+## Engineering ethos
+
+### Modularity
+
+Modularity is the first and most important principle. Prioritize it at every stage: planning, building, editing, and updating. A modular system makes new features easier to add.
+
+- Give each part of the system clear boundaries.
+- Expose clear APIs between parts.
+- Document the contracts those APIs rely on.
+
+### Do the right thing, even when it's hard
+
+When the choice is between a quick-fix hack and rearchitecting a subsystem, spend the time and build it right.
+
+### Build a "Mac-assed Mac app"
+
+If a user would expect a feature or action to work, it should work, and it should work the way it does in other Mac apps and in macOS itself. tbird should feel like it belongs on the Mac, not like a port or a web page in a window.
+
+- **Use what the system provides.** Prefer standard macOS controls, text behavior, and services over custom replacements.
+- **Honor conventions.** Standard keyboard shortcuts, a complete menu bar, contextual menus, drag and drop, copy and paste, and undo and redo should all behave as expected.
+- **Behave like a Mac document app.** Support multiple windows, tabs, full screen, autosave, versions, and state restoration in the usual way.
+- **Respect the user's settings.** Follow system preferences such as appearance, accent color, text size, language, and accessibility options.
+- **Integrate with the system.** Work well with features such as VoiceOver, Services, Spotlight, Shortcuts, and the share menu.
+- **Sweat the small details.** When unsure how something should behave, check how Apple's own apps and the Human Interface Guidelines handle it.
+
+**Intentional exception: voice.** Voice is what sets tbird apart, so we build much of that experience ourselves instead of relying on what macOS provides. Deviate from the system's voice conventions where it makes tbird better, but keep it reasonable: voice features should still feel predictable and at home on the Mac.
+
+**Caveat:** small, expected behaviors can simply be added. Confirm large-scale features with the project owner before adding them.
+
 ## Project context
 
 Planning documents live in `agent-context/`. Read the relevant ones before starting work, and keep them up to date:
