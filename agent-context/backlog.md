@@ -4,7 +4,11 @@ Open work, open decisions, and research in progress. When an item is completed o
 
 ## Future work
 
-_None yet._
+- [ ] Create `AGENTS.md`
+  - [ ] Project description (high level)
+  - [ ] Project ethos
+  - [ ] Other details (sections to be decided)
+  - [ ] Links to the backlog and ADR files, and how to use them
 
 ## Future decisions
 
