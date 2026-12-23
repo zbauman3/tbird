@@ -1,0 +1,11 @@
+# Several commands at once. Expected commands are separated by ";".
+Select the last sentence. Delete. => select sentence previous ; delete selection
+select the last sentence then delete it => select sentence previous ; delete selection
+select the last sentence and delete it => select sentence previous ; delete selection
+go to the end of the document and select the last paragraph => move end document ; select paragraph previous
+highlight this paragraph and make it bold => select paragraph current ; format bold selection
+select the next three words, then underline them => select word next x3 ; format underline selection
+undo that and then go to the top => undo ; move start document
+delete the last word, bold the last sentence, and go to the end => delete word previous ; format bold sentence previous ; move end document
+select this sentence make it italic => select sentence current ; format italic selection
+make the last word bold and italic => format bold word previous ; format italic word previous
