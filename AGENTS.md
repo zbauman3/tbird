@@ -85,6 +85,7 @@ In Xcode, the `tbird` scheme builds, runs, and tests everything.
 ## Workflow
 
 - Commit each distinct piece of work separately.
+- Commit at sensible points, when the work is complete and passes its tests, and push right after each commit.
 - Work directly on `main` for most work that is meant to be kept.
 - Use a branch for large, exploratory pieces of work.
 
