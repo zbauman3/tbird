@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0004: Keep project guidance in AGENTS.md
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Agents and people need one place to learn what tbird is and how to work on it.
+
+**Decision:** `AGENTS.md` holds the description, ethos, stack, structure, commands, and workflow. Planning documents live in `agent-context/`.
+
+**Consequences:** `AGENTS.md` must be updated whenever any of these change.
+
 ## ADR-0003: Share one command layer across all input methods
 
 - **Date:** 2026-12-23

@@ -4,4 +4,22 @@ A native macOS writing environment that pairs a full-featured rich text editor w
 
 ## Getting started
 
-How to install and run it.
+Requires macOS 27.3 or later and Xcode 27.3 or later. Open `tbird.xcodeproj` in Xcode and press Run, or use the command line.
+
+Build the app:
+
+```bash
+xcodebuild -project tbird.xcodeproj -scheme tbird -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
+```
+
+Run it:
+
+```bash
+open build/Build/Products/Debug/tbird.app
+```
+
+Run all module tests:
+
+```bash
+swift test --package-path TbirdKit
+```

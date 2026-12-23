@@ -1,0 +1,211 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		A1B1D0000000000000000030 /* EditorCore in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000020 /* EditorCore */; };
+		A1B1D0000000000000000031 /* EditorUI in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000021 /* EditorUI */; };
+		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B1D0000000000000000043 /* TbirdKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TbirdKit; sourceTree = "<group>"; };
+		A1B1D0000000000000000041 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B1D0000000000000000040 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+		A1B1D0000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				A1B1D0000000000000000042,
+				A1B1D0000000000000000043,
+				A1B1D0000000000000000004,
+			);
+			sourceTree = "<group>";
+		};
+		A1B1D0000000000000000042 = {
+			isa = PBXGroup;
+			children = (
+				A1B1D0000000000000000040,
+				A1B1D0000000000000000041,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A1B1D0000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				A1B1D0000000000000000005,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A1B1D0000000000000000006 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B1D0000000000000000007 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B1D0000000000000000030 /* EditorCore in Frameworks */,
+				A1B1D0000000000000000031 /* EditorUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B1D0000000000000000008 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1B1D0000000000000000002 /* tbird */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B1D000000000000000000A;
+			buildPhases = (
+				A1B1D0000000000000000006,
+				A1B1D0000000000000000007,
+				A1B1D0000000000000000008,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1B1D0000000000000000040 /* Sources */,
+			);
+			name = tbird;
+			packageProductDependencies = (
+				A1B1D0000000000000000020 /* EditorCore */,
+				A1B1D0000000000000000021 /* EditorUI */,
+			);
+			productName = tbird;
+			productReference = A1B1D0000000000000000005;
+			productType = "com.apple.product-type.application";
+		};
+		A1B1D0000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+			};
+			buildConfigurationList = A1B1D0000000000000000009;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = A1B1D0000000000000000003;
+			packageReferences = (
+				A1B1D000000000000000000F /* XCLocalSwiftPackageReference "TbirdKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A1B1D0000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A1B1D0000000000000000002 /* tbird */,
+			);
+		};
+		A1B1D000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 27.3;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A1B1D000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.3;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A1B1D000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zbauman3.tbird;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A1B1D000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.zbauman3.tbird;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A1B1D0000000000000000009 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B1D000000000000000000B /* Debug */,
+				A1B1D000000000000000000C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B1D000000000000000000A /* Build configuration list for PBXNativeTarget */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B1D000000000000000000D /* Debug */,
+				A1B1D000000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B1D000000000000000000F /* XCLocalSwiftPackageReference "TbirdKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = TbirdKit;
+		};
+		A1B1D0000000000000000020 /* EditorCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EditorCore;
+		};
+		A1B1D0000000000000000021 /* EditorUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = EditorUI;
+		};
+	};
+	rootObject = A1B1D0000000000000000001 /* Project object */;
+}

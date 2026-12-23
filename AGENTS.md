@@ -58,6 +58,30 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 
 **Key rule:** menus, shortcuts, and voice all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
 
+The app target lives in `App/`, and the package lives in `TbirdKit/`.
+
+## Build, run, and test
+
+Build the app:
+
+```bash
+xcodebuild -project tbird.xcodeproj -scheme tbird -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
+```
+
+Run it:
+
+```bash
+open build/Build/Products/Debug/tbird.app
+```
+
+Run all module tests:
+
+```bash
+swift test --package-path TbirdKit
+```
+
+In Xcode, the `tbird` scheme builds, runs, and tests everything.
+
 ## Workflow
 
 - Commit each distinct piece of work separately.

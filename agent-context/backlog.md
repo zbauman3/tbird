@@ -4,23 +4,18 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ## Future work
 
-- [ ] Create `AGENTS.md`
-  - [x] Project description (high level)
-  - [x] Project ethos
-  - [x] Workflow
-  - [x] Tech stack
-  - [x] Project structure
-  - [ ] Build, run, and test commands
-  - [x] Links to the features, backlog and ADR files, and how to use them
 - [ ] Scaffold the app
-  - [ ] Xcode project with a thin app target
-  - [ ] Local Swift package with the four modules and their test targets
-  - [ ] Minimal document window with a text view
-  - [ ] Confirm that the app builds, launches, and passes tests
+  - [x] Xcode project with a thin app target
+  - [x] Local Swift package with the four modules and their test targets
+  - [x] Minimal document window with a text view
+  - [x] Confirm that the app builds, launches, and passes tests
+  - [ ] Check the document window by eye: text shows, typing works, and files save and open
+  - [ ] Remove the "Hello, world!" text from new documents
 
 ## Future decisions
 
 - [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
+- [ ] Which file format should documents use? The scaffold saves plain text for now.
 
 ## In-progress research and ideas
 
