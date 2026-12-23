@@ -25,9 +25,8 @@ while True:
         print()
         break
     for result in engine.run(speech):
-        verdict = "run" if result.confidence >= args.threshold else "not sure, would ask"
         print(f'\n  "{result.text}"')
-        print(f"  => {result.command}   [{verdict}, {result.confidence:.0%} sure, {result.ms:.0f} ms]")
+        print(f"  => {result.command}   [{result.verdict(args.threshold)}, {result.confidence:.0%} sure, {result.ms:.0f} ms]")
         for name, choice, p, other, other_p in result.steps:
             print(f"     {name:<9} {choice:<10} {p:>4.0%}   (next: {other} {other_p:.0%})")
         print(f"     keywords alone: {render(*keywords.classify(result.text))}")

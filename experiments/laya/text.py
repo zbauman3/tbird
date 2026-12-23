@@ -8,7 +8,9 @@ VERBS = (
 _VERB = "(?:" + "|".join(VERBS) + ")"
 _SPLIT = re.compile(
     r"[.;!?]+\s*|\s*,?\s*\b(?:and then|then|after that)\b,?\s*"
-    rf"|\s*,\s*(?:and\s+)?(?={_VERB}\b)|\s+and\s+(?={_VERB}\b)",
+    rf"|\s*,\s*(?:and\s+)?(?={_VERB}\b)|\s+and\s+(?={_VERB}\b)"
+    # Dictation often has no punctuation: "select this sentence make it italic".
+    rf"|(?:(?<=word)|(?<=words)|(?<=sentence)|(?<=sentences)|(?<=paragraph)|(?<=paragraphs))\s+(?={_VERB}\s+(?:it|that|them)\b)",
     re.IGNORECASE,
 )
 _NUMBERS = {"two": 2, "couple": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}

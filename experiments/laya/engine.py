@@ -31,6 +31,15 @@ class Result:
         kept = prune(self.action, self.slots)
         return min(step[2] for step in self.steps if step[0] == "action" or step[0] in kept)
 
+    def verdict(self, threshold):
+        """What the app would do with this command."""
+        if self.action == "other":
+            return "not a command"
+        # Too destructive to trust to a model, however confident it is.
+        if self.action == "delete" and self.slots["target"] == "document":
+            return "would ask first: deletes everything"
+        return "run" if self.confidence >= threshold else "not sure, would ask"
+
 
 class LayaEngine:
     def __init__(self, model="models/base", device=None):

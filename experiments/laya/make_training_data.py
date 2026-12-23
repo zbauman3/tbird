@@ -10,7 +10,7 @@ import re
 from tree import ACTION, SLOTS, prune
 
 rng = random.Random(7)
-PER_ACTION = {"select": 260, "delete": 300, "format": 380, "move": 340, "undo": 90, "redo": 90, "other": 300}
+PER_ACTION = {"select": 260, "delete": 420, "format": 440, "move": 340, "undo": 90, "redo": 90, "other": 300}
 
 POSITIONS = {
     "previous": ["the last {u}", "the previous {u}", "the {u} before this", "the {u} I just said", "the {u} I just wrote",
@@ -38,6 +38,7 @@ BARE_STYLES = {"bold": ["bold please", "make bold", "bold text"], "italic": ["it
 SELECT = ["select {t}", "highlight {t}", "please select {t}", "grab {t}", "mark {t}", "choose {t}", "pick {t}", "I want {t} selected", "get {t} highlighted"]
 DELETE = ["delete {t}", "erase {t}", "remove {t}", "get rid of {t}", "take out {t}", "cut {t}", "scratch {t}", "clear {t}", "I don't need {t}", "wipe {t}",
           "drop {t}", "ditch {t}", "lose {t}", "take {t} out"]
+BARE_DELETE = ["delete", "delete now", "erase", "backspace", "remove", "hit delete", "press delete"]
 MOVES = {
     "previous": ["go back a {u}", "go back one {u}", "move back a {u}", "back one {u}", "go to the previous {u}", "go to the last {u}", "move left a {u}",
                  "jump to the {u} before this", "previous {u}", "back up one {u}", "move the cursor back one {u}"],
@@ -68,6 +69,9 @@ OTHER = [
     "{p} said the soup was cold", "let's order pizza tonight", "are you ready to go", "just a minute", "the phone is ringing", "come here, {p}", "thank you so much",
     "the weather turned cold", "{p} wrote me a long letter", "save this", "share this with {p}", "check my spelling", "translate this into Spanish", "read this back to me",
     "start a new document", "what does that word mean", "the garden looks lovely this spring", "I paid the bill last week", "{p} left the door open", "good morning",
+    "{p} selected a nice wine", "I deleted that app", "we moved the table outside", "the title of the book was long", "I made a list for the store", "{p} is a man of few words",
+    "that sentence made me laugh", "I had to go back for my coat", "{p} went to the end of the street", "the judge read the sentence", "everything is fine", "it was a normal day",
+    "we were next to the lake", "{p} cut the cake", "this is the last one", "I changed my mind about the trip", "he underlined how important it was", "{p} left at the start of June",
 ]
 LEAD = ["", "", "", "", "", "um ", "okay ", "please ", "can you ", "could you ", "now ", "uh ", "I'd like you to "]
 TAIL = ["", "", "", "", "", "", " please", " for me", " now"]
@@ -93,13 +97,16 @@ def example(action):
         words, slots = target(["unit"] * 6 + ["document"])
         return rng.choice(SELECT).format(t=words), slots
     if action == "delete":
-        words, slots = target(["unit"] * 5 + ["document", "selection"])
+        if rng.random() < 0.05:
+            return rng.choice(BARE_DELETE), {"target": "selection"}
+        # "Delete it" must never become "delete everything", so the two get plenty of examples each.
+        words, slots = target(["unit"] * 4 + ["document"] + ["selection"] * 3)
         return rng.choice(DELETE).format(t=words), slots
     if action == "format":
         style = rng.choice(list(STYLES))
         if rng.random() < 0.12:
             return rng.choice(BARE_STYLES[style]), {"style": style, "target": "selection"}
-        words, slots = target(["unit"] * 5 + ["document"] + ["selection"] * 2)
+        words, slots = target(["unit"] * 5 + ["document"] + ["selection"] * 4)
         return rng.choice(STYLES[style]).format(t=words), {"style": style, **slots}
     if action == "move":
         where = rng.choice(list(MOVES))
