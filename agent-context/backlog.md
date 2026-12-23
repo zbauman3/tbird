@@ -19,4 +19,24 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ## In-progress research and ideas
 
-_None yet._
+### Write mode and edit mode
+
+The user can switch between two voice modes:
+
+- **Write mode:** speech is dictated into the document.
+- **Edit mode:** speech is treated as commands that trigger editor functionality.
+
+Edit mode accepts natural language, so we need a cheap, local way to map speech onto the editor's commands. For example, "Select the last sentence. Delete." becomes:
+
+1. Selection: from the cursor back one sentence
+2. Backspace
+
+**Current plan:** use a small, fast decision model that works in two stages:
+
+1. Parse the speech into high-level commands, such as select, delete, or format.
+2. Walk the tree of commands under each one, such as the selection range or bold text.
+
+**Open questions:**
+
+- [ ] Which decision model should we use? "Laya" is the leading candidate.
+- [ ] How does the user switch between modes?
