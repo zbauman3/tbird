@@ -17,6 +17,28 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0014: Build the whole editor before voice, with voice in mind
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Voice needs a complete set of commands to control, and it must be able to reach most of the app.
+
+**Decision:** Finish every stage of the editor build plan in the [backlog](backlog.md) before starting voice. Build each feature as an `EditorCore` command that works without the UI, so voice can use it later.
+
+**Consequences:** A feature that only works through a menu, toolbar, or mouse is not finished. Voice should need little change to the editor when it is added.
+
+## ADR-0013: Save documents in tbird's own JSON format
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Documents need a format that holds everything tbird supports and can change over time. Rich text has no real place for named styles or checklists, Word would break ADR-0009, and Markdown cannot hold fonts, colors, or spacing.
+
+**Decision:** Save each document as one `.tbird` file: JSON with a version number, written directly from the document model.
+
+**Consequences:** No outside format shapes the model. Other apps cannot open the files, so sharing means exporting. Quick Look previews and Spotlight search need small extensions.
+
 ## ADR-0012: Use the feature list as the definition of supported features
 
 - **Date:** 2026-12-23

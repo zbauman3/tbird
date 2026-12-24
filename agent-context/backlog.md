@@ -15,7 +15,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ### Editor build plan
 
-Proposed on 2026-12-23, not yet approved. It covers every Core feature in [google-docs-features.md](google-docs-features.md). Each stage ends with a working app.
+Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md](google-docs-features.md). Each stage ends with a working app.
 
 1. [ ] **Table prototype.** On a branch, find out how to show and edit tables. This decides how the text view is built, so it comes first. See the open decision below.
 2. [ ] **Document model and commands.** Paragraphs, text styles, lists, and tables in `EditorCore`, with selection and undo. Typing, menus, and shortcuts all go through commands.
@@ -29,16 +29,11 @@ Proposed on 2026-12-23, not yet approved. It covers every Core feature in [googl
 10. [ ] **Other formats.** Markdown files, paste, and copy. Also rich text, plain text, PDF, print, and sharing.
 11. [ ] **Final checks.** VoiceOver, zoom, full screen, keyboard access, and menu search across the whole app. Each stage should also handle these as it goes.
 
-Voice work can start after stage 4, when there are enough commands to control.
+Voice work starts after all of these stages. Until then, build every feature so voice can use it later: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
 
 ## Future decisions
 
 - [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
-- [ ] Which file format should documents use? The scaffold saves plain text for now.
-  - **Recommendation:** tbird's own `.tbird` format: one JSON file with a version number, written directly from the document model.
-  - **Why:** it can hold everything tbird supports, has no outside format shaping the model, and can change safely as features are added.
-  - **Trade-off:** other apps cannot open it, so sharing means exporting. Quick Look previews and Spotlight search need small extensions.
-  - **Rejected:** rich text has no real place for named styles or checklists. Word would break ADR-0009. Markdown cannot hold fonts, colors, or spacing.
 - [ ] How should tables work? The system's built-in text tables do not lay out as tables in TextKit 2, which tbird uses. In a quick test on macOS 27.3, the cells came out stacked as ordinary paragraphs. An Apple engineer has also said they make the text view [fall back to TextKit 1](https://developer.apple.com/forums/thread/833107). The options are building our own tables on TextKit 2, or using the older TextKit 1 with its built-in tables.
 
 ## In-progress research and ideas
