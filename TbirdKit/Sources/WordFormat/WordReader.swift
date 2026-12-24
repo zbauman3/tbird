@@ -166,7 +166,7 @@ struct WordReader {
 
         var number = "none"
         if let id = layout.listID, let level = lists.level(layout.listLevel, of: id) {
-            if style.named.headingLevel != nil {
+            if style.named.headingLevel != nil, level.kind == .numbered {
                 leftOut.add("Heading numbers", note: "The headings were kept.")
             } else {
                 var marker = styles.text(level.properties)

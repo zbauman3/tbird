@@ -288,6 +288,13 @@ private func paragraphs(_ document: RichDocument) -> [Paragraph] { document.para
         #expect(result.document == plain.document)
     }
 
+    @Test func headingsInListsKeepTheirBullets() throws {
+        let format = ParagraphFormat(style: .heading2, indent: 1, list: ListItem(.bulleted))
+        let copy = try WordFile.document(from: WordFile.data(for: RichDocument([.paragraph(Paragraph("Head", format: format))])))
+        #expect(copy.document.paragraphs[0].paragraph.format == format)
+        #expect(copy.leftOut.isEmpty)
+    }
+
     @Test func linksToHeadingsHaveNamesThatWordAccepts() throws {
         var format = ParagraphFormat(style: .heading1), link = TextFormat()
         format.anchor = "1234-abc"
