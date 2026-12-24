@@ -14,6 +14,8 @@ tools/voice-model/build.sh
 
 The first one is only needed once and gets about 3 GB. The second one trains (about 3 hours on a 16 GB M1 Pro, so let it run overnight), converts, scores the new model next to the one in use, and puts it into `App/VoiceModels`. Then build the app. The model it replaced is kept in `work/previous`.
 
+To continue from the last model instead of starting over, run `laya/train.py` with `work/checkpoint` in place of `work/base`, a new output folder, and `--epochs 2`. Laya 4 was made this way in about 1.5 hours.
+
 To try a model beside the current one, give it a name: `build.sh "Laya 5"`. Both then show up in Help > Developer Tools > Voice Model, and the highest number is used unless another one was chosen. Give every model that others will use its own number, because the About window shows the name.
 
 ## Keep a model on GitHub

@@ -42,7 +42,7 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
 
 Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/voice-model/README.md) trains, scores, and replaces models.
 
-- [ ] Retrain with phrases from real use
+- [ ] Retrain with phrases from real use. More training on made-up phrases is not worth much now (see "Better descriptions, and model 4" in [explorations.md](explorations.md))
 
 #### 4. Speech to text
 

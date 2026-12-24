@@ -96,6 +96,25 @@ Scores as in the app, where the keyword matcher answers phrases that use only li
 - **The numbers are a little too good.** We chose the limit of 0.8 and the topics of the last training phrases after seeing these results, and Claude wrote all the phrases.
 - **Still weak:** checklists ("tick it"), the clipboard in other words, "that word can go", and requests that tbird cannot do ("print this out").
 
+### Better descriptions, and model 4
+
+- **Date:** 2026-12-24
+
+Each cell shows how many are right, and how many are wrong without asking first. `natural-2.txt` and `natural-3.txt` are new, and `natural-3.txt` was kept out of all decisions about training. Everything asks below 0.8.
+
+| | `commands.txt` (263) | `natural.txt` (96) | `natural-2.txt` (91) | `natural-3.txt` (81) | All natural (268) |
+|---|---|---|---|---|---|
+| Model 3 | 252 of 261, 3 wrong | 62, 4 wrong | 71, 9 wrong | 46, 5 wrong | 67%, 18 wrong |
+| Model 3, better descriptions of the commands | 252, 4 wrong | 67, 5 wrong | 73, 6 wrong | 50, 3 wrong | 71%, 14 wrong |
+| Model 4 | 256, 1 wrong | 76, 5 wrong | 78, 6 wrong | 57, 4 wrong | 79%, 15 wrong |
+
+- **The app uses model 4.** It continued from model 3 for 2 more epochs, with 4,941 phrases instead of 3,399. That took 96 minutes on the M1 Pro.
+- **Better descriptions helped without any training,** so try them first.
+- **More epochs are not the next step.** Model 4 gets about 97% of its own training questions right, but 79% of loose wordings that it never saw. It lacks variety in the phrases, not training time.
+- **In 6 of the 15 wrong answers the command is right,** and only a detail differs, such as an extra count of 1.
+- **Still weak:** redo in other words, "last couple of", strikethrough in other words, "clipboard", and ordinary sentences that are not commands.
+- **The numbers are still a little too good,** because Claude wrote all the phrases. Real ones have to come from the person who uses it.
+
 ## Apple's speech recognizers
 
 - **Date:** 2026-12-24
