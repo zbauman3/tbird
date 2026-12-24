@@ -73,7 +73,8 @@ We rewrote Laya's network in plain PyTorch, converted it to Core ML, and measure
 
 - **We use 16-bit weights on the GPU.** 8-bit weights halve the size, but are slower and less exact.
 - **The Neural Engine is not usable:** it was still preparing the model after 100 seconds.
-- **The first answer is slow,** up to about 2 seconds for each input length, so the app warms the model up in the background.
+- **The first answer is slow,** up to about 2 seconds, so the app warms the model up in the background.
+- **Switching the input length costs about a second every time.** The questions of one command differ in length, so we pad all of them to 384 tokens. A model for each length would also avoid this, but each one takes another 800 MB of memory.
 - **Core ML Tools has no version for Python 3.14** and needs an older PyTorch, so converting has its own Python environment.
 
 ## Tables in the text view

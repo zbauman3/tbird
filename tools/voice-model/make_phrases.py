@@ -17,7 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 TESTS = HERE.parents[1] / "TbirdKit/Tests/VoiceCommandsTests/Phrases"
-FROM_TREE, PER_WORDING = 5, 4  # How many phrases each command gets from the tree, and each paraphrase makes.
+FROM_TREE, PER_WORDING = 5, 5  # How many phrases each command gets from the tree, and each paraphrase makes.
 rng = random.Random(7)
 
 UNITS = ["word"] * 4 + ["sentence"] * 4 + ["paragraph"] * 3 + ["character"]
@@ -34,8 +34,10 @@ MANY = {"previous": ["the previous {n} {u}s", "the {n} {u}s before this"], "next
 WHOLE = ["everything", "all the text", "the whole document", "the entire document", "the whole thing", "all of it", "the full text", "every single word"]
 SELECTED = ["this", "that", "it", "these", "them", "the selection", "the selected text", "what I selected"]
 LARGER = {"character": ["word", "sentence"], "word": ["sentence", "paragraph", "document"], "sentence": ["paragraph", "document"], "paragraph": ["document"]}
-NAMED = ["the word {x}", "{x}", "the part about {x}", "the phrase {x}"]
-THINGS = ["apple", "Monday", "my sister", "the garden", "New York", "coffee", "summer", "hello there", "the river", "doctor", "birthday", "blue sky", "John", "kitchen", "thank you"]
+NAMED = ["the word {x}", "{x}", "{x}", "the part about {x}", "the phrase {x}", "where it says {x}"]
+# Parts of a document that a command cannot find by itself yet.
+PARTS = ["this line", "the line", "the last line", "the heading", "the title", "that heading", "the subtitle", "the list", "the second bullet", "the footnote", "the introduction", "the last section", "the link", "the date at the top"]
+THINGS = ["apple", "Monday", "my sister", "the garden", "New York", "coffee", "summer", "hello there", "the river", "doctor", "birthday", "blue sky", "John", "kitchen", "thank you", "tomorrow", "my name", "chocolate cake", "Texas", "the meeting", "elephant", "however", "seven o'clock", "grandma", "the red car"]
 FONTS = ["Georgia", "Helvetica", "Times New Roman", "Arial", "Verdana", "Courier", "Palatino"]
 COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "gray", "black", "white"]
 HIGHLIGHTS = ["yellow", "green", "blue", "pink", "orange", "purple", "red", "gray"]
@@ -52,7 +54,8 @@ def one_of(kinds):
     if kind == "document":
         return rng.choice(WHOLE), "document"
     if kind == "named":
-        return rng.choice(NAMED).format(x=rng.choice(THINGS)), "named"
+        words = rng.choice(PARTS) if rng.random() < 0.4 else rng.choice(NAMED).format(x=rng.choice(THINGS))
+        return words, "named"
     unit = rng.choice(UNITS)
     if kind == "amount":
         return rng.choice([("a " + unit, unit), ("one " + unit, unit), (f"{rng.choice(NUMBERS)} {unit}s", unit)])
@@ -96,7 +99,8 @@ def fill(command, wording):
             words, code = rng.choice(["the document", "the whole document"]), "document"
         else:
             words, code = one_of([kind])
-        if slot == "{t}" and command == "change.delete" and rng.random() < 0.12:
+        # Acting on the wrong text is the worst mistake, and deleting it most of all.
+        if slot == "{t}" and rng.random() < (0.3 if command == "change.delete" else 0.08):
             words, code = one_of(["named"])
         if slot == "{p}" and command == "navigate.unit" and code == "document":
             words, code = one_of(["position"])

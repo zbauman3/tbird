@@ -12,7 +12,7 @@ tools/voice-model/laya/setup.sh
 tools/voice-model/build.sh
 ```
 
-The first one is only needed once and gets about 3 GB. The second one trains (about 30 minutes on a 16 GB M1 Pro), converts, scores the new model next to the one in use, and puts it into `App/VoiceModels`. Then build the app. The model it replaced is kept in `work/previous`.
+The first one is only needed once and gets about 3 GB. The second one trains (about 3 hours on a 16 GB M1 Pro, so let it run overnight), converts, scores the new model next to the one in use, and puts it into `App/VoiceModels`. Then build the app. The model it replaced is kept in `work/previous`.
 
 To try a model beside the current one, give it a name: `build.sh "Laya 2"`. Both then show up in Help > Developer Tools > Voice Model.
 
@@ -44,11 +44,13 @@ When a model gets a phrase wrong, add several *similar* phrases, not that phrase
 ### Reading the score
 
 - `commands.txt` has the listed wordings. Expect a high score.
-- `natural.txt` has loose wordings that are never trained on. **This is the number to compare models by.**
+- `natural.txt` has loose wordings that are never trained on. **This is the number to compare models by.** Phrases that use only listed wordings do not reach the model, as in the app. Set `MODEL_ONLY=1` to send them, too.
 - **✗ means wrong without asking.** These matter most, because the app acts on them. `·` means wrong, but the app did nothing or asked first.
 - `ASK_BELOW` in `laya/settings.py` decides when the app asks. Raise it for fewer ✗ and more questions.
 
 ## Replace the model
+
+**Keep the input at one length.** Core ML needs about a second to switch between lengths, so `laya/settings.py` has only one.
 
 **With another version of Laya:** change the revision in `laya/setup.sh`. If its input changed, update `LayaModel.swift` and `laya/settings.py` together, and raise the format number in both.
 

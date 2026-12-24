@@ -25,11 +25,12 @@ import settings  # noqa: E402
 
 def convert(folder, bits):
     model = network.load(folder)
-    example = torch.full((1, 128), network.PADDING, dtype=torch.long)
+    example = torch.full((1, settings.LENGTHS[0]), network.PADDING, dtype=torch.long)
     example[0, :8] = torch.arange(100, 108)
     traced = torch.jit.trace(model, example, check_trace=False)
     # Fixed lengths let Core ML plan ahead.
-    shapes = ct.EnumeratedShapes([[1, n] for n in settings.LENGTHS], default=[1, 128])
+    shapes = [[1, n] for n in settings.LENGTHS]
+    shapes = ct.EnumeratedShapes(shapes, default=shapes[0]) if len(shapes) > 1 else ct.Shape(shapes[0])
     result = ct.convert(
         traced, inputs=[ct.TensorType("tokens", shapes, dtype=np.int32)], outputs=[ct.TensorType("scores", dtype=np.float32)],
         minimum_deployment_target=ct.target.macOS15, compute_precision=ct.precision.FLOAT16,

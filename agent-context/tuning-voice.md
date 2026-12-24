@@ -61,6 +61,7 @@ Treat ids as permanent. Test lines and a model's training data refer to them.
 - **After changing the tree:** the keyword model follows at once. A trained model knows only the tree it was trained on, so retrain it, and compare the scores.
 - **To compare models in the app:** Help > Developer Tools > Voice Model.
 - **`knowsOnlyListedWords`** in `VoiceTuning.swift` is on for the keyword model. It refuses phrases with unknown words. A language model gets the whole phrase and decides by itself.
+- **`takesListedWordingsDirectly`** lets phrases that use only listed wordings skip the language model. Those have one clear meaning, and the keyword model finds it at once. So a new wording in the tree works right away, even before retraining. `plainWords` lists the few other words that such a phrase may have.
 - **`askBelow`** comes from the model, because models differ in how sure they are.
 
 ## Reviewing after some time

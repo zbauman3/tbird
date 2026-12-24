@@ -20,7 +20,7 @@ python3 make_phrases.py work/commands.json work/training.txt
 "$tool" questions work/training.txt > work/questions.jsonl
 
 echo "2. Training"
-caffeinate -i work/train/bin/python laya/train.py work/questions.jsonl work/base work/checkpoint --epochs "${EPOCHS:-2}"
+caffeinate -i work/train/bin/python laya/train.py work/questions.jsonl work/base work/checkpoint --epochs "${EPOCHS:-5}"
 
 echo "3. Converting"
 work/convert/bin/python laya/convert.py work/checkpoint "work/$name.layamodel"
