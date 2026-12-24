@@ -7,8 +7,12 @@ public enum MainMenu {
 
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     ///
-    /// `exportItems` fill the File > Export To menu.
-    public static func install(in app: NSApplication, appName: String, exportItems: [NSMenuItem] = []) {
+    /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
+    /// File, and `clipboardItems` go below Paste.
+    public static func install(
+        in app: NSApplication, appName: String,
+        exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = []
+    ) {
         let services = NSMenu(title: "Services")
         let appMenu = menu(appName, [
             item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
@@ -34,7 +38,11 @@ public enum MainMenu {
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move To…", #selector(NSDocument.move(_:))),
             submenuItem(menu("Export To", exportItems)),
+            submenuItem(menu("Share", shareItems)),
             item("Browse All Versions…", #selector(NSDocument.browseVersions(_:))),
+            .separator(),
+            item("Page Setup…", #selector(NSDocument.runPageLayout(_:)), "p", [.command, .shift]),
+            item("Print…", #selector(NSDocument.printDocument(_:)), "p"),
         ])
         let editMenu = menu("Edit", [
             item("Undo", Selector(("undo:")), "z"),
@@ -44,6 +52,7 @@ public enum MainMenu {
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
+        ] + clipboardItems + [
             item("Delete", #selector(NSText.delete(_:))),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),

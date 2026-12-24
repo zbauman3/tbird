@@ -9,6 +9,7 @@ final class Document: NSDocument {
     private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
 
     private var toolbar: EditorToolbar?
+    private var importedName: String?
 
     override class var autosavesInPlace: Bool { true }
 
@@ -28,27 +29,102 @@ final class Document: NSDocument {
     /// Fills a new document with imported content. Saving it makes a new `.tbird` file.
     func load(_ document: RichDocument, name: String) {
         session.replaceDocument(document)
+        importedName = name
         displayName = name
+        invalidateRestorableState()
         updateChangeCount(.changeDone)
     }
 
-    /// Saves a copy in another format. The menu item says which.
+    // An imported document keeps its name until it is saved, even if the app is reopened first.
+
+    override func encodeRestorableState(with coder: NSCoder) {
+        super.encodeRestorableState(with: coder)
+        if fileURL == nil { coder.encode(importedName, forKey: "ImportedName") }
+    }
+
+    override func restoreState(with coder: NSCoder) {
+        super.restoreState(with: coder)
+        if fileURL == nil, let name = coder.decodeObject(of: NSString.self, forKey: "ImportedName") {
+            importedName = name as String
+            displayName = importedName
+        }
+    }
+
+    private var baseName: String { (displayName as NSString).deletingPathExtension }
+
+    /// Saves a copy in the format the menu item stands for.
     @objc func exportCopy(_ sender: Any?) {
-        guard let title = (sender as? NSMenuItem)?.title.replacingOccurrences(of: "…", with: ""),
-              let converter = Formats.all.first(where: { $0.title == title }), let write = converter.write,
-              let window = windowForSheet else { return }
+        guard let converter = Formats.converter(for: sender), let write = converter.write, let window = windowForSheet else { return }
         session.endTyping()
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(converter.typeIdentifier)].compactMap { $0 }
-        panel.nameFieldStringValue = (displayName as NSString).deletingPathExtension + "." + converter.fileExtension
+        panel.nameFieldStringValue = baseName + "." + converter.fileExtension
         panel.beginSheetModal(for: window) { [self] response in
             guard response == .OK, let url = panel.url else { return }
             do {
                 try write(session.document).write(to: url, options: .atomic)
             } catch {
-                presentError(error, modalFor: window, delegate: nil, didPresent: nil, contextInfo: nil)
+                show(error)
             }
         }
+    }
+
+    /// Offers the system's ways to share a copy, such as Mail and AirDrop.
+    @objc func shareCopy(_ sender: Any?) {
+        guard let view = windowForSheet?.contentView else { return }
+        session.endTyping()
+        do {
+            let converter = Formats.converter(for: sender)
+            let data = try converter?.write?(session.document) ?? DocumentFile.data(for: session.document)
+            // The folder is temporary. The system clears it after the other app has its copy.
+            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let name = baseName.replacingOccurrences(of: "/", with: "-")
+            let file = folder.appending(path: name + "." + (converter?.fileExtension ?? "tbird"))
+            try data.write(to: file)
+            let top = NSRect(x: view.bounds.midX, y: view.safeAreaRect.maxY - 1, width: 1, height: 1)
+            NSSharingServicePicker(items: [file]).show(relativeTo: top, of: view, preferredEdge: .minY)
+        } catch {
+            show(error)
+        }
+    }
+
+    @objc func copyInFormat(_ sender: Any?) {
+        guard let write = Formats.converter(for: sender)?.write,
+              let data = try? write(session.document.content(in: session.selection)) else { return NSSound.beep() }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(String(decoding: data, as: UTF8.self), forType: .string)
+    }
+
+    @objc func pasteFromFormat(_ sender: Any?) {
+        guard let read = Formats.converter(for: sender)?.read, let text = NSPasteboard.general.string(forType: .string),
+              let imported = try? read(Data(text.utf8)) else { return NSSound.beep() }
+        if imported.leftOut.isEmpty || ImportScreen.confirmPaste(imported.leftOut) {
+            session.perform(.insertContent(imported.document))
+        }
+    }
+
+    override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(copyInFormat(_:)): !session.selection.isEmpty
+        case #selector(pasteFromFormat(_:)): NSPasteboard.general.string(forType: .string) != nil
+        default: super.validateMenuItem(menuItem)
+        }
+    }
+
+    private func show(_ error: any Error) {
+        guard let windowForSheet else { return }
+        presentError(error, modalFor: windowForSheet, delegate: nil, didPresent: nil, contextInfo: nil)
+    }
+
+    override func printOperation(withSettings printSettings: [NSPrintInfo.AttributeKey: Any]) throws -> NSPrintOperation {
+        session.endTyping()
+        guard let info = printInfo.copy() as? NSPrintInfo else { throw CocoaError(.featureUnsupported) }
+        info.dictionary().addEntries(from: printSettings)
+        let operation = DocumentPrinter.operation(for: session.document, printInfo: info)
+        operation.jobTitle = baseName
+        operation.printPanel.options.formUnion([.showsPaperSize, .showsOrientation])
+        return operation
     }
 
     override func data(ofType typeName: String) throws -> Data {

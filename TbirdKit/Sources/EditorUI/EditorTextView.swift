@@ -255,20 +255,24 @@ final class EditorTextView: NSTextView {
     }
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
-        [Self.contentType, .string]
+        [Self.contentType, .rtf, .string]
     }
 
     override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         if type == .string { return pasteboard.setString(session.selectedText, forType: .string) }
-        guard type == Self.contentType else { return super.writeSelection(to: pasteboard, type: type) }
-        guard let data = try? DocumentFile.data(for: session.document.content(in: session.selection)) else { return false }
-        return pasteboard.setData(data, forType: type)
+        let content = session.document.content(in: session.selection)
+        let data = type == Self.contentType ? try? DocumentFile.data(for: content) : RichTextFile.data(for: content)
+        return data.map { pasteboard.setData($0, forType: type) } ?? false
     }
 
     override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         if type == Self.contentType {
             guard let data = pasteboard.data(forType: type), let content = try? DocumentFile.document(from: data) else { return false }
             return session.perform(.insertContent(content))
+        }
+        if type == .rtf {
+            guard let data = pasteboard.data(forType: type), let text = NSAttributedString(rtf: data, documentAttributes: nil) else { return false }
+            return session.perform(.insertContent(RichTextFile.document(from: text).document))
         }
         guard let text = pasteboard.string(forType: .string) else { return false }
         return session.perform(.insertText(text))

@@ -56,6 +56,8 @@ extension NSColor {
 /// Turns a document into styled text for the text view.
 struct DocumentRenderer {
     static let indentWidth: CGFloat = 28
+    /// How big superscript and subscript text is, next to normal text.
+    static let scriptScale: CGFloat = 0.65
 
     /// What one block looks like. Two equal values draw the same, so only changed blocks are redrawn.
     struct RenderedBlock: Hashable {
@@ -193,7 +195,7 @@ struct DocumentRenderer {
         let script = format.script ?? .normal
         let isFinished = paragraph.list?.isChecked == true
         var attributes: [NSAttributedString.Key: Any] = [
-            .font: font(format, size: script == .normal ? size : size * 0.65),
+            .font: font(format, size: script == .normal ? size : size * Self.scriptScale),
             .foregroundColor: isFinished ? NSColor.secondaryLabelColor : format.color.map { NSColor($0) } ?? .textColor,
         ]
         switch script {
