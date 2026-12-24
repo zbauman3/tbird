@@ -70,7 +70,8 @@ struct HTMLReader {
 
     private mutating func read(_ node: Node, _ parent: Context) {
         switch node.name {
-        case "head", "script", "style", "noscript", "template", "title", "meta", "link", "col", "colgroup": return
+        // Not the whole head: when copied content starts with a site's own tags, the parser puts it in there.
+        case "script", "style", "noscript", "template", "title", "meta", "link", "col", "colgroup": return
         case "br":
             // Browsers add this one to the end of copied text.
             if !node.classes.contains("Apple-interchange-newline") { breakLine(parent) }
