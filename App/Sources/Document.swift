@@ -2,25 +2,23 @@ import AppKit
 import EditorCore
 import EditorUI
 
-/// A tbird document. Saves plain text until the file format is decided.
+/// A tbird document. Saves plain text until the file format is added.
 @objc(Document)
 final class Document: NSDocument {
-    private var content = EditorContent(text: "Hello, world!")
-    private var editor: EditorViewController?
+    private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
 
     override class var autosavesInPlace: Bool { true }
 
     override func makeWindowControllers() {
-        let editor = EditorViewController(content: content)
-        self.editor = editor
-        let window = NSWindow(contentViewController: editor)
-        window.setContentSize(NSSize(width: 720, height: 540))
+        let window = NSWindow(contentViewController: EditorViewController(session: session))
+        window.setContentSize(NSSize(width: 820, height: 620))
         window.center()
         addWindowController(NSWindowController(window: window))
     }
 
     override func data(ofType typeName: String) throws -> Data {
-        Data((editor?.content ?? content).text.utf8)
+        session.endTyping()
+        return Data(session.document.text.utf8)
     }
 
     override func read(from data: Data, ofType typeName: String) throws {
@@ -29,8 +27,7 @@ final class Document: NSDocument {
         }
         // AppKit calls this on the main thread because concurrent reading is off by default.
         MainActor.assumeIsolated {
-            content = EditorContent(text: text)
-            editor?.content = content
+            session.replaceDocument(RichDocument(text: text))
         }
     }
 }

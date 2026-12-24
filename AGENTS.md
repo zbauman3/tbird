@@ -51,7 +51,7 @@ If a user would expect a feature or action to work, it should work, and it shoul
 
 A thin app target sits on top of a local Swift package. Each module has its own test target.
 
-- `EditorCore`: document model and editing commands, with no UI
+- `EditorCore`: document model and editing commands, with no UI. All changes go through `EditorSession.perform(_:)`
 - `EditorUI`: text view, toolbar, and menus
 - `Speech`: audio in, text out, behind a protocol so engines can be swapped
 - `VoiceCommands`: turns speech into editing commands

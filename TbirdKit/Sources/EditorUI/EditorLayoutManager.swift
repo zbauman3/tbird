@@ -1,0 +1,84 @@
+import AppKit
+import EditorCore
+
+/// Draws list markers in the space before each list item.
+final class EditorLayoutManager: NSLayoutManager {
+    /// The marker for an empty last line, which has no character to carry one.
+    var lastLineMarker: MarkerBox?
+    var lastLineFont: NSFont?
+
+    override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
+        guard let storage = textStorage else { return }
+        let text = storage.string as NSString
+        let characters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
+        storage.enumerateAttribute(.listMarker, in: characters) { value, range, _ in
+            guard let box = value as? MarkerBox else { return }
+            var position = range.location
+            while position < NSMaxRange(range) {
+                let paragraph = text.paragraphRange(for: NSRange(location: position, length: 0))
+                if paragraph.location >= characters.location, let line = firstLine(ofParagraphAt: paragraph.location) {
+                    let font = storage.attribute(.font, at: paragraph.location, effectiveRange: nil) as? NSFont
+                    draw(box, before: line.offsetBy(dx: origin.x, dy: origin.y), font: font)
+                }
+                position = NSMaxRange(paragraph)
+            }
+        }
+        if let lastLineMarker, extraLineFragmentTextContainer != nil, NSMaxRange(characters) == storage.length {
+            draw(lastLineMarker, before: extraLineFragmentUsedRect.offsetBy(dx: origin.x, dy: origin.y), font: lastLineFont)
+        }
+    }
+
+    /// The space a paragraph's checkbox takes, in text container coordinates.
+    func markerRect(forParagraphAt location: Int) -> NSRect? {
+        let line: NSRect? = if location == textStorage?.length {
+            extraLineFragmentTextContainer == nil ? nil : extraLineFragmentUsedRect
+        } else {
+            firstLine(ofParagraphAt: location)
+        }
+        return line.map {
+            NSRect(x: $0.minX - DocumentRenderer.indentWidth, y: $0.minY, width: DocumentRenderer.indentWidth, height: $0.height)
+        }
+    }
+
+    /// Where the first line's text starts, with the height of the line.
+    private func firstLine(ofParagraphAt location: Int) -> NSRect? {
+        let glyph = glyphIndexForCharacter(at: location)
+        guard glyph < numberOfGlyphs else { return nil }
+        let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let used = lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+        let x = line.minX + self.location(forGlyphAt: glyph).x
+        return NSRect(x: x, y: used.minY, width: max(used.maxX - x, 0), height: used.height)
+    }
+
+    private func draw(_ box: MarkerBox, before line: NSRect, font: NSFont?) {
+        let size = font?.pointSize ?? 14
+        if case .checkbox(let isChecked) = box.marker {
+            let side = size * 1.05
+            let rect = NSRect(x: line.minX - side - 8, y: line.midY - side / 2 + 1, width: side, height: side)
+            let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), xRadius: 3, yRadius: 3)
+            path.lineWidth = 1.5
+            if isChecked {
+                NSColor.controlAccentColor.setFill()
+                path.fill()
+                let check = NSBezierPath()
+                check.move(to: NSPoint(x: rect.minX + side * 0.27, y: rect.midY + side * 0.03))
+                check.line(to: NSPoint(x: rect.minX + side * 0.43, y: rect.midY + side * 0.2))
+                check.line(to: NSPoint(x: rect.minX + side * 0.74, y: rect.midY - side * 0.2))
+                check.lineWidth = 1.6
+                check.lineCapStyle = .round
+                NSColor.white.setStroke()
+                check.stroke()
+            } else {
+                box.color.withAlphaComponent(0.6).setStroke()
+                path.stroke()
+            }
+            return
+        }
+        let text = NSAttributedString(string: box.marker.text, attributes: [
+            .font: NSFont.systemFont(ofSize: size), .foregroundColor: box.color,
+        ])
+        let bounds = text.size()
+        text.draw(at: NSPoint(x: line.minX - bounds.width - 8, y: line.maxY - bounds.height))
+    }
+}

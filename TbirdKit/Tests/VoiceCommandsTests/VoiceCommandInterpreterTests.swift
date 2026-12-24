@@ -2,8 +2,9 @@ import EditorCore
 import Testing
 import VoiceCommands
 
+@MainActor
 @Test func spokenPhraseBecomesDocumentText() {
-    var content = EditorContent()
-    content.perform(VoiceCommandInterpreter().command(for: "Hello, world!"))
-    #expect(content.text == "Hello, world!")
+    let session = EditorSession()
+    session.perform(VoiceCommandInterpreter().command(for: "Hello, world!"))
+    #expect(session.document.text == "Hello, world!")
 }

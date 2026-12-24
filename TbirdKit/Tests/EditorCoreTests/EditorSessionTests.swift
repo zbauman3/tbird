@@ -1,0 +1,304 @@
+import Foundation
+import Testing
+@testable import EditorCore
+
+@MainActor
+private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSession {
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let session = EditorSession(document: RichDocument(text: text), undoManager: undoManager)
+    session.perform(.select(selection ?? text.utf16.count..<text.utf16.count))
+    return session
+}
+
+@MainActor
+@Suite struct EditingTests {
+    @Test func typingIsOneUndoStepUntilTheCursorMoves() {
+        let s = session("")
+        for letter in ["a", "b", "c"] { s.perform(.insertText(letter)) }
+        s.perform(.select(0..<0))
+        s.perform(.insertText("x"))
+        #expect(s.document.text == "xabc")
+        s.perform(.undo)
+        #expect(s.document.text == "abc")
+        s.perform(.undo)
+        #expect(s.document.text == "")
+        s.perform(.redo)
+        s.perform(.redo)
+        #expect(s.document.text == "xabc")
+        #expect(!s.canPerform(.redo))
+    }
+
+    @Test func savingSplitsTypingIntoSteps() {
+        let s = session("")
+        s.perform(.insertText("a"))
+        s.endTyping()
+        s.perform(.insertText("b"))
+        s.perform(.undo)
+        #expect(s.document.text == "a")
+    }
+
+    @Test func insertedLineBreaksMakeParagraphs() {
+        let s = session("ad", 1..<1)
+        s.perform(.insertText("b\nc"))
+        #expect(s.document.text == "ab\ncd")
+        #expect(s.document.blocks.count == 2)
+        #expect(s.selection == 4..<4)
+    }
+
+    @Test func deletingAcrossParagraphsJoinsThem() {
+        let s = session("one\ntwo\nthree", 2..<9)
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "onhree")
+        #expect(s.selection == 2..<2)
+    }
+
+    @Test func deletingRemovesWholeEmoji() {
+        let s = session("a👨‍👩‍👧")
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "a")
+    }
+
+    @Test func returnAfterHeadingGivesNormalText() {
+        let s = session("Title")
+        s.perform(.formatParagraphs(.style(.heading1)))
+        s.perform(.insertParagraph)
+        let styles = s.document.paragraphs.map(\.paragraph.format.style)
+        #expect(styles == [.heading1, .normal])
+    }
+
+    @Test func returnInsideHeadingKeepsHeading() {
+        let s = session("Title", 2..<2)
+        s.perform(.formatParagraphs(.style(.heading1)))
+        s.perform(.insertParagraph)
+        #expect(s.document.paragraphs.map(\.paragraph.format.style) == [.heading1, .heading1])
+    }
+
+    @Test func replacingTextKeepsTheCursorInPlace() {
+        let s = session("teh cat")
+        s.perform(.replaceText(0..<3, with: "those"))
+        #expect(s.document.text == "those cat")
+        #expect(s.selection == 9..<9)
+    }
+
+    @Test func outOfRangeSelectionIsClamped() {
+        let s = session("abc")
+        s.perform(.select(2..<99))
+        #expect(s.selection == 2..<3)
+    }
+
+    @Test func changingCase() {
+        let s = session("don't STOP straße", 0..<17)
+        s.perform(.changeCase(.titleCase))
+        #expect(s.document.text == "Don't Stop Straße")
+        s.perform(.changeCase(.uppercase))
+        #expect(s.document.text == "DON'T STOP STRASSE")
+        #expect(s.selection == 0..<18)
+    }
+}
+
+@MainActor
+@Suite struct SelectingTests {
+    @Test func selectsLastSentenceThenDeletesIt() {
+        let s = session("First one. Second one. Third one.")
+        s.perform(.selectUnit(.sentence, .previous))
+        #expect(s.selectedText == "Third one.")
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "First one. Second one. ")
+    }
+
+    @Test func selectsWords() {
+        let s = session("one two three", 5..<5)
+        s.perform(.selectUnit(.word, .current))
+        #expect(s.selectedText == "two")
+        s.perform(.selectUnit(.word, .next))
+        #expect(s.selectedText == "three")
+        s.perform(.selectUnit(.word, .previous))
+        #expect(s.selectedText == "two")
+    }
+
+    @Test func movesAndExtendsByWord() {
+        let s = session("one two\nthree", 7..<7)
+        s.perform(.move(.forward, .word, extending: false))
+        #expect(s.selection == 13..<13)
+        s.perform(.move(.backward, .word, extending: true))
+        #expect(s.selectedText == "three")
+    }
+
+    @Test func movingStopsAtTheEnds() {
+        let s = session("ab")
+        s.perform(.move(.forward, .word, extending: false))
+        #expect(s.selection == 2..<2)
+        s.perform(.move(.backward, .document, extending: false))
+        #expect(!s.canPerform(.delete(.backward, .word)))
+    }
+}
+
+@MainActor
+@Suite struct FormattingTests {
+    @Test func togglesBoldOnAndOff() {
+        let s = session("one two", 0..<3)
+        s.perform(.toggle(.bold))
+        #expect(s.isOn(.bold))
+        #expect(s.document.paragraphs[0].paragraph.runs.count == 2)
+        s.perform(.select(0..<7))
+        #expect(!s.isOn(.bold))
+        s.perform(.toggle(.bold))
+        #expect(s.isOn(.bold))
+        s.perform(.toggle(.bold))
+        #expect(!s.isOn(.bold))
+    }
+
+    @Test func headingsStartBoldAndCanBeUnbolded() {
+        let s = session("Title", 0..<5)
+        s.perform(.formatParagraphs(.style(.heading1)))
+        #expect(s.isOn(.bold))
+        s.perform(.toggle(.bold))
+        #expect(!s.isOn(.bold))
+    }
+
+    @Test func formatWithNoSelectionAppliesToNextTyping() {
+        let s = session("a")
+        s.perform(.toggle(.italic))
+        s.perform(.insertText("b"))
+        s.perform(.insertText("c"))
+        let runs = s.document.paragraphs[0].paragraph.runs
+        #expect(runs.map(\.text) == ["a", "bc"])
+        #expect(runs[1].format.italic == true)
+    }
+
+    @Test func typingAfterLinkIsNotLinked() {
+        let s = session("site", 0..<4)
+        s.perform(.formatText(.link("https://example.com")))
+        s.perform(.collapseSelection(.forward))
+        s.perform(.insertText("!"))
+        #expect(s.document.paragraphs[0].paragraph.runs.last == Run("!"))
+        s.perform(.select(2..<2))
+        s.perform(.insertText("x"))
+        #expect(s.document.paragraphs[0].paragraph.runs[0].text == "sixte")
+    }
+
+    @Test func clearKeepsLinks() {
+        let s = session("site", 0..<4)
+        s.perform(.formatText(.link("https://example.com")))
+        s.perform(.toggle(.bold))
+        s.perform(.formatText(.clear))
+        #expect(s.directFormat.bold == nil)
+        #expect(s.directFormat.link == "https://example.com")
+    }
+
+    @Test func listsContinueAndEnd() {
+        let s = session("one")
+        s.perform(.toggleList(.checklist))
+        s.perform(.toggleChecked)
+        s.perform(.insertParagraph)
+        #expect(s.document.paragraphs.map(\.paragraph.format.list?.isChecked) == [true, false])
+        s.perform(.insertParagraph)
+        #expect(s.document.paragraphs.count == 2)
+        #expect(s.document.paragraphs[1].paragraph.format.list == nil)
+    }
+}
+
+@MainActor
+@Suite struct TableTests {
+    private func withTable() -> EditorSession {
+        let s = session("before\nafter", 6..<6)
+        s.perform(.insertTable(rows: 2, columns: 2))
+        for text in ["a", "b", "c", "d"] {
+            s.perform(.insertText(text))
+            if text != "d" { s.perform(.moveToCell(.forward)) }
+        }
+        return s
+    }
+
+    @Test func fillsCellsInOrder() {
+        let s = withTable()
+        #expect(s.document.text == "before\na\nb\nc\nd\n\nafter")
+        #expect(s.document.table(at: 1)?.rows.count == 2)
+    }
+
+    @Test func movingPastTheLastCellAddsARow() {
+        let s = withTable()
+        s.perform(.moveToCell(.forward))
+        #expect(s.document.table(at: 1)?.rows.count == 3)
+        #expect(s.selectedCells?.rows == 2...2)
+        #expect(s.selectedCells?.columns == 0...0)
+    }
+
+    @Test func addsAndRemovesRowsAndColumns() {
+        let s = withTable()
+        s.perform(.insertTableColumn(.before))
+        #expect(s.document.table(at: 1)?.columnCount == 3)
+        #expect(abs(s.document.table(at: 1)!.columnWidths.reduce(0, +) - 1) < 0.0001)
+        s.perform(.deleteTableColumns)
+        s.perform(.deleteTableRows)
+        #expect(s.document.table(at: 1)?.rows.count == 1)
+        s.perform(.deleteTableRows)
+        #expect(s.document.table(at: 1) == nil)
+    }
+
+    @Test func partialSelectionEmptiesCellsButKeepsTheTable() {
+        let s = withTable()
+        // From inside "before" to inside the second cell.
+        s.perform(.select(3..<10))
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "bef\n\n\nc\nd\n\nafter")
+        #expect(s.document.table(at: 1)?.rows.count == 2)
+    }
+
+    @Test func fullSelectionRemovesTheTable() {
+        let s = withTable()
+        s.perform(.select(3..<(s.document.length - 2)))
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "befer")
+    }
+
+    @Test func deletingAtTheEdgeOfACellDoesNothing() {
+        let s = withTable()
+        s.perform(.select(9..<9))
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "before\na\nb\nc\nd\n\nafter")
+    }
+
+    @Test func tableCommandsNeedATable() {
+        let s = session("text")
+        #expect(!s.canPerform(.insertTableRow(.after)))
+        #expect(!s.perform(.deleteTable))
+        #expect(!withTable().canPerform(.insertTable(rows: 1, columns: 1)))
+    }
+
+    @Test func randomEditsKeepTheDocumentValid() {
+        var generator = SeededGenerator(state: 7)
+        for _ in 0..<60 {
+            let s = withTable()
+            let original = s.document
+            var steps = 0
+            for _ in 0..<25 {
+                let a = Int.random(in: 0...s.document.length, using: &generator)
+                let b = Int.random(in: 0...s.document.length, using: &generator)
+                s.perform(.select(min(a, b)..<max(a, b)))
+                let commands: [EditorCommand] = [
+                    .insertText("x\ny"), .delete(.forward, .word), .insertParagraph, .insertTable(rows: 1, columns: 2),
+                    .insertTableRow(.before), .deleteTableColumns, .toggle(.bold), .toggleList(.numbered),
+                    .insertContent(s.document.content(in: s.selection)),
+                ]
+                let before = s.document
+                s.perform(commands.randomElement(using: &generator)!)
+                if s.document != before { steps += 1 }
+                #expect(s.document.text.utf16.count == s.document.length)
+                #expect(s.selection.upperBound <= s.document.length)
+                if case .table = s.document.blocks.last { Issue.record("The document ends with a table") }
+            }
+            for _ in 0..<steps { s.perform(.undo) }
+            #expect(s.document == original)
+        }
+    }
+}
+
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return state ^ (state >> 31)
+    }
+}

@@ -1,5 +1,99 @@
-/// An editing action. Menus, shortcuts, and voice all express edits as commands.
-public enum EditorCommand: Equatable, Sendable {
-    /// Adds text to the end of the document.
-    case appendText(String)
+public enum LetterCase: String, Hashable, Sendable, CaseIterable {
+    case lowercase, uppercase, titleCase
+}
+
+/// Which unit to select, counted from the cursor.
+public enum UnitChoice: String, Hashable, Sendable, CaseIterable {
+    case current, previous, next
+}
+
+public enum TableEdge: String, Hashable, Sendable, CaseIterable {
+    case before, after
+}
+
+/// Everything the editor can do. Menus, shortcuts, the text view, and voice all use these.
+///
+/// Commands act on the current selection. To act on something else, select it first.
+public enum EditorCommand: Hashable, Sendable {
+    // Selecting
+    case select(Range<Int>)
+    case selectAll
+    case selectUnit(TextUnit, UnitChoice)
+    case move(Direction, TextUnit, extending: Bool)
+    /// Places the cursor at one end of the selection.
+    case collapseSelection(Direction)
+
+    // Editing
+    case insertText(String)
+    case insertParagraph
+    case insertContent(RichDocument)
+    /// Deletes the selection, or the neighboring unit if nothing is selected.
+    case delete(Direction, TextUnit)
+    /// Replaces text outside the selection, for spelling fixes and find and replace.
+    case replaceText(Range<Int>, with: String)
+    case changeCase(LetterCase)
+    case undo
+    case redo
+
+    // Formatting
+    case toggle(TextToggle)
+    case formatText(TextFormatChange)
+    case formatParagraphs(ParagraphChange)
+    /// Puts the paragraphs in a list, or takes them out if they are all in it already.
+    case toggleList(ListKind)
+    /// Checks or unchecks the checklist items.
+    case toggleChecked
+
+    // Tables
+    case insertTable(rows: Int, columns: Int)
+    case insertTableRow(TableEdge)
+    case insertTableColumn(TableEdge)
+    case deleteTableRows
+    case deleteTableColumns
+    case deleteTable
+    case setTableColumnWidths([Double])
+    case setTableRowHeight(Double)
+    case formatCells(CellFormatChange)
+    case moveToCell(Direction)
+}
+
+extension EditorCommand {
+    /// A short name for undo menus and spoken feedback.
+    public var title: String {
+        switch self {
+        case .select, .selectAll, .selectUnit: "Select"
+        case .move, .collapseSelection, .moveToCell: "Move"
+        case .insertText, .insertParagraph: "Typing"
+        case .insertContent: "Paste"
+        case .delete: "Delete"
+        case .replaceText: "Replace"
+        case .changeCase: "Change Case"
+        case .undo: "Undo"
+        case .redo: "Redo"
+        case .toggle(let toggle):
+            switch toggle {
+            case .bold: "Bold"
+            case .italic: "Italic"
+            case .underline: "Underline"
+            case .strikethrough: "Strikethrough"
+            case .smallCaps: "Small Caps"
+            case .superscript: "Superscript"
+            case .subscript: "Subscript"
+            }
+        case .formatText(.clear): "Clear Formatting"
+        case .formatText(.link): "Link"
+        case .formatText: "Text Formatting"
+        case .formatParagraphs: "Paragraph Formatting"
+        case .toggleList: "List"
+        case .toggleChecked: "Check Item"
+        case .insertTable: "Insert Table"
+        case .insertTableRow: "Insert Row"
+        case .insertTableColumn: "Insert Column"
+        case .deleteTableRows: "Delete Row"
+        case .deleteTableColumns: "Delete Column"
+        case .deleteTable: "Delete Table"
+        case .setTableColumnWidths, .setTableRowHeight: "Resize Table"
+        case .formatCells: "Cell Formatting"
+        }
+    }
 }

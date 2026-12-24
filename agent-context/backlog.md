@@ -10,7 +10,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
   - [x] Minimal document window with a text view
   - [x] Confirm that the app builds, launches, and passes tests
   - [ ] Check the document window by eye: text shows, typing works, and files save and open
-  - [ ] Remove the "Hello, world!" text from new documents
+  - [x] Remove the "Hello, world!" text from new documents
 - [ ] Run a local MCP server in the app, so AI tools on the Mac can work with tbird. This is for later. It should use the same `EditorCore` commands as menus, shortcuts, and voice.
 
 ### Editor build plan
@@ -18,7 +18,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md](google-docs-features.md). Each stage ends with a working app.
 
 1. [x] **Table prototype.** Use the system tables on TextKit 1 (ADR-0015).
-2. [ ] **Document model and commands.** Paragraphs, text styles, lists, and tables in `EditorCore`, with selection and undo. Typing, menus, and shortcuts all go through commands.
+2. [x] **Document model and commands.** Paragraphs, text styles, lists, and tables in `EditorCore`, with selection and undo. Typing, menus, and shortcuts all go through commands.
 3. [ ] **File format.** Save, open, autosave, version history, rename, move, and duplicate.
 4. [ ] **Text formatting.** All of it, with the toolbar and Format menu.
 5. [ ] **Paragraphs and lists.** Styles, alignment, spacing, indents, and every kind of list.

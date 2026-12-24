@@ -1,0 +1,460 @@
+import Foundation
+
+/// One open document being edited: its content, selection, and undo history.
+///
+/// This is the single way to change a document. `perform` runs a command, `canPerform` says
+/// whether it would do anything, and the format properties describe the selection.
+@MainActor
+public final class EditorSession {
+    public enum Event {
+        case contentChanged, selectionChanged
+    }
+
+    public private(set) var document: RichDocument
+    public private(set) var selection: Range<Int> = 0..<0
+    /// The format for the next typed text, when it differs from the text around the cursor.
+    private var pendingFormat: TextFormat?
+
+    public let undoManager: UndoManager
+    private var observers: [(Event) -> Void] = []
+    private var isTyping = false
+
+    public init(document: RichDocument = RichDocument(), undoManager: UndoManager = UndoManager()) {
+        self.document = document
+        self.undoManager = undoManager
+    }
+
+    /// Calls a closure after every change. Observers stay for the life of the session.
+    public func observe(_ observer: @escaping (Event) -> Void) {
+        observers.append(observer)
+    }
+
+    /// Loads different content, such as when a file is reverted. This cannot be undone.
+    public func replaceDocument(_ document: RichDocument) {
+        undoManager.removeAllActions(withTarget: self)
+        self.document = document
+        selection = document.clamped(selection)
+        pendingFormat = nil
+        isTyping = false
+        notify(.contentChanged)
+    }
+
+    /// Makes the next typing a separate undo step. Call this when the document is saved.
+    public func endTyping() {
+        isTyping = false
+    }
+
+    // MARK: Describing the selection
+
+    public var selectedText: String {
+        document.content(in: selection).text
+    }
+
+    public var selectedParagraphs: [LocatedParagraph] {
+        document.paragraphs(touching: selection)
+    }
+
+    /// The format of the selection's first character, or of the next typed text.
+    /// It includes only what was set directly, not what comes from the paragraph style.
+    public var directFormat: TextFormat {
+        if selection.isEmpty { return pendingFormat ?? inheritedFormat }
+        return selectedRuns.first?.0.format ?? TextFormat()
+    }
+
+    /// The format as it appears, including the paragraph style.
+    public var visibleFormat: TextFormat {
+        directFormat.filled(from: selectedParagraphs[0].paragraph.format.style.textFormat)
+    }
+
+    public func isOn(_ toggle: TextToggle) -> Bool {
+        if selection.isEmpty { return toggle.isOn(in: visibleFormat) }
+        let runs = selectedRuns
+        return !runs.isEmpty && runs.allSatisfy { toggle.isOn(in: $0.0.format.filled(from: $0.1.textFormat)) }
+    }
+
+    /// The table cells the selection touches, or `nil` when it is not inside one table.
+    public var selectedCells: (block: Int, rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
+        var block: Int?, rows: [Int] = [], columns: [Int] = []
+        for item in selectedParagraphs {
+            guard case .cell(let itemBlock, let row, let column, _) = item.location, block ?? itemBlock == itemBlock else { return nil }
+            block = itemBlock
+            rows.append(row)
+            columns.append(column)
+        }
+        guard let block else { return nil }
+        return (block, rows.min()!...rows.max()!, columns.min()!...columns.max()!)
+    }
+
+    private var selectedRuns: [(Run, NamedStyle)] {
+        selectedParagraphs.flatMap { item in
+            let local = max(selection.lowerBound - item.start, 0)..<max(min(selection.upperBound, item.end) - item.start, 0)
+            return item.paragraph.runs(in: local).map { ($0, item.paragraph.format.style) }
+        }
+    }
+
+    /// Typed text looks like the text before the cursor, except that links do not grow at their end.
+    private var inheritedFormat: TextFormat {
+        let item = document.paragraphs(touching: selection.lowerBound..<selection.lowerBound)[0]
+        let offset = selection.lowerBound - item.start
+        let after = offset < item.length ? item.paragraph.runs(in: offset..<item.length).first?.format : nil
+        var format = offset > 0 ? item.paragraph.runs(in: 0..<offset).last!.format : after ?? TextFormat()
+        if format.link != after?.link || offset == 0 { format.link = nil }
+        return format
+    }
+
+    // MARK: Running commands
+
+    /// Whether a command would do something right now.
+    public func canPerform(_ command: EditorCommand) -> Bool {
+        switch command {
+        case .undo: return undoManager.canUndo
+        case .redo: return undoManager.canRedo
+        case .select, .selectAll, .selectUnit, .move, .collapseSelection: return true
+        case .insertText, .insertParagraph, .insertContent, .replaceText: return true
+        case .toggle, .formatText, .formatParagraphs, .toggleList: return true
+        case .delete(let direction, let unit):
+            return !selection.isEmpty || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
+        case .changeCase: return !selection.isEmpty
+        case .toggleChecked: return selectedParagraphs.contains { $0.paragraph.format.list?.kind == .checklist }
+        case .insertTable: return !selectedParagraphs.contains { $0.location.isInTable }
+        case .insertTableRow, .insertTableColumn, .deleteTableRows, .deleteTableColumns, .deleteTable,
+             .setTableColumnWidths, .setTableRowHeight, .formatCells, .moveToCell:
+            return selectedCells != nil
+        }
+    }
+
+    /// Runs a command. Returns `false` if it does not apply right now.
+    @discardableResult
+    public func perform(_ command: EditorCommand) -> Bool {
+        guard canPerform(command) else { return false }
+        switch command {
+        case .undo:
+            isTyping = false
+            undoManager.undo()
+        case .redo:
+            isTyping = false
+            undoManager.redo()
+        case .select(let range): select(range)
+        case .selectAll: select(0..<document.length)
+        case .selectUnit(let unit, let choice): selectUnit(unit, choice)
+        case .move(let direction, let unit, let extending): move(direction, unit, extending: extending)
+        case .collapseSelection(let direction):
+            let position = direction == .backward ? selection.lowerBound : selection.upperBound
+            select(position..<position)
+        case .moveToCell(let direction): moveToCell(direction)
+        case .toggle(let toggle): format(toggle.change(to: !isOn(toggle)), named: command.title)
+        case .formatText(let change): format(change, named: command.title)
+        default: edit(command)
+        }
+        return true
+    }
+
+    private var navigator: TextNavigator { TextNavigator(document) }
+
+    private func select(_ range: Range<Int>) {
+        let range = document.clamped(range)
+        guard range != selection else { return }
+        selection = range
+        pendingFormat = nil
+        isTyping = false
+        notify(.selectionChanged)
+    }
+
+    private func selectUnit(_ unit: TextUnit, _ choice: UnitChoice) {
+        switch choice {
+        case .current:
+            let first = navigator.unit(unit, at: selection.lowerBound)
+            let last = selection.isEmpty ? first : navigator.unit(unit, at: selection.upperBound)
+            select(first.lowerBound..<max(first.upperBound, last.upperBound))
+        case .previous: select(navigator.adjacent(unit, .backward, from: selection.lowerBound))
+        case .next: select(navigator.adjacent(unit, .forward, from: selection.upperBound))
+        }
+    }
+
+    private func move(_ direction: Direction, _ unit: TextUnit, extending: Bool) {
+        switch direction {
+        case .backward:
+            let target = navigator.neighbor(unit, direction, from: selection.lowerBound).lowerBound
+            select(target..<(extending ? selection.upperBound : target))
+        case .forward:
+            let target = navigator.neighbor(unit, direction, from: selection.upperBound).upperBound
+            select((extending ? selection.lowerBound : target)..<target)
+        }
+    }
+
+    private func moveToCell(_ direction: Direction) {
+        guard let cells = selectedCells, let table = document.table(at: cells.block) else { return }
+        let step = direction == .forward ? 1 : -1
+        let index = cells.rows.lowerBound * table.columnCount + cells.columns.lowerBound + step
+        if index < 0 { return }
+        if index >= table.rows.count * table.columnCount {
+            // Like other word processors, moving past the last cell adds a row.
+            perform(.insertTableRow(.after))
+            return
+        }
+        selectCell(block: cells.block, row: index / table.columnCount, column: index % table.columnCount)
+    }
+
+    private func selectCell(block: Int, row: Int, column: Int) {
+        let inside = document.paragraphs.filter {
+            if case .cell(block, row, column, _) = $0.location { true } else { false }
+        }
+        if let first = inside.first, let last = inside.last { select(first.start..<last.end) }
+    }
+
+    // MARK: Editing
+
+    private func format(_ change: TextFormatChange, named name: String) {
+        if selection.isEmpty {
+            var format = directFormat
+            change.apply(to: &format)
+            pendingFormat = format
+            isTyping = false
+            notify(.selectionChanged)
+        } else {
+            commit(named: name) { document, _ in
+                document.transformRuns(in: selection) { change.apply(to: &$0.format) }
+            }
+        }
+    }
+
+    private func edit(_ command: EditorCommand) {
+        let selection = selection
+        switch command {
+        case .insertText(let text):
+            guard !text.isEmpty else { return }
+            let format = selection.isEmpty ? directFormat : selectedRuns.first?.0.format ?? TextFormat()
+            let paragraph = selectedParagraphs[0].paragraph.format
+            let content = RichDocument.paragraphs(from: text, format: paragraph, textFormat: format)
+            commit(named: command.title, joinsTyping: selection.isEmpty && content.count == 1) { document, cursor in
+                cursor = Range(at: document.replace(selection, with: content.map { .paragraph($0) }))
+            }
+        case .insertParagraph: insertParagraph()
+        case .insertContent(let content):
+            commit(named: command.title) { document, cursor in
+                cursor = Range(at: document.replace(selection, with: content.blocks))
+            }
+        case .replaceText(let range, let text):
+            let range = document.clamped(range)
+            let item = document.paragraphs(touching: range)[0]
+            let offset = range.lowerBound - item.start
+            let runs = item.paragraph.runs(in: offset..<item.length)
+            let format = runs.first?.format ?? item.paragraph.runs.last?.format ?? TextFormat()
+            let content = text.isEmpty ? [] : RichDocument.paragraphs(from: text, format: item.paragraph.format, textFormat: format)
+            commit(named: command.title) { document, cursor in
+                let end = document.replace(range, with: content.map { .paragraph($0) })
+                // Keep the cursor beside the same text when the change is before it.
+                if selection.lowerBound >= range.upperBound {
+                    let shift = end - range.upperBound
+                    cursor = (selection.lowerBound + shift)..<(selection.upperBound + shift)
+                } else if selection.upperBound > range.lowerBound {
+                    cursor = Range(at: end)
+                }
+            }
+        case .delete(let direction, let unit): delete(direction, unit)
+        case .changeCase(let letterCase):
+            commit(named: command.title) { document, cursor in
+                let before = document.length
+                Self.change(letterCase, in: selection, of: &document)
+                cursor = selection.lowerBound..<(selection.upperBound + document.length - before)
+            }
+        case .formatParagraphs(let change): formatParagraphs(named: command.title) { change.apply(to: &$0) }
+        case .toggleList(let kind):
+            let isOn = selectedParagraphs.allSatisfy { $0.paragraph.format.list?.kind == kind }
+            formatParagraphs(named: command.title) { ParagraphChange.list(isOn ? nil : kind).apply(to: &$0) }
+        case .toggleChecked:
+            let items = selectedParagraphs.compactMap(\.paragraph.format.list).filter { $0.kind == .checklist }
+            let isOn = items.allSatisfy(\.isChecked)
+            formatParagraphs(named: command.title) { ParagraphChange.checked(!isOn).apply(to: &$0) }
+        case .insertTable(let rows, let columns): insertTable(rows: rows, columns: columns)
+        default: editTable(command)
+        }
+    }
+
+    private func insertParagraph() {
+        let item = selectedParagraphs[0]
+        let format = item.paragraph.format
+        // Return on an empty list item leaves the list, one level at a time.
+        if selection.isEmpty, item.length == 0, format.list != nil {
+            formatParagraphs(named: "Typing") {
+                if $0.indent > 0 { $0.indent -= 1 } else { $0.list = nil }
+            }
+            return
+        }
+        var next = format
+        next.list?.isChecked = false
+        // Text after a heading is normal text.
+        if selection.upperBound == item.end { next.style = .normal }
+        let textFormat = next.style == format.style ? directFormat : TextFormat()
+        let selection = selection
+        commit(named: "Typing") { document, cursor in
+            cursor = Range(at: document.replace(selection, with: [
+                .paragraph(Paragraph([], format: format)), .paragraph(Paragraph([], format: next)),
+            ]))
+        }
+        var pending = textFormat
+        pending.link = nil
+        if pending != inheritedFormat {
+            pendingFormat = pending
+            notify(.selectionChanged)
+        }
+    }
+
+    private func delete(_ direction: Direction, _ unit: TextUnit) {
+        let item = selectedParagraphs[0]
+        // Deleting backward at the start of a list item or indented paragraph removes that first.
+        if selection.isEmpty, direction == .backward, unit == .character, selection.lowerBound == item.start,
+           item.paragraph.format.list != nil || item.paragraph.format.indent > 0 {
+            formatParagraphs(named: "Delete") {
+                if $0.list != nil { $0.list = nil } else { $0.indent -= 1 }
+            }
+            return
+        }
+        let range = selection.isEmpty ? navigator.neighbor(unit, direction, from: selection.lowerBound) : selection
+        let format = directFormat
+        commit(named: "Delete") { document, cursor in
+            document.replace(range, with: [])
+            cursor = Range(at: range.lowerBound)
+        }
+        // Text typed in place of deleted text keeps its look.
+        if format != inheritedFormat { pendingFormat = format }
+    }
+
+    private static func change(_ letterCase: LetterCase, in range: Range<Int>, of document: inout RichDocument) {
+        // Work from the end, because changing case can change the length of text.
+        for item in document.paragraphs(touching: range).reversed() {
+            let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
+            var startsWord = true
+            document.updateParagraph(at: item.location) { paragraph in
+                paragraph.transform(local) { run in
+                    switch letterCase {
+                    case .lowercase: run.text = run.text.localizedLowercase
+                    case .uppercase: run.text = run.text.localizedUppercase
+                    case .titleCase:
+                        run.text = run.text.reduce(into: "") { result, character in
+                            result += startsWord ? character.uppercased() : character.lowercased()
+                            startsWord = !(character.isLetter || character.isNumber || character == "'" || character == "’")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func formatParagraphs(named name: String, _ change: (inout ParagraphFormat) -> Void) {
+        let items = selectedParagraphs
+        commit(named: name) { document, _ in
+            for item in items { document.updateParagraph(at: item.location) { change(&$0.format) } }
+        }
+    }
+
+    // MARK: Tables
+
+    private func insertTable(rows: Int, columns: Int) {
+        let limit = 1...Table.maximumInsertSize
+        let table = Table(rows: min(max(rows, limit.lowerBound), limit.upperBound), columns: min(max(columns, limit.lowerBound), limit.upperBound))
+        let selection = selection
+        commit(named: "Insert Table") { document, cursor in
+            document.replace(selection, with: [.table(table)])
+            let first = document.paragraphs.first { $0.location.isInTable && $0.start >= selection.lowerBound }
+            cursor = Range(at: first?.start ?? selection.lowerBound)
+        }
+    }
+
+    private func editTable(_ command: EditorCommand) {
+        guard let cells = selectedCells, let table = document.table(at: cells.block) else { return }
+        let start = document.paragraphs.first { $0.location.block == cells.block }!.start
+        if command == .deleteTable
+            || command == .deleteTableRows && cells.rows.count == table.rows.count
+            || command == .deleteTableColumns && cells.columns.count == table.columnCount {
+            commit(named: command.title) { document, cursor in
+                document.removeBlock(at: cells.block)
+                cursor = Range(at: min(start, document.length))
+            }
+            return
+        }
+        var target: (row: Int, column: Int)?
+        commit(named: command.title) { document, cursor in
+            document.updateTable(at: cells.block) { table in
+                switch command {
+                case .insertTableRow(let edge):
+                    let source = edge == .before ? cells.rows.lowerBound : cells.rows.upperBound
+                    let index = edge == .before ? source : source + 1
+                    table.insertRow(at: index, copying: source)
+                    target = (index, edge == .after && cells.columns.upperBound == table.columnCount - 1 ? 0 : cells.columns.lowerBound)
+                case .insertTableColumn(let edge):
+                    let source = edge == .before ? cells.columns.lowerBound : cells.columns.upperBound
+                    let index = edge == .before ? source : source + 1
+                    table.insertColumn(at: index, copying: source)
+                    target = (cells.rows.lowerBound, index)
+                case .deleteTableRows:
+                    table.removeRows(cells.rows)
+                    target = (min(cells.rows.lowerBound, table.rows.count - 1), cells.columns.lowerBound)
+                case .deleteTableColumns:
+                    table.removeColumns(cells.columns)
+                    target = (cells.rows.lowerBound, min(cells.columns.lowerBound, table.columnCount - 1))
+                case .setTableColumnWidths(let widths): table.setColumnWidths(widths)
+                case .setTableRowHeight(let height):
+                    for row in cells.rows { table.setRowHeight(height, row: row) }
+                case .formatCells(let change):
+                    for row in cells.rows { for column in cells.columns { change.apply(to: &table.rows[row][column].format) } }
+                default: break
+                }
+            }
+            if let target, let item = document.paragraphs.first(where: {
+                $0.location == .cell(block: cells.block, row: target.row, column: target.column, index: 0)
+            }) {
+                cursor = Range(at: item.start)
+            }
+        }
+    }
+
+    // MARK: Undo
+
+    private func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
+        let before = (document: document, selection: selection)
+        var cursor = selection
+        change(&document, &cursor)
+        selection = document.clamped(cursor)
+        pendingFormat = nil
+        guard document != before.document else {
+            if selection != before.selection { notify(.selectionChanged) }
+            return
+        }
+        // A run of typing is one undo step.
+        if !(joinsTyping && isTyping) {
+            registerUndo(to: before.document, before.selection, named: name)
+        }
+        isTyping = joinsTyping
+        notify(.contentChanged)
+    }
+
+    private func registerUndo(to document: RichDocument, _ selection: Range<Int>, named name: String) {
+        undoManager.beginUndoGrouping()
+        undoManager.registerUndo(withTarget: self) { session in
+            MainActor.assumeIsolated { session.restore(document, selection, named: name) }
+        }
+        undoManager.setActionName(name)
+        undoManager.endUndoGrouping()
+    }
+
+    private func restore(_ document: RichDocument, _ selection: Range<Int>, named name: String) {
+        registerUndo(to: self.document, self.selection, named: name)
+        self.document = document
+        self.selection = selection
+        pendingFormat = nil
+        isTyping = false
+        notify(.contentChanged)
+    }
+
+    private func notify(_ event: Event) {
+        for observer in observers { observer(event) }
+    }
+}
+
+extension Range where Bound == Int {
+    /// An empty range: a cursor.
+    init(at position: Int) {
+        self = position..<position
+    }
+}

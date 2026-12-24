@@ -6,6 +6,6 @@ public struct VoiceCommandInterpreter: Sendable {
 
     /// Returns the command for a phrase. For now, every phrase is treated as dictation.
     public func command(for phrase: String) -> EditorCommand {
-        .appendText(phrase)
+        .insertText(phrase)
     }
 }

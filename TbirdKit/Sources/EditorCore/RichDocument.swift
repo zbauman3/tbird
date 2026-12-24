@@ -1,0 +1,274 @@
+public enum Block: Hashable, Sendable {
+    case paragraph(Paragraph)
+    case table(Table)
+}
+
+/// Where a paragraph sits in a document.
+public enum ParagraphLocation: Hashable, Sendable {
+    case body(block: Int)
+    case cell(block: Int, row: Int, column: Int, index: Int)
+
+    public var block: Int {
+        switch self {
+        case .body(let block), .cell(let block, _, _, _): block
+        }
+    }
+
+    public var isInTable: Bool {
+        if case .cell = self { true } else { false }
+    }
+}
+
+/// A paragraph together with its position in the document.
+public struct LocatedParagraph: Sendable {
+    public let paragraph: Paragraph
+    public let location: ParagraphLocation
+    /// The position of the paragraph's first character.
+    public let start: Int
+    public let length: Int
+    /// The position after the last character, before the line break.
+    public var end: Int { start + length }
+    public var range: Range<Int> { start..<end }
+}
+
+/// The content of a document, independent of any UI.
+///
+/// Every position is an offset into one stretch of text made of all paragraphs in order, with one
+/// line break between neighbors. Table cells are included, row by row. This is what lets menus,
+/// the text view, and voice all describe a selection the same way.
+///
+/// The last block is always a paragraph, so there is always somewhere to type after a table.
+public struct RichDocument: Hashable, Sendable {
+    public private(set) var blocks: [Block]
+
+    public init(_ blocks: [Block] = []) {
+        self.blocks = blocks
+        restoreEnding()
+    }
+
+    public init(text: String) {
+        self.init(Self.paragraphs(from: text).map { .paragraph($0) })
+    }
+
+    // MARK: Reading
+
+    public var paragraphs: [LocatedParagraph] {
+        var result: [LocatedParagraph] = []
+        var start = 0
+        func add(_ paragraph: Paragraph, _ location: ParagraphLocation) {
+            let length = paragraph.length
+            result.append(LocatedParagraph(paragraph: paragraph, location: location, start: start, length: length))
+            start += length + 1
+        }
+        for (block, content) in blocks.enumerated() {
+            switch content {
+            case .paragraph(let paragraph):
+                add(paragraph, .body(block: block))
+            case .table(let table):
+                for (row, cells) in table.rows.enumerated() {
+                    for (column, cell) in cells.enumerated() {
+                        for (index, paragraph) in cell.paragraphs.enumerated() {
+                            add(paragraph, .cell(block: block, row: row, column: column, index: index))
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    public var text: String { paragraphs.map(\.paragraph.text).joined(separator: "\n") }
+    public var length: Int { paragraphs.last!.end }
+
+    public func clamped(_ range: Range<Int>) -> Range<Int> {
+        range.clamped(to: 0..<length)
+    }
+
+    /// The paragraphs a range touches. An empty range touches the paragraph it is in.
+    public func paragraphs(touching range: Range<Int>) -> [LocatedParagraph] {
+        let touched = paragraphs.filter { $0.start <= range.upperBound && $0.end >= range.lowerBound }
+        // A selection that ends at the very start of a paragraph does not include that paragraph.
+        if touched.count > 1, touched.last!.start == range.upperBound { return Array(touched.dropLast()) }
+        return touched
+    }
+
+    public func table(at block: Int) -> Table? {
+        if blocks.indices.contains(block), case .table(let table) = blocks[block] { table } else { nil }
+    }
+
+    /// Copies the content of a range, for the clipboard. Tables are kept only when fully covered.
+    public func content(in range: Range<Int>) -> RichDocument {
+        let touched = paragraphs(touching: range)
+        var result: [Block] = []
+        var copiedTables: Set<Int> = []
+        for item in touched {
+            let block = item.location.block
+            if let table = table(at: block), touched.first!.location.block < block, touched.last!.location.block > block {
+                if copiedTables.insert(block).inserted { result.append(.table(table)) }
+                continue
+            }
+            let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
+            result.append(.paragraph(Paragraph(item.paragraph.runs(in: local), format: item.paragraph.format)))
+        }
+        if range.upperBound > (touched.last?.end ?? 0) { result.append(.paragraph(Paragraph())) }
+        return RichDocument(result)
+    }
+
+    // MARK: Changing
+
+    /// Splits text at line breaks into paragraphs that share a format.
+    static func paragraphs(
+        from text: String, format: ParagraphFormat = ParagraphFormat(), textFormat: TextFormat = TextFormat()
+    ) -> [Paragraph] {
+        text.split(omittingEmptySubsequences: false) { $0.isNewline }
+            .map { Paragraph([Run(String($0), textFormat)], format: format) }
+    }
+
+    mutating func updateParagraph(at location: ParagraphLocation, _ change: (inout Paragraph) -> Void) {
+        switch (location, blocks[location.block]) {
+        case (.body(let block), .paragraph(var paragraph)):
+            change(&paragraph)
+            blocks[block] = .paragraph(paragraph)
+        case (.cell(let block, let row, let column, let index), .table(var table)):
+            change(&table.rows[row][column].paragraphs[index])
+            blocks[block] = .table(table)
+        default:
+            preconditionFailure("The location does not match the document")
+        }
+    }
+
+    mutating func updateTable(at block: Int, _ change: (inout Table) -> Void) {
+        guard case .table(var table) = blocks[block] else { return }
+        change(&table)
+        blocks[block] = .table(table)
+    }
+
+    mutating func removeBlock(at block: Int) {
+        blocks.remove(at: block)
+        restoreEnding()
+    }
+
+    mutating func transformRuns(in range: Range<Int>, _ change: (inout Run) -> Void) {
+        for item in paragraphs(touching: range) {
+            let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
+            if !local.isEmpty { updateParagraph(at: item.location) { $0.transform(local, change) } }
+        }
+    }
+
+    /// Replaces a range with new blocks and returns the position after them.
+    ///
+    /// The first and last paragraphs join the text around the range. When a range covers only part
+    /// of a table, its cells are emptied and the table stays. Tables inside a cell become text.
+    @discardableResult
+    mutating func replace(_ range: Range<Int>, with content: [Block]) -> Int {
+        let range = clamped(range)
+        let all = paragraphs
+        let first = all.last { $0.start <= range.lowerBound }!
+        let last = all.last { $0.start <= range.upperBound }!
+
+        guard Self.shareContainer(first.location, last.location) else {
+            for part in separateParts(of: range, from: first, to: last, in: all).reversed() where !part.isEmpty {
+                replace(part, with: [])
+            }
+            return replace(range.lowerBound..<range.lowerBound, with: content)
+        }
+
+        let before = first.paragraph.runs(in: 0..<(range.lowerBound - first.start))
+        let after = last.paragraph.runs(in: (range.upperBound - last.start)..<last.length)
+        let content = first.location.isInTable ? Self.flattened(content) : content
+        let joined = Self.join(before, first.paragraph.format, content, after, last.paragraph.format)
+
+        switch (first.location, last.location) {
+        case (.body(let from), .body(let to)):
+            blocks.replaceSubrange(from...to, with: joined)
+        case (.cell(let block, let row, let column, let from), .cell(_, _, _, let to)):
+            updateTable(at: block) { table in
+                table.rows[row][column].paragraphs.replaceSubrange(from...to, with: joined.compactMap {
+                    if case .paragraph(let paragraph) = $0 { paragraph } else { nil }
+                })
+            }
+        default:
+            break
+        }
+        restoreEnding()
+        return range.lowerBound + (content.isEmpty ? 0 : Self.length(of: content))
+    }
+
+    private static func shareContainer(_ a: ParagraphLocation, _ b: ParagraphLocation) -> Bool {
+        switch (a, b) {
+        case (.body, .body): true
+        case (.cell(let b1, let r1, let c1, _), .cell(let b2, let r2, let c2, _)): b1 == b2 && r1 == r2 && c1 == c2
+        default: false
+        }
+    }
+
+    /// Splits a range that crosses a table's edge into parts that can each be emptied safely.
+    private func separateParts(
+        of range: Range<Int>, from first: LocatedParagraph, to last: LocatedParagraph, in all: [LocatedParagraph]
+    ) -> [Range<Int>] {
+        var parts: [Range<Int>] = []
+        for block in Set([first, last].filter(\.location.isInTable).map(\.location.block)) {
+            var cells: [[Int]: Range<Int>] = [:]
+            for item in all where item.location.block == block {
+                guard case .cell(_, let row, let column, _) = item.location else { continue }
+                let start = cells[[row, column]]?.lowerBound ?? item.start
+                cells[[row, column]] = start..<item.end
+            }
+            parts += cells.values.filter { $0.overlaps(range) }.map { $0.clamped(to: range) }
+        }
+        let body = all.filter {
+            !$0.location.isInTable && $0.location.block >= first.location.block && $0.location.block <= last.location.block
+        }
+        if let start = body.first, let end = body.last {
+            parts.append(max(start.start, range.lowerBound)..<min(end.end, range.upperBound))
+        }
+        return parts.sorted { $0.lowerBound < $1.lowerBound }
+    }
+
+    private static func join(
+        _ before: [Run], _ beforeFormat: ParagraphFormat, _ content: [Block], _ after: [Run], _ afterFormat: ParagraphFormat
+    ) -> [Block] {
+        if content.isEmpty {
+            // Deleting everything before a paragraph should not change how that paragraph looks.
+            return [.paragraph(Paragraph(before + after, format: before.isEmpty && !after.isEmpty ? afterFormat : beforeFormat))]
+        }
+        if content.count == 1, case .paragraph(let only) = content[0] {
+            return [.paragraph(Paragraph(before + only.runs + after, format: beforeFormat))]
+        }
+        var result = content
+        if case .paragraph(let paragraph) = result[0] {
+            let format = before.isEmpty ? paragraph.format : beforeFormat
+            result[0] = .paragraph(Paragraph(before + paragraph.runs, format: format))
+        } else if !before.isEmpty {
+            result.insert(.paragraph(Paragraph(before, format: beforeFormat)), at: 0)
+        }
+        if case .paragraph(let paragraph) = result[result.count - 1] {
+            result[result.count - 1] = .paragraph(Paragraph(paragraph.runs + after, format: paragraph.format))
+        } else {
+            result.append(.paragraph(Paragraph(after, format: afterFormat)))
+        }
+        return result
+    }
+
+    private static func flattened(_ content: [Block]) -> [Block] {
+        content.flatMap { block -> [Block] in
+            guard case .table(let table) = block else { return [block] }
+            return table.rows.flatMap { $0.flatMap { $0.paragraphs.map { .paragraph($0) } } }
+        }
+    }
+
+    private static func length(of content: [Block]) -> Int {
+        content.reduce(-1) { total, block in
+            switch block {
+            case .paragraph(let paragraph): total + paragraph.length + 1
+            case .table(let table):
+                total + table.rows.joined().flatMap(\.paragraphs).reduce(0) { $0 + $1.length + 1 }
+            }
+        }
+    }
+
+    private mutating func restoreEnding() {
+        if case .paragraph = blocks.last { return }
+        blocks.append(.paragraph(Paragraph()))
+    }
+}
