@@ -70,6 +70,12 @@ The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voi
 
 ## Build, run, and test
 
+After a fresh clone, get the voice model (about 750 MB). Without it, tbird only knows the listed wordings of commands:
+
+```bash
+tools/voice-model/fetch.sh
+```
+
 Build the app:
 
 ```bash

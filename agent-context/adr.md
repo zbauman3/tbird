@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0027: Keep trained voice models in GitHub releases
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** A trained model has about 800 MB, and existed only on the Mac that trained it. It belongs on GitHub, but not in git.
+
+**Decision:** Each model is a file in its own GitHub release, such as `voice-model-laya-3`. `tools/voice-model/release.txt` names the one that belongs to the source, with its checksum. `publish.sh` uploads a model, and `fetch.sh` gets it.
+
+**Consequences:** A release file may have up to 2 GiB, without a limit on downloads. Git LFS would have used up its free 10 GiB of storage after about 13 models. The repository is public, so the models are, too: never publish one that was trained on private phrases. A fresh clone needs one more command before the first build.
+
 ## ADR-0026: Number versions by hand, and record the commit in every build
 
 - **Date:** 2026-12-24
