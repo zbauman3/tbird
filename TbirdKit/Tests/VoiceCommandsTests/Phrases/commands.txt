@@ -1,0 +1,249 @@
+# What phrases mean in command mode. The tests check every line.
+#
+# Format:   phrase => node.path | target | number | “text”
+#   ;         separates several commands in one phrase
+#   refused   it was understood, but can never work, so the user is told why
+#   none      it must not be understood, and nothing may happen
+#
+# When something said for real goes wrong, add it here first, with what it should have meant.
+# The Simulate Speech window (Help > Developer Tools) copies its log in this format.
+# agent-context/tuning-voice.md explains the rest.
+
+# Navigate
+go back 3 words => navigate.step.back | word 3
+go back three words => navigate.step.back | word 3
+go forward two sentences => navigate.step.forward | sentence 2
+move back a paragraph => navigate.step.back | paragraph
+go back => navigate.step.back
+move left => navigate.step.back
+go right 5 characters => navigate.step.forward | character 5
+go to the start of the sentence => navigate.edge.start | sentence
+go to start of sentence => navigate.edge.start | sentence
+go to the end => navigate.edge.end
+go to the end of the paragraph => navigate.edge.end | paragraph
+jump to the beginning of the document => navigate.edge.start | document
+go to the top => navigate.edge.start
+end of the document => navigate.edge.end | document
+put the cursor at the end of the paragraph => navigate.edge.end | paragraph
+go to the end of the last sentence => navigate.edge.end | sentence last
+go to the next paragraph => navigate.unit | paragraph next
+next word => navigate.unit | word next
+previous sentence => navigate.unit | sentence previous
+go to the last word => navigate.unit | word last
+go to the first sentence of the document => navigate.unit | sentence first of document
+skip 3 words => navigate.unit | word 3
+go to the next heading => navigate.heading.next
+previous heading => navigate.heading.previous
+go to the next section => navigate.heading.next
+next cell => navigate.cell.next
+go to banana => navigate.search | “banana”
+jump to the word banana => navigate.search | “banana”
+go to "New York" => navigate.search | “New York”
+go up => refused navigate.line
+move down two lines => refused navigate.line | 2
+go away => refused navigate.search
+
+# Select
+select last 3 words => select.unit | word last 3
+select the last three words => select.unit | word last 3
+select next word => select.unit | word next
+select current sentence => select.unit | sentence current
+select this paragraph => select.unit | paragraph current
+select the previous sentence => select.unit | sentence previous
+select the last word => select.unit | word last
+select the last word of the paragraph => select.unit | word last of paragraph
+select the first two sentences of the document => select.unit | sentence first 2 of document
+select the next five words => select.unit | word next 5
+select 3 words => select.unit | word 3
+select everything => select.unit | document
+select all => select.unit | document
+select the whole document => select.unit | document
+select the paragraph => select.unit | paragraph
+select banana => select.search | “banana”
+select the word banana => select.search | “banana”
+find banana => select.search | “banana”
+select the phrase over the lazy dog => select.search | “over the lazy dog”
+deselect => select.none
+select nothing => select.none
+clear the selection => select.none
+select to the end of the sentence => select.extend.end | sentence
+select to the end => select.extend.end
+extend to the start of the paragraph => select.extend.start | paragraph
+add the next word => select.extend.unit | word next
+extend the selection by two words => select.extend.unit | word 2
+select one more sentence => select.extend.unit | sentence 1
+grab the last sentence => select.unit | sentence last
+select this line => refused select.unit | line current
+select => refused select.search
+
+# Change: text
+delete => change.delete
+delete that => change.delete
+delete the last word => change.delete | word last
+get rid of the previous sentence => change.delete | sentence previous
+remove the next paragraph => change.delete | paragraph next
+delete 3 words => change.delete | word 3
+delete the last two sentences => change.delete | sentence last 2
+delete five characters => change.delete | character 5
+take that out => change.delete
+delete everything => change.delete | document
+delete banana => refused change.delete
+delete this line => refused change.delete | line current
+replace banana with apple => change.replace.one | “banana” | “apple”
+replace that with apple => change.replace.one | “apple”
+replace the last word with goodbye => change.replace.one | word last | “goodbye”
+replace all cats with dogs => change.replace.all | “cats” | “dogs”
+replace it => refused change.replace.one
+replace the word cat with the word dog => change.replace.one | “cat” | “dog”
+cut that => change.clipboard.cut
+copy the last sentence => change.clipboard.copy | sentence last
+paste => change.clipboard.paste
+paste without formatting => change.clipboard.plain
+copy this paragraph => change.clipboard.copy | paragraph current
+
+# Change: looks
+bold => change.style.bold
+bold that => change.style.bold
+make it bold => change.style.bold
+make that bold please => change.style.bold
+unbold => change.style.no-bold
+not bold => change.style.no-bold
+remove the bold => change.style.no-bold
+take the bold off => change.style.no-bold
+bold the last word => change.style.bold | word last
+make the last three words italic => change.style.italic | word last 3
+italicize the current sentence => change.style.italic | sentence current
+not italic => change.style.no-italic
+underline that => change.style.underline
+no underline => change.style.no-underline
+cross that out => change.style.strikethrough
+make it superscript => change.style.superscript
+small caps => change.style.smallCaps
+make it lighter => change.weight.light
+make this heavier => change.weight.heavy
+bigger => change.size.bigger
+make it bigger => change.size.bigger
+make the last word 3 points bigger => change.size.bigger | word last | 3
+make this a little smaller => change.size.smaller
+size 18 => change.size.points | 18
+make the last 3 words size 18 => change.size.points | word last 3 | 18
+make it 24 points => change.size.points | 24
+normal size => change.size.normal
+change the font to Georgia => change.font.named | “Georgia”
+change the font to Nothing Real => refused change.font.named | “Nothing Real”
+default font => change.font.system
+make it red => change.color.red
+make the last word blue => change.color.blue | word last
+change the color to green => change.color.green
+normal color => change.color.automatic
+highlight that => change.highlight.yellow
+highlight the last sentence => change.highlight.yellow | sentence last
+highlight it in green => change.highlight.green
+make the highlight pink => change.highlight.pink
+remove the highlight => change.highlight.none
+clear formatting => change.clear
+remove all formatting => change.clear
+make it plain => change.clear
+copy the style => change.copy-style.copy
+paste style => change.copy-style.paste
+make that uppercase => change.case.upper
+all caps => change.case.upper
+capitalize the last word => change.case.title | word last
+lowercase => change.case.lower
+remove the link => change.unlink
+loose letter spacing => change.letter-spacing.loose
+
+# Change: paragraphs
+make this a heading => change.paragraph-style.heading1
+make this heading two => change.paragraph-style.heading2
+heading 3 => change.paragraph-style.heading3
+turn this into a title => change.paragraph-style.title
+make this a subheading => change.paragraph-style.heading2
+normal text => change.paragraph-style.normal
+make this normal text => change.paragraph-style.normal
+remove the heading => refused change.delete
+center this => change.alignment.center
+center this paragraph => change.alignment.center | paragraph current
+align left => change.alignment.left
+align this to the right => change.alignment.right
+justify => change.alignment.justified
+double space => change.line-spacing.double
+double spacing => change.line-spacing.double
+line spacing 1.5 => change.line-spacing.exact | 1.5
+one and a half spacing => change.line-spacing.half
+no space after => change.space-around.no-after
+indent => change.indent.in
+indent twice => change.indent.in | 2
+indent this 2 times => change.indent.in | 2
+unindent => change.indent.out
+make this a bulleted list => change.list.bulleted
+make a list => change.list.bulleted
+numbered list => change.list.numbered
+make this a checklist => change.list.checklist
+remove the bullets => change.list.none
+no list => change.list.none
+check this off => change.check.on
+uncheck that => change.check.off
+mark this as done => change.check.on
+mark this as not done => change.check.off
+
+# Change: tables
+add a row => change.table.row-below
+add a row above => change.table.row-above
+add 3 rows => change.table.row-below | 3
+insert a column to the left => change.table.column-left
+add a column => change.table.column-right
+delete this row => change.table.delete-row
+delete the column => change.table.delete-column
+delete the table => change.table.delete-table
+
+# History
+undo => history.undo
+undo that => history.undo
+undo the last 3 things => history.undo | 3
+undo 3 times => history.undo | 3
+take that back => history.undo
+redo => history.redo
+put it back => history.redo
+
+# Several commands
+select the last sentence. delete. => select.unit | sentence last ; change.delete
+select the last sentence, then delete it => select.unit | sentence last ; change.delete
+select the last word and make it bold => select.unit | word last ; change.style.bold
+make the last word bold and italic => change.style.bold | word last ; change.style.italic
+bold and italic => change.style.bold ; change.style.italic
+delete the last word and undo => change.delete | word last ; history.undo
+go to the end and paste => navigate.edge.end ; change.clipboard.paste
+find salt and pepper => select.search | “salt and pepper”
+select this paragraph, center it, and make it bigger => select.unit | paragraph current ; change.alignment.center ; change.size.bigger
+Select the last sentence. Make it bold! => select.unit | sentence last ; change.style.bold
+
+# Not commands
+hello => none
+he deleted my number years ago => none
+what time is it => none
+new paragraph => none
+insert a table => none
+save the document => none
+the quick brown fox => refused change.color.brown
+bold banana => refused change.style.bold
+make it nice => none
+
+# More
+delete the title => refused change.delete
+delete the heading => refused change.delete
+remove the heading => refused change.delete
+make this not a heading => change.paragraph-style.normal
+delete next => refused change.delete
+make all of this bold => change.style.bold
+make this heading bold => refused change.paragraph-style.heading1
+make the letter spacing of the last word loose => change.letter-spacing.loose | word last
+add 2 columns to the left => change.table.column-left | 2
+remove all formatting from the paragraph => change.clear | paragraph
+select the title => select.search | “the title”
+go to the end of the sentence => navigate.edge.end | sentence
+no space after this paragraph => change.space-around.no-after | paragraph current
+delete all => change.delete | document
+make everything bold => change.style.bold | document
+undo twice => history.undo | 2
+make the first word of the paragraph bold and red => change.style.bold | word first of paragraph ; change.color.red

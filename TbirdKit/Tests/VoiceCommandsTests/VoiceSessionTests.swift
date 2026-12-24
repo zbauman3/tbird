@@ -1,0 +1,155 @@
+import Decisions
+import EditorCore
+import Foundation
+import Testing
+@testable import VoiceCommands
+
+/// Always gives the same answer, however unsure.
+private struct UnsureModel: DecisionModel {
+    let name = "Unsure"
+    func decide(_ question: Question, about text: String) -> Decision {
+        Decision(KeywordModel().decide(question, about: text).choice, confidence: 0.4)
+    }
+}
+
+private struct BrokenModel: DecisionModel {
+    struct Failure: Error {}
+    let name = "Broken"
+    func decide(_ question: Question, about text: String) throws -> Decision { throw Failure() }
+}
+
+@MainActor
+@Suite struct VoiceSessionTests {
+    let editor: EditorSession
+    let voice: VoiceSession
+
+    init() {
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        editor = EditorSession(document: RichDocument(text: "One two. Three four five."), undoManager: undoManager)
+        voice = VoiceSession(editor: editor) { AsyncThrowingStream { $0.finish() } }
+        voice.mode = .command
+        editor.perform(.select(25..<25))
+    }
+
+    private func say(_ phrases: String...) async {
+        for phrase in phrases { await voice.receive(phrase) }
+    }
+
+    @Test func selectsThenActs() async {
+        await say("select the last word", "make it bold")
+        #expect(editor.selectedText == "five")
+        #expect(editor.isOn(.bold))
+        await say("bold")
+        #expect(editor.isOn(.bold), "Saying it twice does not turn it off")
+        await say("unbold")
+        #expect(!editor.isOn(.bold))
+        await say("delete that")
+        #expect(editor.document.text == "One two. Three four .")
+        await say("undo")
+        #expect(editor.document.text == "One two. Three four five.")
+    }
+
+    @Test func oneSentenceCanHoldSeveralCommands() async {
+        await say("Select the last two words, make them italic and underline them")
+        #expect(editor.selectedText == "four five")
+        #expect(editor.isOn(.italic) && editor.isOn(.underline))
+        #expect(voice.feedback?.kind == .done)
+    }
+
+    @Test func actsLikeTheKeyboardWithNothingSelected() async {
+        await say("delete")
+        #expect(editor.document.text == "One two. Three four five")
+        await say("bold", "start writing", "and six")
+        #expect(editor.document.text == "One two. Three four five and six")
+        #expect(editor.isOn(.bold))
+    }
+
+    @Test(arguments: [
+        ("make that uppercase", "Nothing is selected"), ("copy that", "Nothing is selected"), ("replace that with x", "Nothing is selected"),
+        ("redo", "nothing to redo"), ("delete this row", "not in a table"), ("check this off", "not in a checklist"),
+        ("select next word", "no word after"), ("go to the next heading", "no heading after"), ("go to banana", "“banana” is not in the document"),
+        ("delete banana", "“banana”"), ("delete this line", "Lines"),
+    ])
+    func whatDoesNotApplyChangesNothing(phrase: String, reason: String) async {
+        let before = (editor.document, editor.selection)
+        await say(phrase)
+        #expect(voice.feedback?.kind == .refused)
+        #expect(voice.feedback?.message.contains(reason) == true, "\(voice.feedback?.message ?? "")")
+        #expect((editor.document, editor.selection) == before)
+    }
+
+    @Test func unknownPhrasesDoNothing() async {
+        await say("what a nice day", "select the last word and sing a song")
+        #expect(voice.log.map(\.feedback.kind) == [.notUnderstood, .refused])
+        #expect(editor.document.text == "One two. Three four five.")
+    }
+
+    @Test func asksBeforeDeletingEverything() async {
+        await say("delete everything")
+        #expect(voice.feedback?.kind == .question)
+        await say("no")
+        #expect(editor.document.length == 25)
+        await say("yes")
+        #expect(editor.document.length == 25, "Nothing is waiting anymore")
+        await say("delete everything", "yes")
+        #expect(editor.document.text.isEmpty)
+    }
+
+    @Test func saysWhatItDid() async {
+        await say("go to the end", "go to the start of the paragraph")
+        #expect(voice.log.map(\.feedback.message) == ["Go to the end", "Go to the start of the paragraph"])
+    }
+
+    @Test func asksWhenTheModelIsUnsure() async {
+        voice.reader.model = UnsureModel()
+        await say("delete the last word")
+        #expect(voice.feedback?.message == "Delete the last word? Say yes or no.")
+        #expect(editor.document.length == 25)
+        await say("yes")
+        #expect(editor.document.length == 21)
+    }
+
+    @Test func aBrokenModelChangesNothing() async {
+        voice.reader.model = BrokenModel()
+        await say("delete")
+        #expect(editor.document.length == 25)
+        #expect(voice.feedback?.message.hasPrefix("Commands are not working") == true)
+        await say("start writing")
+        #expect(voice.mode == .writing, "Controls do not need the model")
+    }
+
+    @Test func writingModeOnlyWrites() async {
+        await say("start writing", "delete the last word", "cancel", ", ok")
+        #expect(editor.document.text == "One two. Three four five. delete the last word cancel, ok")
+        await say("start commands", "undo")
+        #expect(editor.document.text == "One two. Three four five. delete the last word cancel")
+    }
+
+    @Test func repeatsAndReplaces() async {
+        await say("go to the start of the document", "replace the first word with 1", "go forward one word", "again")
+        #expect(editor.document.text.hasPrefix("1 two. Three"))
+        #expect(editor.selection == 12..<12)
+        await say("replace three with 3")
+        #expect(editor.document.text == "1 two. 3 four five.")
+    }
+
+    @Test func clipboardGoesToTheApp() async {
+        var actions: [ClipboardAction] = []
+        voice.runClipboardAction = { actions.append($0); return true }
+        await say("copy the last word", "paste without formatting")
+        #expect(actions == [.copy, .pastePlain])
+    }
+
+    @Test func phrasesArriveThroughTheSource() async throws {
+        var send: AsyncThrowingStream<String, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        voice.startListening()
+        send?.yield("six")
+        send?.yield("stop listening")
+        for _ in 0..<200 where voice.isListening { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!voice.isListening)
+        #expect(editor.document.text == "One two. Three four five. six")
+        #expect(voice.log.last?.testLine == "stop listening => none")
+    }
+}

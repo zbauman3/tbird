@@ -55,7 +55,9 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `EditorUI`: text view, toolbar, and menus
 - `WordFormat`, `MarkdownFormat`, and `HTMLFormat`: import and export for one outside format each. Only `App/Sources/Formats.swift` knows which formats exist
 - `Speech`: audio in, text out, behind a protocol so engines can be swapped
-- `VoiceCommands`: turns speech into editing commands
+- `Decisions`: a generic question with choices, and a model that picks one. Knows nothing about tbird
+- `VoiceCommands`: the command tree and `VoiceSession`, which turn phrases into text or editing commands
+- `VoiceUI`: the voice mode switch, the status bar, and the Simulate Speech developer tool
 
 **Key rule:** menus, shortcuts, and voice all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
 
@@ -98,6 +100,7 @@ Planning documents live in `agent-context/`. Read the relevant ones before start
 - [google-docs-features.md](agent-context/google-docs-features.md): the features tbird supports, chosen from what Google Docs offers. Check it to see what is in scope.
 - [backlog.md](agent-context/backlog.md): future work, open decisions, and research in progress.
 - [voice-commands.md](agent-context/voice-commands.md): what can be said in command mode, and the editor commands it leads to.
+- [tuning-voice.md](agent-context/tuning-voice.md): how to change what voice understands. Read it before touching the command tree or its model.
 - [explorations.md](agent-context/explorations.md): findings from experiments and prototypes.
 - [adr.md](agent-context/adr.md): completed work and settled decisions.
 

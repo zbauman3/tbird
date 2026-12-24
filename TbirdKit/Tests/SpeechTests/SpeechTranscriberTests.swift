@@ -19,3 +19,17 @@ private struct FakeTranscriber: SpeechTranscriber {
     }
     #expect(received == ["Hello,", "world!"])
 }
+
+@Test func typedPhrasesArriveLikeSpokenOnes() async throws {
+    let transcriber = TypedTranscriber()
+    #expect(!transcriber.say("nobody listens yet"))
+    let first = transcriber.transcribe()
+    #expect(transcriber.say("one"))
+    let second = transcriber.transcribe()
+    #expect(transcriber.say("two"))
+    var iterator = first.makeAsyncIterator()
+    #expect(try await iterator.next() == "one")
+    #expect(try await iterator.next() == nil, "Listening again ends the first stream")
+    var other = second.makeAsyncIterator()
+    #expect(try await other.next() == "two")
+}

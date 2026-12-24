@@ -1,0 +1,71 @@
+# Tuning voice
+
+How to change what voice understands, for whoever comes back to this later. The command tree is meant to be revised as we learn what people really say. [voice-commands.md](voice-commands.md) says what the commands are.
+
+## The path of a phrase
+
+| Step | Where |
+|---|---|
+| 1. A transcriber delivers a finished phrase | `Speech`: `SpeechTranscriber`. Typed phrases use `TypedTranscriber` |
+| 2. Fixed phrases, such as "stop listening", are matched by plain code | `VoiceControl.swift` |
+| 3. In writing mode, the phrase is written. In command mode, it is read | `VoiceSession.swift` |
+| 4. The reader splits it into commands and walks the tree, asking one question per level | `CommandReader.swift` |
+| 5. A model answers each question with one choice, or none, and how sure it is | `Decisions`: `DecisionModel`. Today that is `KeywordModel` |
+| 6. The chosen action returns steps, without looking at the document | `Commands/*.swift` |
+| 7. Each step runs if it applies. If not, the user is told why | `VoiceSession.swift`, `Refusals.swift` |
+
+Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
+
+## Fixing a phrase that went wrong
+
+1. **Reproduce it.** Open Help > Developer Tools > Simulate Speech…, type the phrase, and read the gray line below it. It shows the path through the tree and the confidence. Copy Log copies all commands as test lines.
+2. **Write the test first.** Add the phrase to `TbirdKit/Tests/VoiceCommandsTests/Phrases/commands.txt` with what it *should* have meant. The format is explained at the top of that file. Never paste a log without reading it: it holds what happened, not what was right.
+3. **Find the cause and fix it there:**
+
+| What you see | Where to fix it |
+|---|---|
+| `none`, for a command that exists | Add the wording to the node's phrases in `Commands/` |
+| The wrong command | Make the wording more specific. The earliest match wins, then the longest |
+| The right command, but the wrong text ("word last") | `Target.swift`. It is shared, so this affects every command |
+| `refused`, because of a harmless word | Add the word to `fillers` in `VoiceTuning.swift` |
+| It asks too often, or not often enough | `askBelow` in `VoiceTuning.swift` |
+| Understood, but the message does not help | `Refusals.swift` |
+| Two commands were read as one, or one as two | `CommandTree.split` in `CommandReader.swift` |
+
+4. **Run the tests:** `swift test --package-path TbirdKit --filter VoiceCommandsTests`. All other phrases have to keep their meaning. If one changes, decide whether that is right before you change its line.
+
+Prefer a general rule or a plain wording over a special case for one phrase. When unsure, let a phrase be refused: doing nothing is better than doing the wrong thing.
+
+## Wordings
+
+- "…" stands for any words in between: "make … bold" matches "make the last word bold".
+- Case, punctuation, and number words do not matter. "Three" and "3" are the same.
+- A test checks that every wording in the tree reaches its own node, so clashes show up at once.
+
+## Adding a command
+
+1. The action must exist in `EditorCore` as an `EditorCommand` first, because all input methods share the same commands.
+2. Add an `.action` or `.change` node to the right file in `Commands/`, with an id, a title, a meaning, and wordings. The title is shown to the user. The meaning is for a language model.
+3. Set `usesTarget` if the phrase can name the text it is about.
+4. If it can fail to apply, `canPerform` in `EditorSession` has to say so, and `Refusals.swift` needs a message.
+5. Add phrases to `commands.txt`, and update [voice-commands.md](voice-commands.md).
+
+A new top-level branch gets its own file and is added in `StandardTree.swift`. Agree on it with the project owner first.
+
+Treat ids as permanent. Test lines and a model's training data refer to them.
+
+## Changing the model
+
+`KeywordModel` only looks for the listed wordings. It stands in until Laya runs inside the app. To swap it, implement `DecisionModel` and give it to `CommandReader`. Nothing else changes.
+
+- **Compare first.** Run `commands.txt` with both models. Phrases that only the new one gets right are the reason to switch.
+- **Confidence differs between models.** `KeywordModel` is always sure unless two choices tie. Choose `askBelow` again for each model.
+- **`refusesUnknownWords`** protects against the keyword model's guesses. A language model may do better without it.
+- **Training data** should be generated from `CommandTree.standard.questions`, which lists every question with its choices, meanings, and wordings. Retrain after ids or choices change. Keep `commands.txt` out of the training data, because it is the test.
+
+## Reviewing after some time
+
+1. Collect logs from real use, with the user's permission. They contain what the user said and wrote, so do not commit them as they are.
+2. Look for `none`, `refused`, questions that were answered with "no", and commands followed by "undo". These are the mistakes.
+3. Turn the useful ones into test lines, with private words replaced, and fix them as above.
+4. Record larger changes in [adr.md](adr.md).

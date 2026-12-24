@@ -49,19 +49,20 @@ Findings so far are in [explorations.md](explorations.md). The work has five are
 
 A small Swift protocol: here is the phrase and the options, so which one is it, and how sure are you? It knows nothing about tbird or Laya, so it can be reused, and the command tree does not depend on where the model runs.
 
-- [ ] Define the protocol and document its contract
+- [x] Define the protocol and document its contract (ADR-0018)
 
 #### 2. Command tree
 
-The states, the choices in each one, and how to reach every action. The tree is plain data in `VoiceCommands`, so it can be tested without a model. The editor has about 45 commands, and the prototype covered 7 actions. **We are discussing this first.**
+The states, the choices in each one, and how to reach every action. The tree is plain data in `VoiceCommands`, so it can be tested without a model. The editor has about 45 commands, and the prototype covered 7 actions.
 
-The draft is in [voice-commands.md](voice-commands.md). The first version covers Navigate, Select, Change, and History. Insert and Document come later.
+The first version is built. It covers Navigate, Select, Change, and History, as described in [voice-commands.md](voice-commands.md). [tuning-voice.md](tuning-voice.md) explains how to change it. Phrases can be typed in Help > Developer Tools > Simulate Speech….
 
-- [ ] Settle the draft, above all the Change branch
+- [x] Build the first version, with a list of test phrases
+- [ ] Add the Insert and Document branches
 - [ ] Update the Laya training data: it took "last word" as the word before the cursor, but it is the last word of the sentence
-- [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
-- [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
-- [ ] How do we handle free text, such as the words in a find and replace?
+- [x] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
+- [x] How do we catch commands that are not in the tree? Phrases with words that the chosen command does not know are refused.
+- [x] How do we handle free text, such as the words in a find and replace? Plain code takes it from the phrase, after words such as "find" and "replace".
 
 #### 3. Running the model
 
@@ -81,5 +82,5 @@ The microphone, the engine, knowing when a phrase has ended, and all of writing 
 Switching modes, showing the current state and what was heard, and correcting mistakes. All of it has to work without the keyboard.
 
 - [ ] How does the user switch between modes? The proof of concept uses a toolbar button.
-- [ ] How does the app show the current state, what it heard, and what it is about to do?
+- [ ] How does the app show the current state, what it heard, and what it is about to do? The first version has a bar below the text.
 - [ ] How does the user correct a mistake?

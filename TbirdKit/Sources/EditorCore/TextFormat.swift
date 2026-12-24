@@ -133,7 +133,7 @@ public enum TextToggle: String, Hashable, Sendable, CaseIterable {
         }
     }
 
-    func change(to isOn: Bool) -> TextFormatChange {
+    public func change(to isOn: Bool) -> TextFormatChange {
         switch self {
         case .bold: .bold(isOn)
         case .italic: .italic(isOn)

@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0018: Keep the command tree as data, behind a generic question protocol
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** We will keep tuning what voice understands, and the model that understands it will change. Neither should require rewriting the other.
+
+**Decision:** A small `Decisions` module defines a question with choices and a model that picks one of them, or none, and says how sure it is. It knows nothing about tbird. The command tree in `VoiceCommands` is plain data that produces such questions. A keyword model answers them until Laya runs inside the app. All phrases enter through `SpeechTranscriber`, so typed phrases (Help > Developer Tools > Simulate Speech) take the same path as spoken ones. A file of test phrases records what each one should mean.
+
+**Consequences:** Wordings, commands, and models can change separately, and the test phrases show what a change breaks. The keyword model only knows listed wordings, so natural variations fail until a language model replaces it. How to make changes is in [tuning-voice.md](tuning-voice.md).
+
 ## ADR-0017: Let the model pick the action, and let the code decide whether it applies
 
 - **Date:** 2026-12-23

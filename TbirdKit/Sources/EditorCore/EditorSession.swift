@@ -136,6 +136,7 @@ public final class EditorSession {
         case .moveToHeading(let direction): return heading(direction) != nil
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
         case .insertPlainText(let text, _): return !text.isEmpty
+        case .formatParagraphs(.checked): return canPerform(.toggleChecked)
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
         case .find(let query, _), .replaceAll(let query, _): return !document.matches(for: query).isEmpty
         case .setLink(let address):

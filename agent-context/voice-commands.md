@@ -1,13 +1,14 @@
 # Voice command tree
 
-**Status:** draft, under discussion. This describes what can be said in command mode and which editor commands it leads to. Insert (tables, links, new paragraphs) and Document (save, zoom, print) are left out for now.
+**Status:** first version, built. To change it, see [tuning-voice.md](tuning-voice.md). This describes what can be said in command mode and which editor commands it leads to. Insert (tables, links, new paragraphs) and Document (save, zoom, print) are left out for now.
 
 ## How a phrase is handled
 
 1. Plain code checks for the [always available](#always-available) phrases. These never reach the model.
 2. The model answers one question at a time, starting with the branch. It always sees the same choices, whatever the state of the document.
 3. Plain code reads numbers, such as "3 words", and quoted or searched text, such as the word in "go to banana".
-4. The app asks the editor whether the command applies (`canPerform`). If it does, it runs. If not, nothing changes and the user is told why, and what to say instead.
+4. The user is asked "yes or no?" if the model is unsure, and always before deleting the whole document.
+5. The app asks the editor whether the command applies (`canPerform`). If it does, it runs. If not, nothing changes and the user is told why, and what to say instead.
 
 ## Top level
 
@@ -25,7 +26,7 @@ Navigate, Select, and Change all use this to say which text is meant.
 
 | Question | Choices |
 |---|---|
-| What? | character, word, sentence, paragraph, document, heading, searched text, the selection ("this", "that", "it") |
+| What? | character, word, sentence, paragraph, document, the selection ("this", "that", "it") |
 | Which one? | previous, current, next, first, last |
 | Of what? | sentence, paragraph, document. Only for first and last |
 | How many? | a number, 1 if none is said |
@@ -33,6 +34,9 @@ Navigate, Select, and Change all use this to say which text is meant.
 - **Previous and next** count from the cursor. "Previous word" is the word before the cursor.
 - **First and last** count within something larger. "Last word" is the last word of the sentence, unless the phrase says more, such as "last word of the paragraph". In the same way, "last sentence" is the last one of the paragraph, and "last paragraph" the last one of the document.
 - **Asking for more than there are** takes all there are. If there are none, the user gets feedback.
+
+- **Lines** are refused with a suggestion, because they depend on the width of the window.
+- **Searched text** works for navigate, select, and replace. "Delete banana" is refused: say "select banana", then "delete".
 
 ## Navigate
 
@@ -42,6 +46,7 @@ Navigate, Select, and Change all use this to say which text is meant.
 | To an edge | "go to the start of the sentence", "end of the document" | `moveToEdge` |
 | To searched text | "go to banana" | `find`, then `collapseSelection` |
 | To a heading | "go to the next heading" | `moveToHeading` |
+| To a table cell | "next cell" | `moveToCell` |
 
 ## Select
 
@@ -71,7 +76,8 @@ Turning something on or off is always explicit, never a toggle. "Bold" makes tex
 | Alignment, spacing, indent | "center this", "double space", "indent" | The paragraph with the cursor |
 | Lists | "make this a bulleted list", "check this off" | The paragraph with the cursor. Checking off gives **feedback** outside a checklist |
 | Cut, copy, paste | "copy that", "paste" | Paste works. Cut and copy give **feedback** |
-| Replace | "replace banana with apple" | Needs free text. Later |
+| Replace | "replace banana with apple", "replace all cats with dogs", "replace that with apple" | The last form gives **feedback** |
+| Links | "remove the link" | The link at the cursor |
 | Table | "delete this row", "add a column" | The cell with the cursor. **Feedback** outside a table |
 
 ## History
@@ -87,7 +93,13 @@ Matched by plain code, so they work every time.
 
 | Phrase | What it does |
 |---|---|
-| "cancel", "never mind" | Drops the current phrase or question |
-| "stop listening" | Turns the microphone off |
-| "start writing" | Switches to writing mode |
-| "what can I say?" | Shows what works right now |
+| "yes", "no" | Answers a question, while one is open |
+| "cancel", "never mind" | Drops the question |
+| "again" | Repeats the last command |
+| "what can I say?" | Shows some examples |
+| "start writing", "start commands" | Switches the mode |
+| "stop listening" | Stops listening |
+
+In writing mode, only "start writing", "start commands", and "stop listening" are special. Everything else is written.
+
+One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs.

@@ -1,0 +1,240 @@
+import Decisions
+import EditorCore
+import Foundation
+
+/// The commands of command mode, as data.
+public struct CommandTree: Sendable {
+    public let root: CommandNode
+    /// Wordings that can start a new command after "and".
+    private let openings: [WordPattern]
+
+    public init(_ branches: [CommandNode]) {
+        root = .group("command", "Command", "Something a text editor can do", branches)
+        openings = Set(root.allPhrases).map(WordPattern.prepared).filter { $0.words.first.map { !TargetQuestions.vocabulary.contains($0) } ?? false }
+    }
+
+    /// Every question the tree can ask, for training and testing models.
+    public var questions: [Question] {
+        func collect(_ node: CommandNode, _ path: [String]) -> [Question] {
+            node.children.isEmpty ? [] : [node.question(path: path)] + node.children.flatMap { collect($0, path + [$0.id]) }
+        }
+        return collect(root, []) + TargetQuestions.all
+    }
+
+    /// Splits "select the last sentence, then make it bold and italic" into its commands.
+    func split(_ phrase: String) -> [String] {
+        // A period inside a number does not end anything.
+        phrase.split(separator: /[.;!?]+(?:\s+|$)|\n/).flatMap { sentence -> [String] in
+            let words = Words(String(sentence)), texts = words.texts
+            var parts: [String] = [], start = 0, index = 1
+            func part(to end: Int) -> String {
+                let last = words.words[end - 1].range.upperBound
+                return String(words.original[words.words[start].range.lowerBound..<last])
+            }
+            while index < texts.count {
+                let isJoint = ["and", "then"].contains(texts[index])
+                let hasComma = words.original[words.words[index - 1].range.upperBound..<words.words[index].range.lowerBound].contains(",")
+                var next = index
+                while next < texts.count, ["and", "then", "also"].contains(texts[next]) { next += 1 }
+                if isJoint || hasComma, next < texts.count,
+                   texts[index..<next].contains("then") || startsCommand(Array(texts[next...])) {
+                    parts.append(part(to: index))
+                    start = next
+                    index = next
+                }
+                index += 1
+            }
+            if start < texts.count { parts.append(part(to: texts.count)) }
+            return parts
+        }
+    }
+
+    private func startsCommand(_ words: [String]) -> Bool {
+        openings.contains { $0.firstMatch(in: words)?.lowerBound == 0 }
+    }
+}
+
+/// What a phrase turned out to mean.
+public struct Reading: Hashable, Sendable {
+    public struct Answer: Hashable, Sendable {
+        public let question: String
+        public let choice: String?
+        public let confidence: Double
+    }
+
+    public let phrase: String
+    /// The nodes chosen, such as "change", "style", "bold".
+    public internal(set) var path: [String] = []
+    public internal(set) var title = ""
+    public internal(set) var details = Details()
+    public internal(set) var answers: [Answer] = []
+    /// Empty if the phrase was not understood.
+    public internal(set) var steps: [VoiceStep] = []
+
+    public var isUnderstood: Bool { !steps.isEmpty }
+
+    /// How sure the model was of its least certain answer.
+    public var confidence: Double { answers.filter { $0.choice != nil }.map(\.confidence).min() ?? 1 }
+
+    /// "Delete the last word"
+    public var summary: String {
+        if let target = details.target { return "\(title) \(target.description)" }
+        // "Go to the end of" needs a target after it.
+        return title.hasSuffix(" of") ? String(title.dropLast(3)) : title
+    }
+
+    /// A short, stable form for tests and logs, such as "change.delete | word last 3".
+    /// "refused" means that it was understood, but can never work.
+    public var code: String {
+        guard isUnderstood else { return "none" }
+        let isRefused = steps.contains { if case .refuse = $0 { true } else { false } }
+        var parts = [(isRefused ? "refused " : "") + path.joined(separator: ".")]
+        if let target = details.target { parts.append(target.code) }
+        if let number = details.number { parts.append(number.formatted(.number.grouping(.never).locale(Locale(identifier: "en_US")))) }
+        if let text = details.text { parts.append("“\(text)”") }
+        if let replacement = details.replacement { parts.append("“\(replacement)”") }
+        return parts.joined(separator: " | ")
+    }
+}
+
+/// Turns phrases into steps, by asking a model one question at a time. It never looks at the
+/// document: whether a command applies is decided later (ADR-0017).
+public struct CommandReader: Sendable {
+    public var tree: CommandTree
+    public var model: any DecisionModel
+    public var tuning: VoiceTuning
+
+    public init(tree: CommandTree = .standard, model: any DecisionModel = KeywordModel(), tuning: VoiceTuning = VoiceTuning()) {
+        self.tree = tree
+        self.model = model
+        self.tuning = tuning
+    }
+
+    /// One reading for each command in the phrase, in order.
+    public func read(_ phrase: String) async throws -> [Reading] {
+        var result: [Reading] = []
+        for part in tree.split(phrase) { result.append(try await readOne(part)) }
+        return result
+    }
+
+    private func readOne(_ phrase: String) async throws -> Reading {
+        var reading = Reading(phrase: phrase)
+        var parent = tree.root, node = tree.root
+        var known: Set<String> = []
+        while !node.children.isEmpty {
+            let answer = try await ask(node.question(path: reading.path), about: phrase, &reading)
+            guard let next = node.child(answer) ?? node.child(node.otherwise) else { return reading }
+            parent = node
+            node = next
+            known.formUnion(node.vocabulary)
+            reading.path.append(node.id)
+        }
+        let words = Words(phrase)
+        // The unknown words of "select the word banana" are what to look for.
+        if let sibling = parent.child(node.searchSibling), !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
+            node = sibling
+            reading.path[reading.path.count - 1] = node.id
+        }
+        reading.title = node.title
+
+        if node.hasReplacement {
+            try await readReplacement(node, words, &reading)
+        } else {
+            if !node.textAfter.isEmpty { reading.details.text = capturedText(node.textAfter, words) }
+            let rest = node.phrasesNameTarget ? words : words.without(node.phrases)
+            if node.usesTarget { reading.details.target = try await target(in: rest.original, &reading) }
+            if node.textAfter.isEmpty {
+                reading.details.number = number(in: rest, target: &reading.details.target)
+                if reading.details.target != nil { known.formUnion(TargetQuestions.vocabulary) }
+                if tuning.refusesUnknownWords, let unknown = unknownWords(in: words, known).first {
+                    reading.steps = [.refuse("I don’t know what “\(unknown)” means here.")]
+                    return reading
+                }
+            }
+        }
+        reading.steps = node.build?(reading.details) ?? []
+        return reading
+    }
+
+    private func ask(_ question: Question, about text: String, _ reading: inout Reading) async throws -> String? {
+        let decision = try await model.decide(question, about: text)
+        // A model must pick from the list. Anything else counts as no answer.
+        let choice = question.choices.contains { $0.id == decision.choice } ? decision.choice : nil
+        reading.answers.append(Reading.Answer(question: question.id, choice: choice, confidence: decision.confidence))
+        return choice
+    }
+
+    // MARK: Details
+
+    private func target(in text: String, _ reading: inout Reading) async throws -> Target? {
+        guard let unit = try await ask(TargetQuestions.unit, about: text, &reading).flatMap(Target.Unit.init) else { return nil }
+        var target = Target(unit: unit)
+        if unit == .document { return target }
+        target.position = try await ask(TargetQuestions.position, about: text, &reading).flatMap(Target.Position.init)
+        if target.position == .first || target.position == .last {
+            let container = try await ask(TargetQuestions.container, about: text, &reading).flatMap(TextUnit.init)
+            // "The end of the last sentence" does not mean "of the sentence".
+            let sizes = TextUnit.allCases
+            if let container, let own = target.textUnit, sizes.firstIndex(of: container)! > sizes.firstIndex(of: own)! { target.container = container }
+        }
+        return target
+    }
+
+    /// Reads "replace A with B". A can be a target, "that", or words to look for.
+    private func readReplacement(_ node: CommandNode, _ words: Words, _ reading: inout Reading) async throws {
+        guard let joint = words.texts.firstIndex(of: "with"), joint > 0,
+              let after = node.textAfter.compactMap({ WordPattern.prepared($0).firstMatch(in: words.texts)?.upperBound }).max(), after <= joint
+        else { return }
+        reading.details.replacement = cleaned(words.text(from: joint + 1))
+        guard after < joint else { return }
+        let start = words.words[after].range.lowerBound, end = words.words[joint].range.lowerBound
+        let subject = Words(String(words.original[start..<end]))
+        if unknownWords(in: subject, TargetQuestions.vocabulary).isEmpty {
+            reading.details.target = try await target(in: subject.original, &reading)
+            _ = number(in: subject, target: &reading.details.target)
+            // Words such as "that" stand for the selection.
+            if reading.details.target != nil || subject.texts.allSatisfy(tuning.fillers.contains) { return }
+        }
+        reading.details.text = cleaned(subject.original)
+    }
+
+    private func unknownWords(in words: Words, _ known: Set<String>) -> [String] {
+        words.texts.filter { !tuning.fillers.contains($0) && !known.contains($0) && Double($0) == nil }
+    }
+
+    /// Finds the count of the target, and returns the first other number.
+    private func number(in words: Words, target: inout Target?) -> Double? {
+        let texts = words.texts
+        var numbers = texts.indices.filter { Double(texts[$0]) != nil }
+        if let unit = target?.unit.rawValue, let position = texts.firstIndex(where: { $0.hasPrefix(unit) || (unit == "character" && $0.hasPrefix("letter")) }),
+           let index = numbers.last(where: { $0 < position && position - $0 <= 2 }), let count = Int(texts[index]) {
+            target?.count = count
+            numbers.removeAll { $0 == index }
+        }
+        return numbers.first.flatMap { Double(texts[$0]) } ?? (texts.contains("twice") ? 2 : nil)
+    }
+
+    private func capturedText(_ openings: [String], _ words: Words) -> String? {
+        let ends = openings.compactMap { opening in
+            WordPattern.prepared(opening).firstMatch(in: words.texts).map { ($0.upperBound, WordPattern.prepared(opening).count) }
+        }
+        guard let end = ends.max(by: { ($0.1, $0.0) < ($1.1, $1.0) })?.0 else { return nil }
+        return cleaned(words.text(from: end))
+    }
+
+    /// Removes quotes, end punctuation, and openings such as "the word".
+    private func cleaned(_ text: String) -> String? {
+        let text = text.replacing(/^\s*(?:the\s+)?(?:word|words|phrase|text|heading)\s+(?=\S)/.ignoresCase(), with: "")
+            .trimmingCharacters(in: CharacterSet(charactersIn: " \t\n.,;!?\"“”‘’'"))
+        return text.isEmpty ? nil : text
+    }
+}
+
+extension Words {
+    /// What is left without the best match of some wordings.
+    fileprivate func without(_ wordings: [String]) -> Words {
+        let matches = wordings.map { WordPattern.prepared($0).matchedIndices(in: texts) }
+        guard let best = matches.max(by: { $0.count < $1.count }), !best.isEmpty else { return self }
+        return Words(words.indices.filter { !best.contains($0) }.map { String(original[words[$0].range]) }.joined(separator: " "))
+    }
+}
