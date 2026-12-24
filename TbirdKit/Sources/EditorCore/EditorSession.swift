@@ -125,6 +125,7 @@ public final class EditorSession {
         case .find(let query, _), .replaceAll(let query, _): return !document.matches(for: query).isEmpty
         case .setLink(let address):
             return address.map { LinkAddress.completed($0) != nil } ?? (selectedLink != nil)
+        case .addLink(let address, _): return LinkAddress.completed(address) != nil
         case .linkToHeading(let position): return document.outline.contains { $0.position == position }
         case .pasteFormat: return Self.copiedFormat != nil
         case .delete(let direction, let unit):
@@ -377,6 +378,10 @@ public final class EditorSession {
                 cursor = Range(at: min(selection.lowerBound, document.length))
             }
         case .setLink(let address): setLink(address.flatMap(LinkAddress.completed))
+        case .addLink(let address, let range):
+            let range = document.clamped(range)
+            let link = LinkAddress.completed(address)
+            commit(named: command.title) { document, _ in document.transformRuns(in: range) { $0.format.link = link } }
         case .linkToHeading(let position): link(toHeadingAt: position)
         case .changeCase(let letterCase):
             commit(named: command.title) { document, cursor in

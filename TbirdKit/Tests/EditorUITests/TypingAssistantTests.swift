@@ -1,0 +1,82 @@
+import AppKit
+import EditorCore
+import Testing
+@testable import EditorUI
+
+@Suite struct TypingAssistantTests {
+    private let assistant = TypingAssistant(
+        shortcuts: { ["omw": "on my way", ":)": "🙂"] },
+        correction: { ["teh": "the", "Teh": "The"][$0] }
+    )
+
+    /// Types text one character at a time, applying each change.
+    private func typed(_ text: String) -> String {
+        var result = ""
+        for character in text {
+            result.append(character)
+            for case .replace(let range, let new) in assistant.changes(afterTyping: result) {
+                result = (result as NSString).replacingCharacters(in: NSRange(range), with: new)
+            }
+        }
+        return result
+    }
+
+    @Test(arguments: [
+        ("I saw teh dog", "I saw the dog"),
+        ("teh dog", "The dog"),
+        ("Yes. teh dog? no! (yes) ", "Yes. The dog? No! (Yes) "),
+        ("Fruit, e.g. apples and Dr. smith ", "Fruit, e.g. apples and Dr. smith "),
+        ("iPhone is", "iPhone is"),
+        ("\"it's\" ('a') ", "\u{201C}It\u{2019}s\u{201D} (\u{2018}a\u{2019}) "),
+        ("One--two --- ", "One\u{2014}two --- "),
+        ("Now, omw, bye :) ", "Now, on my way, bye 🙂 "),
+        ("End  next", "End. next"),
+        ("- one", "- one"),
+        ("😀 teh ", "😀 the "),
+    ])
+    func fixes(input: String, expected: String) {
+        #expect(typed(input) == expected)
+    }
+
+    @Test func findsAddresses() {
+        #expect(assistant.changes(afterTyping: "see example.com, ") == [.link(4..<15, "https://example.com")])
+        #expect(assistant.changes(afterTyping: "me@example.com ") == [.link(0..<14, "mailto:me@example.com")])
+        #expect(assistant.changes(afterTyping: "Hello.there ").isEmpty)
+    }
+
+    @Test func everythingCanBeTurnedOff() {
+        var off = assistant
+        off.options = .init(spelling: false, capitals: false, quotes: false, dashes: false, shortcuts: false, periods: false, links: false)
+        for text in ["teh ", "\"", "a--b", "omw ", "a  ", "example.com "] { #expect(off.changes(afterTyping: text).isEmpty) }
+    }
+}
+
+@MainActor
+@Test func aFixCanBeUndoneAndStaysUndone() throws {
+    let name = "tbird-tests"
+    EditorTextView.settings = try #require(UserDefaults(suiteName: name))
+    defer {
+        EditorTextView.settings.removePersistentDomain(forName: name)
+        EditorTextView.settings = .standard
+    }
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let session = EditorSession(undoManager: undoManager)
+    let controller = EditorViewController(session: session)
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    view.isAutomaticQuoteSubstitutionEnabled = true
+    view.isAutomaticLinkDetectionEnabled = true
+    let type = { (text: String) in
+        for character in text { view.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0)) }
+    }
+    type("I say \"")
+    #expect(session.document.text.hasSuffix("\u{201C}"))
+    session.perform(.undo)
+    #expect(session.document.text == "I say \"")
+    type("Hi example.com now")
+    #expect(session.document.text == "I say \"Hi example.com now")
+    #expect(session.document.linkRange(at: 12) == 10..<21)
+    #expect(session.document.linkRange(at: 23) == nil)
+    #expect(session.selection.lowerBound == session.document.length)
+    withExtendedLifetime(controller) {}
+}

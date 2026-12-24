@@ -133,6 +133,25 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         }
     }
 
+    @objc func showWordCount(_ sender: Any?) {
+        guard let window = view.window else { return }
+        func summary(_ title: String, _ text: String) -> String {
+            let count = TextStatistics(text)
+            return """
+            \(title)
+            Words: \(count.words.formatted())
+            Characters: \(count.characters.formatted())
+            Characters without spaces: \(count.charactersWithoutSpaces.formatted())
+            Paragraphs: \(count.paragraphs.formatted())
+            """
+        }
+        let alert = NSAlert()
+        alert.messageText = "Word Count"
+        let document = summary("Document", session.document.text)
+        alert.informativeText = session.selection.isEmpty ? document : summary("Selection", session.selectedText) + "\n\n" + document
+        alert.beginSheetModal(for: window)
+    }
+
     @objc func evenOutColumns(_ sender: Any?) {
         guard let cells = session.selectedCells, let table = session.document.table(at: cells.block) else { return }
         session.perform(.setTableColumnWidths(Array(repeating: 1, count: table.columnCount)))

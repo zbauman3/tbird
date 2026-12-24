@@ -25,7 +25,7 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 5. [x] **Paragraphs and lists.** Styles, alignment, spacing, indents, and every kind of list.
 6. [x] **Tables.** Insert, resize, add and delete rows and columns, and cell styling.
 7. [x] **Finding and moving.** Find and replace, links, and the document outline.
-8. [ ] **Writing tools.** Spelling, grammar, autocorrect, text shortcuts, word count, emoji, and special characters.
+8. [x] **Writing tools.** Spelling, grammar, autocorrect, text shortcuts, word count, emoji, and special characters.
 9. [ ] **Word.** Import and export in its own module, with the screen that lists unsupported content. Markdown reuses that screen.
 10. [ ] **Other formats.** Markdown files, paste, and copy. Also rich text, plain text, PDF, print, and sharing.
 11. [ ] **Final checks.** VoiceOver, zoom, full screen, keyboard access, and menu search across the whole app. Each stage should also handle these as it goes.

@@ -40,6 +40,7 @@ final class EditorTextView: NSTextView {
         minSize = .zero
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textContainerInset = NSSize(width: 24, height: 24)
+        loadWritingSettings()
     }
 
     /// Keeps the storage alive, because a layout manager does not own it.
@@ -90,7 +91,10 @@ final class EditorTextView: NSTextView {
         return false
     }
 
-    override func insertNewline(_ sender: Any?) { session.perform(.insertParagraph) }
+    override func insertNewline(_ sender: Any?) {
+        apply(assistant.changes(toLastWordOf: textBeforeCursor))
+        session.perform(.insertParagraph)
+    }
     override func insertLineBreak(_ sender: Any?) { session.perform(.insertParagraph) }
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { session.perform(.insertParagraph) }
     override func deleteBackward(_ sender: Any?) { session.perform(.delete(.backward, .character)) }
@@ -120,6 +124,104 @@ final class EditorTextView: NSTextView {
             super.clicked(onLink: link, at: charIndex)
         } else {
             NSSound.beep()
+        }
+    }
+
+    // MARK: Writing help
+
+    static var settings = UserDefaults.standard
+    private var isLoadingSettings = false
+    /// The last word that was fixed. If it comes back, the user undid the fix, so it is kept.
+    private var lastFix: (position: Int, original: String)?
+
+    override var isContinuousSpellCheckingEnabled: Bool { didSet { save(isContinuousSpellCheckingEnabled, "CheckSpelling") } }
+    override var isGrammarCheckingEnabled: Bool { didSet { save(isGrammarCheckingEnabled, "CheckGrammar") } }
+    override var isAutomaticSpellingCorrectionEnabled: Bool { didSet { save(isAutomaticSpellingCorrectionEnabled, "CorrectSpelling") } }
+    override var isAutomaticQuoteSubstitutionEnabled: Bool { didSet { save(isAutomaticQuoteSubstitutionEnabled, "SmartQuotes") } }
+    override var isAutomaticDashSubstitutionEnabled: Bool { didSet { save(isAutomaticDashSubstitutionEnabled, "SmartDashes") } }
+    override var isAutomaticTextReplacementEnabled: Bool { didSet { save(isAutomaticTextReplacementEnabled, "TextReplacement") } }
+    override var isAutomaticLinkDetectionEnabled: Bool { didSet { save(isAutomaticLinkDetectionEnabled, "SmartLinks") } }
+
+    private func save(_ value: Bool, _ key: String) {
+        if !isLoadingSettings { Self.settings.set(value, forKey: key) }
+    }
+
+    /// Uses the choices made in the Edit menu, or else the ones in System Settings.
+    private func loadWritingSettings() {
+        func value(_ key: String, _ standard: Bool) -> Bool { Self.settings.object(forKey: key) as? Bool ?? standard }
+        isLoadingSettings = true
+        defer { isLoadingSettings = false }
+        isContinuousSpellCheckingEnabled = value("CheckSpelling", true)
+        isGrammarCheckingEnabled = value("CheckGrammar", true)
+        isAutomaticSpellingCorrectionEnabled = value("CorrectSpelling", NSSpellChecker.isAutomaticSpellingCorrectionEnabled)
+        isAutomaticQuoteSubstitutionEnabled = value("SmartQuotes", NSSpellChecker.isAutomaticQuoteSubstitutionEnabled)
+        isAutomaticDashSubstitutionEnabled = value("SmartDashes", NSSpellChecker.isAutomaticDashSubstitutionEnabled)
+        isAutomaticTextReplacementEnabled = value("TextReplacement", NSSpellChecker.isAutomaticTextReplacementEnabled)
+        isAutomaticLinkDetectionEnabled = value("SmartLinks", true)
+    }
+
+    /// Picks up settings changed in another window.
+    override func becomeFirstResponder() -> Bool {
+        loadWritingSettings()
+        return super.becomeFirstResponder()
+    }
+
+    /// The system marks mistakes. `TypingAssistant` makes the changes, as commands.
+    override func handleTextCheckingResults(
+        _ results: [NSTextCheckingResult], forRange range: NSRange, types: NSTextCheckingTypes,
+        options: [NSSpellChecker.OptionKey: Any] = [:], orthography: NSOrthography, wordCount: Int
+    ) {
+        let marks: NSTextCheckingResult.CheckingType = [.spelling, .grammar, .orthography]
+        super.handleTextCheckingResults(
+            results.filter { marks.contains($0.resultType) }, forRange: range, types: types,
+            options: options, orthography: orthography, wordCount: wordCount
+        )
+    }
+
+    private var assistant: TypingAssistant {
+        let checker = NSSpellChecker.shared
+        let locale = Locale.current as NSLocale
+        return TypingAssistant(
+            options: .init(
+                spelling: isAutomaticSpellingCorrectionEnabled, capitals: NSSpellChecker.isAutomaticCapitalizationEnabled,
+                quotes: isAutomaticQuoteSubstitutionEnabled, dashes: isAutomaticDashSubstitutionEnabled,
+                shortcuts: isAutomaticTextReplacementEnabled, periods: NSSpellChecker.isAutomaticPeriodSubstitutionEnabled,
+                links: isAutomaticLinkDetectionEnabled
+            ),
+            quotes: [
+                (locale.quotationBeginDelimiter, locale.quotationEndDelimiter),
+                (locale.alternateQuotationBeginDelimiter, locale.alternateQuotationEndDelimiter),
+            ],
+            shortcuts: { checker.userReplacementsDictionary },
+            correction: { [tag = spellCheckerDocumentTag] word in
+                checker.correction(
+                    forWordRange: NSRange(location: 0, length: word.utf16.count), in: word,
+                    language: checker.language(), inSpellDocumentWithTag: tag
+                )
+            }
+        )
+    }
+
+    private var textBeforeCursor: String {
+        let item = session.selectedParagraphs[0]
+        return (item.paragraph.text as NSString).substring(to: max(session.selection.lowerBound - item.start, 0))
+    }
+
+    private func apply(_ changes: [TypingAssistant.Change]) {
+        let start = session.selectedParagraphs[0].start
+        for change in changes {
+            switch change {
+            case .replace(let range, let text):
+                let range = range.lowerBound + start..<range.upperBound + start
+                let original = (string as NSString).substring(with: NSRange(range))
+                if let lastFix, lastFix == (range.lowerBound, original) { continue }
+                guard session.document.linkRange(at: range.lowerBound + 1) == nil else { continue }
+                lastFix = (range.lowerBound, original)
+                session.perform(.replaceText(range, with: text))
+            case .link(let range, let address):
+                let range = range.lowerBound + start..<range.upperBound + start
+                if session.document.linkRange(at: range.lowerBound + 1) == nil { session.perform(.addLink(address, to: range)) }
+            }
         }
     }
 
@@ -198,6 +300,10 @@ final class EditorTextView: NSTextView {
             finishComposing(with: (string as? NSAttributedString)?.string ?? string as? String ?? "")
         } else {
             super.insertText(string, replacementRange: replacementRange)
+            // Only single typed characters. Longer text, such as a paste or dictation, is left alone.
+            if (string as? String ?? (string as? NSAttributedString)?.string)?.count == 1 {
+                apply(assistant.changes(afterTyping: textBeforeCursor))
+            }
         }
     }
 

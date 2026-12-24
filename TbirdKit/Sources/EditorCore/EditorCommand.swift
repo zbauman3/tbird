@@ -48,6 +48,8 @@ public enum EditorCommand: Hashable, Sendable {
     /// Links the selection, or the whole link around the cursor. With neither, inserts the address.
     /// `nil` removes the link.
     case setLink(String?)
+    /// Links a range without moving the cursor.
+    case addLink(String, to: Range<Int>)
     /// Links to the heading at a position, and keeps working if that heading is renamed.
     case linkToHeading(at: Int)
     /// Remembers the look of the selection, to use on other text with `pasteFormat`.
@@ -86,7 +88,7 @@ extension EditorCommand {
         case .find: "Find"
         case .replaceAll: "Replace All"
         case .setLink(nil): "Remove Link"
-        case .setLink, .linkToHeading: "Link"
+        case .setLink, .addLink, .linkToHeading: "Link"
         case .changeCase: "Change Case"
         case .undo: "Undo"
         case .redo: "Redo"

@@ -328,6 +328,15 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(LinkAddress.completed("http://example.com") == "http://example.com")
     }
 
+    @Test func countsWords() {
+        let count = TextStatistics("It's a  test.\n\n Really 👨‍👩‍👧\n")
+        #expect(count.words == 4)
+        #expect(count.characters == 22)
+        #expect(count.charactersWithoutSpaces == 17)
+        #expect(count.paragraphs == 2)
+        #expect(TextStatistics("").words == 0)
+    }
+
     @Test func outlineListsHeadings() {
         let s = session("Title\nbody\nPart", 0..<0)
         s.perform(.formatParagraphs(.style(.title)))

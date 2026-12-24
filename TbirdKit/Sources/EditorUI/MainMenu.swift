@@ -52,6 +52,24 @@ public enum MainMenu {
                 find("Use Selection for Find", .setSearchString, "e"),
                 item("Jump to Selection", #selector(NSTextView.centerSelectionInVisibleArea(_:)), "j"),
             ])),
+            submenuItem(menu("Spelling and Grammar", [
+                item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":"),
+                item("Check Document Now", #selector(NSText.checkSpelling(_:)), ";"),
+                .separator(),
+                item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+                item("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
+                item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))),
+            ])),
+            submenuItem(menu("Substitutions", [
+                item("Show Substitutions", #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
+                .separator(),
+                item("Smart Quotes", #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
+                item("Smart Dashes", #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
+                item("Smart Links", #selector(NSTextView.toggleAutomaticLinkDetection(_:))),
+                item("Text Replacement", #selector(NSTextView.toggleAutomaticTextReplacement(_:))),
+            ])),
+            item("Word Count", #selector(EditorViewController.showWordCount(_:)), "w", [.command, .control]),
+            .separator(),
             item("Link…", #selector(EditorViewController.editLink(_:)), "k"),
         ])
         let viewMenu = menu("View", [
