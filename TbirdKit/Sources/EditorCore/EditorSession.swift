@@ -144,7 +144,7 @@ public final class EditorSession {
         case .addLink(let address, _): return LinkAddress.completed(address) != nil
         case .linkToHeading(let position): return document.outline.contains { $0.position == position }
         case .pasteFormat: return Self.copiedFormat != nil
-        case .delete(let direction, let unit):
+        case .delete(let direction, let unit, _):
             return !selection.isEmpty || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
         case .changeCase: return !selection.isEmpty
         case .moveSelection(let target):
@@ -383,7 +383,7 @@ public final class EditorSession {
                     cursor = Range(at: end)
                 }
             }
-        case .delete(let direction, let unit): delete(direction, unit)
+        case .delete(let direction, let unit, let closingGap): delete(direction, unit, closingGap: closingGap)
         case .moveSelection(let target):
             let content = document.content(in: selection).blocks
             commit(named: command.title) { document, cursor in
@@ -513,7 +513,7 @@ public final class EditorSession {
         }
     }
 
-    private func delete(_ direction: Direction, _ unit: TextUnit) {
+    private func delete(_ direction: Direction, _ unit: TextUnit, closingGap: Bool) {
         let item = selectedParagraphs[0]
         // Deleting backward at the start of a list item or indented paragraph removes that first.
         if selection.isEmpty, direction == .backward, unit == .character, selection.lowerBound == item.start,
@@ -523,7 +523,8 @@ public final class EditorSession {
             }
             return
         }
-        let range = selection.isEmpty ? navigator.neighbor(unit, direction, from: selection.lowerBound) : selection
+        var range = selection.isEmpty ? navigator.neighbor(unit, direction, from: selection.lowerBound) : selection
+        if closingGap, !selection.isEmpty { range = document.closingGap(around: range) }
         let format = directFormat
         commit(named: "Delete") { document, cursor in
             document.replace(range, with: [])

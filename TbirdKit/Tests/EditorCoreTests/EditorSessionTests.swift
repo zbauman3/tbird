@@ -53,6 +53,20 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.selection == 2..<2)
     }
 
+    @Test(arguments: [
+        ("one two three", 4..<7, "one three", 4), ("one two three", 0..<3, "two three", 0), ("one two three", 8..<13, "one two", 7),
+        ("one two.", 4..<7, "one.", 3), ("one\ntwo three", 4..<7, "one\nthree", 4), ("one\ntwo", 4..<7, "one\n", 4),
+        ("One. Two. Three.", 5..<10, "One. Three.", 5), ("one two three", 5..<6, "one to three", 5), ("one-two three", 4..<7, "one- three", 4),
+    ])
+    func deletingWordsCanCloseTheGap(text: String, range: Range<Int>, result: String, cursor: Int) {
+        let s = session(text, range)
+        s.perform(.delete(.backward, .character, closingGap: true))
+        #expect(s.document.text == result)
+        #expect(s.selection == cursor..<cursor)
+        s.perform(.undo)
+        #expect(s.document.text == text)
+    }
+
     @Test func deletingRemovesWholeEmoji() {
         let s = session("a👨‍👩‍👧")
         s.perform(.delete(.backward, .character))

@@ -21,8 +21,8 @@ extension CommandTree {
         ["delete", "erase", "remove", "get rid of", "scratch", "take out", "take … out", "backspace"],
         usesTarget: true, phrasesNameTarget: true
     ) { details in
-        guard let target = details.target else { return [.run(.delete(.backward, .character), times: details.times)] }
-        return target.steps(countingFrom: .previous) + [.run(.delete(.backward, .character))]
+        guard let target = details.target else { return [.run(.delete(.backward, .character, closingGap: true), times: details.times)] }
+        return target.steps(countingFrom: .previous) + [.run(.delete(.backward, .character, closingGap: true))]
     }
 
     private static let replace = CommandNode.group("replace", "Replace", "Replace words with other words", [

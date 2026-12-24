@@ -46,7 +46,7 @@ private struct BrokenModel: DecisionModel {
         await say("unbold")
         #expect(!editor.isOn(.bold))
         await say("delete that")
-        #expect(editor.document.text == "One two. Three four .")
+        #expect(editor.document.text == "One two. Three four.")
         await say("undo")
         #expect(editor.document.text == "One two. Three four five.")
     }
@@ -108,7 +108,7 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.feedback?.message == "Delete the last word? Say yes or no.")
         #expect(editor.document.length == 25)
         await say("yes")
-        #expect(editor.document.length == 21)
+        #expect(editor.document.length == 20)
     }
 
     @Test func aBrokenModelChangesNothing() async {
@@ -200,5 +200,15 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five. Six seven.")
         voice.stopListening()
         #expect(voice.unfinishedWords == nil)
+    }
+
+    @Test func deletedWordsLeaveOneSpaceAndCanBeSaidAgain() async {
+        editor.perform(.select(15..<19))
+        await say("delete that")
+        #expect(editor.document.text == "One two. Three five.")
+        await say("undo")
+        #expect(editor.document.text == "One two. Three four five.")
+        await say("redo", "start writing", "or more", "than")
+        #expect(editor.document.text == "One two. Three or more than five.")
     }
 }

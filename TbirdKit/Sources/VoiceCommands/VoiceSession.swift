@@ -228,12 +228,14 @@ public final class VoiceSession {
         }
     }
 
-    /// Adds a space before a phrase if it needs one at the cursor.
+    /// Adds the spaces that a phrase needs at the cursor.
     private func spaced(_ phrase: String) -> String {
-        let before = editor.document.text(before: editor.selection.lowerBound)
+        let before = editor.document.character(before: editor.selection.lowerBound)
+        let after = editor.document.character(after: editor.selection.upperBound)
         let needsSpace = before.map { !$0.isWhitespace && !"([{“‘\"".contains($0) } ?? false
         let isPunctuation = phrase.first.map { ".,;:!?)]}”’".contains($0) } ?? false
-        return (needsSpace && !isPunctuation ? " " : "") + phrase
+        let touchesWord = after.map { $0.isLetter || $0.isNumber } ?? false
+        return (needsSpace && !isPunctuation ? " " : "") + phrase + (touchesWord ? " " : "")
     }
 
     private func dictate(_ phrase: String) {
@@ -288,13 +290,4 @@ public final class VoiceSession {
 extension Reading {
     /// Always worth asking about, however sure the model is.
     var deletesDocument: Bool { path == ["change", "delete"] && details.target?.unit == .document }
-}
-
-extension RichDocument {
-    /// The character before a position, or `nil` at the start of a paragraph.
-    fileprivate func text(before position: Int) -> Character? {
-        let paragraph = paragraphs(touching: position..<position)[0]
-        guard position > paragraph.start else { return nil }
-        return content(in: paragraph.start..<position).text.last
-    }
 }

@@ -41,8 +41,9 @@ public enum EditorCommand: Hashable, Sendable {
     /// Pastes text that carries no formatting. It can take on the look of the text it lands in, or
     /// stay plain. Either way it is a separate step from typing when undoing.
     case insertPlainText(String, matchingDestination: Bool)
-    /// Deletes the selection, or the neighboring unit if nothing is selected.
-    case delete(Direction, TextUnit)
+    /// Deletes the selection, or the neighboring unit if nothing is selected. With `closingGap`, one
+    /// of the two spaces around deleted whole words goes, too: "one two three" becomes "one three".
+    case delete(Direction, TextUnit, closingGap: Bool = false)
     /// Replaces text outside the selection, for spelling fixes and find and replace.
     case replaceText(Range<Int>, with: String)
     /// Moves the selected content to another position, and keeps it selected.
