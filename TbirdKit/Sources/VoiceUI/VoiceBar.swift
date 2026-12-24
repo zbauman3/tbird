@@ -9,9 +9,9 @@ public struct VoiceBar: View {
 
     public var body: some View {
         HStack(spacing: 10) {
-            Label(voice.mode.title, systemImage: voice.mode.symbol)
+            Label(voice.isPaused ? "Paused" : voice.mode.title, systemImage: voice.isPaused ? "pause.circle.fill" : voice.mode.symbol)
                 .fontWeight(.semibold)
-                .foregroundStyle(.tint)
+                .foregroundStyle(voice.isPaused ? AnyShapeStyle(.orange) : AnyShapeStyle(.tint))
             Divider().frame(height: 16)
             if let feedback = voice.feedback {
                 Label(feedback.message, systemImage: feedback.symbol)
@@ -24,6 +24,8 @@ public struct VoiceBar: View {
             Spacer(minLength: 12)
             if voice.hasFailed {
                 Button("Dismiss") { voice.dismissFailure() }.controlSize(.small)
+            } else if voice.isPaused {
+                Button("Resume") { voice.resume() }.controlSize(.small)
             } else if let words = voice.unfinishedWords {
                 Text(words + "…")
                     .foregroundStyle(.secondary)
@@ -40,7 +42,7 @@ public struct VoiceBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: voice.hasFailed ? .contain : .combine)
+        .accessibilityElement(children: voice.hasFailed || voice.isPaused ? .contain : .combine)
         .onChange(of: voice.log.last?.id) {
             guard let message = voice.feedback?.message else { return }
             AccessibilityNotification.Announcement(message).post()
@@ -57,7 +59,7 @@ struct VoiceControls: View {
         HStack(spacing: 6) {
             Button(action: toggleMicrophone) {
                 Image(systemName: voice.isMicrophoneOn ? "mic.fill" : "mic")
-                    .foregroundStyle(voice.isMicrophoneOn ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                    .foregroundStyle(voice.isMicrophoneOn ? AnyShapeStyle(voice.isPaused ? .orange : .red) : AnyShapeStyle(.primary))
                     .frame(width: 18)
             }
             .help(voice.isMicrophoneOn ? "Stop listening" : "Start listening")

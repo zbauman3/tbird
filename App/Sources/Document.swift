@@ -44,7 +44,7 @@ final class Document: NSDocument {
         }
         voice.moveLine = { [weak editor = content.editor] in editor?.moveLine($0) ?? false }
         voice.showUnfinishedText = { [weak editor = content.editor] in editor?.showSpeech($0) }
-        voice.modeChanged = { [speech] mode in speech.style = mode == .command ? .commands : .text }
+        voice.recognitionChanged = { [speech] mode in speech.style = mode == .command ? .commands : .text }
         voice.prepareReader = { try await VoiceModels.shared.reader() }
         let toolbar = EditorToolbar(editor: content.editor, extraItems: [
             (VoiceViews.modeItemIdentifier, { [weak self, voice] in VoiceViews.modeItem(for: voice) { self?.toggleListening(nil) } }),
@@ -90,6 +90,10 @@ final class Document: NSDocument {
             other.voice.stopListening()
         }
         voice.startListening(withMicrophone: true)
+    }
+
+    @objc func togglePause(_ sender: Any?) {
+        if voice.isPaused { voice.resume() } else { voice.pause() }
     }
 
     @objc func useVoiceMode(_ sender: NSMenuItem) {
@@ -161,6 +165,9 @@ final class Document: NSDocument {
         case #selector(toggleListening(_:)):
             menuItem.title = voice.isMicrophoneOn ? "Stop Listening" : "Start Listening"
             return true
+        case #selector(togglePause(_:)):
+            menuItem.title = voice.isPaused ? "Resume Listening" : "Pause Listening"
+            return voice.isListening
         case #selector(useVoiceMode(_:)):
             menuItem.state = menuItem.representedObject as? String == voice.mode.rawValue ? .on : .off
             return true

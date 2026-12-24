@@ -40,7 +40,7 @@ These work without leaving dictation mode. They count only by themselves, with a
 | "redo that", "redo" | Brings it back |
 | "next line", by itself | A line break. As a command, it moves the cursor |
 | "command mode" | [Command mode](#switching-modes) |
-| "stop listening" | Turns voice off |
+| "pause listening" | [Pauses](#pausing) |
 
 ## Switching modes
 
@@ -52,6 +52,12 @@ The names are "dictation mode" and "command mode". Only these are suggested, but
 - **Misheard, only in command mode:** "right mode", "ride mode", "riding mode"
 
 In command mode, other short phrases that end in "mode", and "right" or "write" by themselves, do nothing and get **feedback**. They never reach the model, because it takes them for "align right".
+
+## Pausing
+
+"Pause listening" or "stop listening" pauses voice, in both modes. From then on, only "resume listening", "start listening", and "unpause" do anything, and only by themselves. Everything else is dropped: it is not shown, written, or logged. After that, voice goes on in the same mode.
+
+The microphone stays on while paused, for as long as it takes. No phrase turns it off, because then no phrase could turn it back on. The microphone button and the Voice menu do that.
 
 ## Top level
 
@@ -144,7 +150,7 @@ Matched by plain code, so they work every time.
 | "again" | Repeats the last command |
 | "what can I say?" | Shows some examples |
 | "dictation mode", "command mode" | [Switches the mode](#switching-modes) |
-| "stop listening" | Stops listening |
+| "pause listening", "resume listening" | [Pauses, and goes on](#pausing) |
 
 In dictation mode, only the phrases in [While dictating](#while-dictating) and marks are special. Everything else is written.
 

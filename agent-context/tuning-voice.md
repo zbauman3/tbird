@@ -7,7 +7,7 @@ How to change what voice understands, for whoever comes back to this later. The 
 | Step | Where |
 |---|---|
 | 1. A transcriber delivers a finished phrase | `SpeechInput`: `Transcriber`. The microphone uses `AppleTranscriber` in `AppleSpeech`, and typed phrases use `TypedTranscriber` |
-| 2. Fixed phrases, such as "stop listening", are matched by plain code | `VoiceControl.swift` |
+| 2. Fixed phrases, such as "pause listening", are matched by plain code | `VoiceControl.swift` |
 | 3. In dictation mode, marks such as "comma" are found, and the phrase is written. In command mode, it is read: first as marks, and then as commands | `SpokenText`: `MarkList`. `VoiceSession.swift` |
 | 4. The reader splits it into commands and walks the tree, asking one question per level | `CommandReader.swift` |
 | 5. A model answers each question with one choice, or none, and how sure it is | `Decisions`: `DecisionModel`. `LayaModel` if there is a trained one, or `KeywordModel` |

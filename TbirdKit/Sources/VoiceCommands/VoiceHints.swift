@@ -10,7 +10,7 @@ public enum VoiceHints {
         "scratch that", "undo", "undo that", "redo", "redo that", "deselect", "select last word", "select previous word", "select next sentence", "select all",
         "delete that", "bold that", "heading one", "heading two", "subheading", "subtitle", "bulleted list", "numbered list", "checklist",
         "uncheck", "indent", "unindent", "outdent", "justify", "double space", "unlink", "paste without formatting",
-        "go to the end", "go to the start", "go left", "dictation mode", "align right", "align left", "stop listening", "what can I say", "never mind",
+        "go to the end", "go to the start", "go left", "dictation mode", "align right", "align left", "pause listening", "resume listening", "what can I say", "never mind",
     ]
 
     /// Whole commands, and what recognizers often made of them in tests. Only phrases that mean nothing
@@ -30,5 +30,5 @@ public enum VoiceHints {
     }()
 
     /// The same while dictating. Only what is said to tbird, because each entry makes other words less likely.
-    public static let dictation = ["start commands", "command mode", "edit mode", "stop listening", "scratch that", "undo", "undo that", "redo that"]
+    public static let dictation = ["start commands", "command mode", "edit mode", "pause listening", "resume listening", "scratch that", "undo", "undo that", "redo that"]
 }

@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0024: Voice pauses, and only a button turns the microphone off
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** "Stop listening" turned the microphone off. Then voice could not turn it back on, which needs hands.
+
+**Decision:** "Pause listening" and "stop listening" pause. While paused, plain code takes only "resume listening" and a few phrases like it, and drops everything else before it is shown, kept, or logged. The microphone stays on without a time limit. Only the button and the menu turn it off.
+
+**Consequences:** The orange microphone of macOS stays in the menu bar while paused, so the status bar and the button say clearly that voice is paused. Recognizing speech goes on, which uses some energy.
+
 ## ADR-0023: Call the modes dictation mode and command mode
 
 - **Date:** 2026-12-24

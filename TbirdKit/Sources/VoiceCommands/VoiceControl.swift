@@ -11,7 +11,7 @@ public enum VoiceMode: String, Hashable, Sendable, CaseIterable {
 /// Phrases that control voice itself. Plain code matches them, so they work every time, whatever
 /// the model does. Only a whole phrase counts, never a part of one.
 public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
-    case yes, no, cancel, again, help, startDictation, startCommands, stopListening, undo, redo
+    case yes, no, cancel, again, help, startDictation, startCommands, pause, resume, undo, redo
 
     var phrases: [String] {
         switch self {
@@ -22,7 +22,10 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
         case .help: ["what can i say", "help", "show commands"]
         case .startDictation: ModePhrases.dictation
         case .startCommands: ModePhrases.command
-        case .stopListening: ["stop listening", "microphone off", "turn off the microphone"]
+        // Nothing said turns the microphone off, because then nothing said could turn it back on.
+        case .pause: ["pause listening", "stop listening", "microphone off", "turn off the microphone"]
+        // While paused, only these count. They must not come up when people talk to each other.
+        case .resume: ["resume listening", "start listening", "unpause listening", "unpause"]
         // Recognizers often mishear "undo", but these cannot be anything else.
         case .undo: ["undo", "undo that", "undo it", "scratch that", "scratch it", "un do", "on do", "undue"]
         case .redo: ["redo", "redo that", "redo it"]
@@ -31,7 +34,7 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
 
     /// In dictation mode, everything else is text for the document. So these have to be phrases that
     /// nobody writes by themselves, with a pause on both sides.
-    private static let whileDictating: Set<VoiceControl> = [.startDictation, .startCommands, .stopListening, .undo, .redo]
+    private static let whileDictating: Set<VoiceControl> = [.startDictation, .startCommands, .pause, .resume, .undo, .redo]
     /// In command mode, these are ordinary commands.
     private static let onlyWhileDictating: Set<VoiceControl> = [.undo, .redo]
 
@@ -39,6 +42,8 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
     public static let quickPhrases = whileDictating.flatMap(\.phrases)
         // "Start commands" would have to wait for "mode", which hardly anybody adds.
         .filter { !$0.hasSuffix(" commands mode") }
+
+    static func resumes(_ phrase: String) -> Bool { VoiceControl.resume.count(in: Words(phrase).texts) > 0 }
 
     static func matching(_ phrase: String, in mode: VoiceMode, isAsking: Bool) -> VoiceControl? {
         let words = Words(phrase).texts

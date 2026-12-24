@@ -114,6 +114,14 @@ We played recordings of the system voice at normal speed: 11 commands with pause
 - **Finishing after a long silence can add a "no"** that nobody said. tbird never does that while listening.
 - **It sometimes repeats the first word** ("select select last word"), so repeated words in commands are merged.
 
+### Phrases for pausing
+
+- **Date:** 2026-12-24
+
+"Resume listening", "stop listening", and "keep listening" were right for all six system voices. "Pause listening" was right for five, and became "who listening" once. "Start listening" was right for five, too, but became "stop listening" once, so "resume listening" is the one to suggest. Single words, such as "unpause", were often joined to the next phrase.
+
+After other talk and a pause of 0.9 s, the settings for commands lost the start of "resume listening" for three of three voices, because they end phrases early. The settings for dictation were right for all six, so they are used while paused. "I should resume listening to that album" never counted.
+
 ### Turning bold and italic off
 
 - **Date:** 2026-12-24

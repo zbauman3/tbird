@@ -148,8 +148,8 @@ private struct BrokenModel: DecisionModel {
         voice.startListening()
         send?.yield(.phrase("six"))
         send?.yield(.phrase("stop listening"))
-        for _ in 0..<200 where voice.isListening { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(!voice.isListening)
+        for _ in 0..<200 where !voice.isPaused { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(voice.isPaused && voice.isListening, "Otherwise, voice could not start it again")
         #expect(editor.document.text == "One two. Three four five. Six")
         #expect(voice.log.last?.testLine == "stop listening => none")
     }
@@ -159,7 +159,7 @@ private struct BrokenModel: DecisionModel {
         var typed: AsyncThrowingStream<SpokenWords, any Error>.Continuation?, spoken: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor, source: { AsyncThrowingStream { typed = $0 } }, microphone: { AsyncThrowingStream { spoken = $0 } })
         var modes: [VoiceMode] = []
-        voice.modeChanged = { modes.append($0) }
+        voice.recognitionChanged = { modes.append($0) }
         func wait(until isDone: () -> Bool) async throws {
             for _ in 0..<200 where !isDone() { try await Task.sleep(for: .milliseconds(10)) }
             #expect(isDone())
@@ -279,6 +279,57 @@ private struct BrokenModel: DecisionModel {
         }
         await say("go to dark mode")
         #expect(voice.log.last?.readings.isEmpty == false, "It can be text to look for")
+    }
+
+    @Test(arguments: VoiceMode.allCases)
+    func whilePausedOnlyResumingCounts(mode: VoiceMode) async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        var shown: [String] = []
+        voice.showUnfinishedText = { if let text = $0 { shown.append(text) } }
+        voice.mode = mode
+        voice.pause()
+        #expect(!voice.isPaused, "It is not listening yet")
+        voice.startListening()
+        send?.yield(.phrase("pause listening"))
+        for words in ["delete everything", "yes", "I will resume listening later", "command mode", "dictation mode", "undo", "comma", "\n"] {
+            send?.yield(.unfinished(words))
+            send?.yield(.phrase(words))
+            send?.yield(.ending("."))
+        }
+        // This one arrives after all the others.
+        send?.yield(.phrase("Resume listening."))
+        for _ in 0..<200 where voice.log.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(!voice.isPaused && voice.isListening && voice.mode == mode)
+        #expect(voice.log.map(\.phrase) == ["pause listening", "Resume listening."], "Nothing else is kept")
+        #expect(shown.isEmpty && voice.unfinishedWords == nil)
+        #expect(editor.document.text == "One two. Three four five.")
+        await voice.receive(mode == .command ? "go left" : "six")
+        #expect(mode == .command ? editor.selection == 24..<24 : editor.document.text.hasSuffix("five. Six"))
+    }
+
+    @Test func pausingKeepsWordsAndDropsQuestions() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        voice.startListening()
+        send?.yield(.unfinished("six"))
+        for _ in 0..<200 where voice.unfinishedWords == nil { try await Task.sleep(for: .milliseconds(10)) }
+        voice.pause()
+        #expect(editor.document.text == "One two. Three four five. Six")
+        voice.resume()
+        voice.mode = .command
+        await voice.receive("delete everything")
+        #expect(voice.feedback?.kind == .question)
+        voice.pause()
+        voice.resume()
+        await voice.receive("yes")
+        #expect(editor.document.text == "One two. Three four five. Six")
+        voice.pause()
+        #expect(voice.recognition == .dictation)
+        var recognition: VoiceMode?
+        voice.recognitionChanged = { recognition = $0 }
+        voice.stopListening()
+        #expect(!voice.isPaused && recognition == .command)
     }
 
     @Test func goesUpAndDownByLines() async {

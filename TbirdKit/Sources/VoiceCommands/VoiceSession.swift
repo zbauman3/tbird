@@ -50,12 +50,20 @@ public final class VoiceSession {
             if oldValue == .dictation { keepUnfinishedWords() }
             lastWritten = nil
             show(unfinished: "")
-            modeChanged(mode)
+            recognitionChanged(recognition)
         }
     }
     /// Whether phrases are taken in, from anywhere.
     public private(set) var isListening = false
     public private(set) var isMicrophoneOn = false
+    /// Voice still listens, but only for "resume listening". Everything else is dropped right away: it
+    /// is not shown, kept, or logged.
+    public private(set) var isPaused = false {
+        didSet { if isPaused != oldValue { recognitionChanged(recognition) } }
+    }
+    /// The mode whose way of recognizing speech fits best. While paused, that is always dictation: the one
+    /// for commands ends phrases early, and "resume listening" lost its start after other talk.
+    public var recognition: VoiceMode { isPaused ? .dictation : mode }
     /// Listening stopped by itself, and `feedback` says why.
     public private(set) var hasFailed = false
     public private(set) var feedback: Feedback?
@@ -76,8 +84,8 @@ public final class VoiceSession {
 
     /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`.
     @ObservationIgnored public var showUnfinishedText: (String?) -> Void = { _ in }
-    /// Called after every change of the mode, also by voice. Recognizing speech can depend on it.
-    @ObservationIgnored public var modeChanged: (VoiceMode) -> Void = { _ in }
+    /// Called when `recognition` may have changed, also by voice.
+    @ObservationIgnored public var recognitionChanged: (VoiceMode) -> Void = { _ in }
 
     @ObservationIgnored private let editor: EditorSession
     @ObservationIgnored private let source: Source
@@ -104,6 +112,7 @@ public final class VoiceSession {
         if isListening { stopListening() }
         isListening = true
         isMicrophoneOn = withMicrophone && microphone != nil
+        isPaused = false
         hasFailed = false
         feedback = nil
         let phrases = Self.merged([source()] + (isMicrophoneOn ? [microphone?()].compactMap { $0 } : []))
@@ -159,6 +168,23 @@ public final class VoiceSession {
         }
     }
 
+    public func pause() {
+        guard isListening, !isPaused else { return }
+        pending = nil
+        if mode == .dictation { keepUnfinishedWords() }
+        show(unfinished: "")
+        lastWritten = nil
+        lastPhrase = nil
+        isPaused = true
+        feedback = Feedback(kind: .info, message: "Say “resume listening” to go on.")
+    }
+
+    public func resume() {
+        guard isPaused else { return }
+        isPaused = false
+        feedback = Feedback(kind: .info, message: "Listening again.")
+    }
+
     public func stopListening() {
         listening?.cancel()
         finishListening()
@@ -168,6 +194,7 @@ public final class VoiceSession {
         listening = nil
         isListening = false
         isMicrophoneOn = false
+        isPaused = false
         pending = nil
         if mode == .dictation { keepUnfinishedWords() }
         show(unfinished: "")
@@ -176,7 +203,7 @@ public final class VoiceSession {
     // MARK: Phrases
 
     private func show(unfinished words: String) {
-        guard unfinishedWords ?? "" != words else { return }
+        guard !isPaused, unfinishedWords ?? "" != words else { return }
         unfinishedWords = words.isEmpty ? nil : words
         // "Start commands" is not going to be text.
         let isText = !words.isEmpty && mode == .dictation && VoiceControl.matching(words, in: mode, isAsking: false) == nil
@@ -195,7 +222,7 @@ public final class VoiceSession {
         // A phrase can be a line break, and nothing else.
         let phrase = phrase.trimmingCharacters(in: .whitespaces)
         show(unfinished: "")
-        guard !phrase.isEmpty else { return }
+        guard !phrase.isEmpty, !isPaused || VoiceControl.resumes(phrase) else { return }
         lastPhrase = phrase
         let spokenIn = mode
         var readings: [Reading] = []
@@ -249,9 +276,13 @@ public final class VoiceSession {
             while done < count, editor.perform(command) { done += 1 }
             if done == 0 { return Feedback(kind: .refused, message: Refusals.reason(for: command)) }
             return Feedback(kind: .done, message: control == .undo ? "Undone. Say “redo that” to bring it back." : "Redone")
-        case .stopListening:
-            stopListening()
-            return Feedback(kind: .info, message: "Stopped listening.")
+        case .pause:
+            pause()
+            return feedback ?? Feedback(kind: .info, message: "Paused.")
+        case .resume:
+            guard isPaused else { return Feedback(kind: .info, message: "Already listening.") }
+            resume()
+            return feedback ?? Feedback(kind: .info, message: "Listening again.")
         }
     }
 
