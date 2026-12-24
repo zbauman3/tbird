@@ -181,6 +181,15 @@ public final class EditorSession {
         case .toggleChecked:
             let items = paragraphs.compactMap(\.list).filter { $0.kind == .checklist }
             return !items.isEmpty && items.allSatisfy(\.isChecked)
+        case .formatCells(let change):
+            guard let cells = selectedCells, let table = document.table(at: cells.block) else { return false }
+            return cells.rows.allSatisfy { row in
+                cells.columns.allSatisfy { column in
+                    var changed = table.rows[row][column].format
+                    change.apply(to: &changed)
+                    return changed == table.rows[row][column].format
+                }
+            }
         default: return false
         }
     }

@@ -136,6 +136,44 @@ enum CommandMenus {
         ])
     }
 
+    static func table() -> NSMenu {
+        func custom(_ title: String, _ action: Selector) -> NSMenuItem {
+            NSMenuItem(title: title, action: action, keyEquivalent: "")
+        }
+        let borderColors = [item("Automatic", .formatCells(.borderColor(nil))), .separator()]
+            + NamedColor.text.map { swatch($0, .formatCells(.borderColor($0.color))) }
+        return menu("Table", [
+            custom("Insert Table…", #selector(EditorViewController.chooseTableSize(_:))),
+            .separator(),
+            item("Add Row Above", .insertTableRow(.before), "\u{F700}", [.option]),
+            item("Add Row Below", .insertTableRow(.after), "\u{F701}", [.option]),
+            item("Add Column Before", .insertTableColumn(.before), "\u{F702}", [.option, .control]),
+            item("Add Column After", .insertTableColumn(.after), "\u{F703}", [.option, .control]),
+            .separator(),
+            item("Delete Rows", .deleteTableRows),
+            item("Delete Columns", .deleteTableColumns),
+            item("Delete Table", .deleteTable),
+            .separator(),
+            custom("Make Columns the Same Width", #selector(EditorViewController.evenOutColumns(_:))),
+            custom("Row Height…", #selector(EditorViewController.chooseRowHeight(_:))),
+            .separator(),
+            submenu("Cell Color", [item("None", .formatCells(.background(nil))), .separator()]
+                + NamedColor.highlight.map { swatch($0, .formatCells(.background($0.color))) }),
+            submenu("Border Color", borderColors),
+            submenu("Border Width", [
+                item("None", .formatCells(.borderWidth(0))), item("Thin", .formatCells(.borderWidth(1))),
+                item("Medium", .formatCells(.borderWidth(2))), item("Thick", .formatCells(.borderWidth(4))),
+            ]),
+            submenu("Cell Padding", [
+                item("Small", .formatCells(.padding(2))), item("Normal", .formatCells(.padding(6))),
+                item("Large", .formatCells(.padding(12))),
+            ]),
+            submenu("Vertical Alignment", VerticalAlignment.allCases.map {
+                item($0.rawValue.capitalized, .formatCells(.verticalAlignment($0)))
+            }),
+        ])
+    }
+
     private static func symbolItem(
         _ title: String, _ symbol: String, _ command: EditorCommand, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command
     ) -> NSMenuItem {

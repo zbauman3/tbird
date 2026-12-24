@@ -58,7 +58,7 @@ public enum MainMenu {
         ])
         let helpMenu = menu("Help", [])
 
-        app.mainMenu = menu("Main", [appMenu, fileMenu, editMenu, CommandMenus.format(), viewMenu, windowMenu, helpMenu].map(submenuItem))
+        app.mainMenu = menu("Main", [appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table(), viewMenu, windowMenu, helpMenu].map(submenuItem))
         app.servicesMenu = services
         app.windowsMenu = windowMenu
         app.helpMenu = helpMenu

@@ -90,6 +90,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         static let alignment = NSToolbarItem.Identifier("alignment")
         static let spacing = NSToolbarItem.Identifier("spacing")
         static let list = NSToolbarItem.Identifier("list")
+        static let table = NSToolbarItem.Identifier("table")
         static let font = NSToolbarItem.Identifier("font")
         static let size = NSToolbarItem.Identifier("size")
         static let toggles = NSToolbarItem.Identifier("toggles")
@@ -98,7 +99,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list]
+        [Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list, Item.table]
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -113,6 +114,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         case Item.alignment: return menu(CommandMenus.alignment(), identifier, "text.alignleft", "Alignment")
         case Item.spacing: return menu(CommandMenus.spacing(), identifier, "arrow.up.and.down.text.horizontal", "Spacing")
         case Item.list: return menu(CommandMenus.lists(), identifier, "list.bullet", "List")
+        case Item.table: return menu(CommandMenus.table(), identifier, "tablecells", "Table")
         case Item.font: return view(fontBox, identifier, "Font")
         case Item.size: return view(sizeBox, identifier, "Size")
         case Item.color: return menu(CommandMenus.textColor(), identifier, "character.textbox", "Text Color")

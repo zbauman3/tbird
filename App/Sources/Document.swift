@@ -18,7 +18,7 @@ final class Document: NSDocument {
         let window = NSWindow(contentViewController: editor)
         window.toolbar = toolbar.toolbar
         window.toolbarStyle = .unified
-        window.setContentSize(NSSize(width: 1060, height: 720))
+        window.setContentSize(NSSize(width: 1120, height: 720))
         window.center()
         addWindowController(NSWindowController(window: window))
     }

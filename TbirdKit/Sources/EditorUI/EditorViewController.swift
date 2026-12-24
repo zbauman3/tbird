@@ -47,6 +47,11 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     }
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(chooseTableSize(_:)): return session.canPerform(.insertTable(rows: 1, columns: 1))
+        case #selector(evenOutColumns(_:)), #selector(chooseRowHeight(_:)): return session.selectedCells != nil
+        default: break
+        }
         guard let box = menuItem.representedObject as? CommandBox else { return true }
         menuItem.state = session.isActive(box.command) ? .on : .off
         return session.canPerform(box.command)
@@ -78,6 +83,49 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         askForNumber(
             "Space After Paragraph", "In points.", value: format.spaceAfter ?? format.style.spacing.after, range: 0...500
         ) { .formatParagraphs(.spaceAfter($0)) }
+    }
+
+    @objc func evenOutColumns(_ sender: Any?) {
+        guard let cells = session.selectedCells, let table = session.document.table(at: cells.block) else { return }
+        session.perform(.setTableColumnWidths(Array(repeating: 1, count: table.columnCount)))
+    }
+
+    @objc func chooseRowHeight(_ sender: Any?) {
+        guard let cells = session.selectedCells, let table = session.document.table(at: cells.block) else { return }
+        askForNumber(
+            "Row Height", "The smallest height, in points. Use 0 to fit the text.",
+            value: table.rowHeights[cells.rows.lowerBound], range: 0...2000
+        ) { .setTableRowHeight($0) }
+    }
+
+    @objc func chooseTableSize(_ sender: Any?) {
+        guard let window = view.window else { return }
+        let fields = ["Rows", "Columns"].map { label in
+            let field = NSTextField(string: "3")
+            field.setAccessibilityLabel(label)
+            field.widthAnchor.constraint(equalToConstant: 60).isActive = true
+            return field
+        }
+        let grid = NSGridView(views: [
+            [NSTextField(labelWithString: "Rows:"), fields[0]], [NSTextField(labelWithString: "Columns:"), fields[1]],
+        ])
+        grid.column(at: 0).xPlacement = .trailing
+        grid.frame.size = grid.fittingSize
+        let alert = NSAlert()
+        alert.messageText = "Insert Table"
+        alert.informativeText = "A new table can have up to \(Table.maximumInsertSize) rows and columns. You can add more later."
+        alert.accessoryView = grid
+        alert.addButton(withTitle: "Insert")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = fields[0]
+        fields[0].nextKeyView = fields[1]
+        alert.beginSheetModal(for: window) { [session] response in
+            guard response == .alertFirstButtonReturn else { return }
+            guard let rows = Int(fields[0].stringValue), let columns = Int(fields[1].stringValue), rows > 0, columns > 0 else {
+                return NSSound.beep()
+            }
+            session.perform(.insertTable(rows: rows, columns: columns))
+        }
     }
 
     private var selectedParagraphFormat: ParagraphFormat { session.selectedParagraphs[0].paragraph.format }

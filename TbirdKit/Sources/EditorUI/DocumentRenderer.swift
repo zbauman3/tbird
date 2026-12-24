@@ -83,7 +83,8 @@ struct DocumentRenderer {
                     let block = textBlock(for: cell.format, in: textTable, row: row, column: column)
                     block.setContentWidth(table.columnWidths[column] * 100, type: .percentageValueType)
                     if table.rowHeights[row] > 0 {
-                        block.setValue(table.rowHeights[row], type: .absoluteValueType, for: .minimumHeight)
+                        // The system ignores `minimumHeight` here. `height` still grows to fit longer text.
+                        block.setValue(table.rowHeights[row], type: .absoluteValueType, for: .height)
                     }
                     for paragraph in cell.paragraphs {
                         result.append(render(
@@ -102,7 +103,7 @@ struct DocumentRenderer {
         let block = NSTextTableBlock(table: table, startingRow: row, rowSpan: 1, startingColumn: column, columnSpan: 1)
         block.setWidth(format.borderWidth, type: .absoluteValueType, for: .border)
         block.setWidth(format.padding, type: .absoluteValueType, for: .padding)
-        block.setBorderColor(format.borderColor.map { NSColor($0) } ?? .tertiaryLabelColor)
+        block.setBorderColor(format.borderColor.map { NSColor($0) } ?? .systemGray)
         block.backgroundColor = format.background.map { NSColor($0) }
         block.verticalAlignment = switch format.verticalAlignment {
         case .top: .topAlignment
