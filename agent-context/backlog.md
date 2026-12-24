@@ -12,6 +12,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
   - [x] Check the document window by eye: text shows, typing works, and files save and open
   - [x] Remove the "Hello, world!" text from new documents
 - [ ] Run a local MCP server in the app, so AI tools on the Mac can work with tbird. This is for later. It should use the same `EditorCore` commands as menus, shortcuts, and voice.
+- [ ] Keep formatting when pasting from apps that only offer HTML, such as some browsers. Today it arrives as plain text.
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 
 ### Editor build plan
@@ -28,9 +29,9 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 8. [x] **Writing tools.** Spelling, grammar, autocorrect, text shortcuts, word count, emoji, and special characters.
 9. [x] **Word.** Import and export in its own module, with the screen that lists unsupported content. Markdown reuses that screen.
 10. [x] **Other formats.** Markdown files, paste, and copy. Also rich text, plain text, PDF, print, and sharing.
-11. [ ] **Final checks.** VoiceOver, zoom, full screen, keyboard access, and menu search across the whole app. Each stage should also handle these as it goes.
+11. [x] **Final checks.** VoiceOver, zoom, full screen, keyboard access, and menu search across the whole app. Each stage should also handle these as it goes.
 
-**Still to check by hand:** the File > Browse All Versions screen, dragging text within a document, dragging table edges to resize them, Copy as Markdown, and Paste from Markdown.
+**Still to check by hand:** the File > Browse All Versions screen, full screen, dragging text within a document, Copy as Markdown and Paste from Markdown, the Share menu, spelling suggestions in the right-click menu, and a real session with VoiceOver on.
 
 Voice work starts after all of these stages. Until then, build every feature so voice can use it later: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
 

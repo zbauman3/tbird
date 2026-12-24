@@ -31,6 +31,37 @@ final class EditorLayoutManager: NSLayoutManager {
         }
     }
 
+    /// Keeps selected text readable. Text on a highlight or a colored cell is black or white to suit
+    /// that color, not the window, so the selection behind it has to suit the text too.
+    override func fillBackgroundRectArray(
+        _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange charRange: NSRange, color: NSColor
+    ) {
+        super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: color)
+        // Selection colors come from the system's catalog. Document colors never do.
+        guard color.type == .catalog, let storage = textStorage, let container = textContainers.first else { return }
+        let origin = container.textView?.textContainerOrigin ?? .zero
+        storage.enumerateAttributes(in: charRange) { attributes, range, _ in
+            guard let appearance = Self.selectionAppearance(for: attributes) else { return }
+            let glyphs = glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            appearance.performAsCurrentDrawingAppearance {
+                color.setFill()
+                enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: glyphs, in: container) { rect, _ in
+                    // Whole pixels, so no line of the first color shows at the edges.
+                    NSIntegralRectWithOptions(rect.offsetBy(dx: origin.x, dy: origin.y), .alignAllEdgesOutward).fill()
+                }
+            }
+        }
+        color.setFill()
+    }
+
+    /// The appearance whose selection color suits text on a color of its own, or `nil` for other text.
+    static func selectionAppearance(for attributes: [NSAttributedString.Key: Any]) -> NSAppearance? {
+        let cell = (attributes[.paragraphStyle] as? NSParagraphStyle)?.textBlocks.last
+        guard attributes[.backgroundColor] != nil || cell?.backgroundColor != nil,
+              let text = (attributes[.foregroundColor] as? NSColor)?.usingColorSpace(.genericGray) else { return nil }
+        return NSAppearance(named: text.whiteComponent < 0.5 ? .aqua : .darkAqua)
+    }
+
     /// The space a paragraph's checkbox takes, in text container coordinates.
     func markerRect(forParagraphAt location: Int) -> NSRect? {
         let line: NSRect? = if location == textStorage?.length {

@@ -1,0 +1,93 @@
+import AppKit
+import EditorCore
+import Testing
+@testable import EditorUI
+
+@MainActor
+private func editor() throws -> (EditorSession, EditorViewController, EditorTextView) {
+    let session = EditorSession(document: RichDocument([
+        .paragraph(Paragraph("Top", format: ParagraphFormat(style: .heading1))),
+        .paragraph(Paragraph("milk", format: ParagraphFormat(list: ListItem(.checklist, isChecked: true)))),
+        .paragraph(Paragraph("Later", format: ParagraphFormat(style: .heading2))),
+        .paragraph(Paragraph("text")),
+    ]))
+    let controller = EditorViewController(session: session)
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    return (session, controller, view)
+}
+
+@MainActor
+@Test func voiceOverHearsMarkersAndCanCheckItems() throws {
+    let (session, controller, view) = try editor()
+    let text = try #require(view.accessibilityAttributedString(for: NSRange(location: 2, length: 8)))
+    #expect(text.string == "p\nmilk\nL")
+    #expect((text.attribute(.accessibilityListItemPrefix, at: 3, effectiveRange: nil) as? NSAttributedString)?.string == "checked")
+    #expect(text.attribute(.accessibilityListItemPrefix, at: 0, effectiveRange: nil) == nil)
+    session.perform(.select(5..<5))
+    let action = try #require(view.accessibilityCustomActions()?.first { $0.name == "Mark as not checked" })
+    #expect(action.handler?() == true)
+    #expect(session.document.paragraphs[1].paragraph.format.list?.isChecked == false)
+    withExtendedLifetime(controller) {}
+}
+
+@MainActor
+@Test func voiceOverMovesBetweenHeadings() throws {
+    let (_, controller, view) = try editor()
+    let rotor = try #require(view.accessibilityCustomRotors().first { $0.type == .heading })
+    let search = NSAccessibilityCustomRotor.SearchParameters()
+    search.searchDirection = .next
+    let first = try #require(view.rotor(rotor, resultFor: search))
+    #expect(first.targetRange == NSRange(location: 0, length: 3))
+    search.currentItem = first
+    let second = try #require(view.rotor(rotor, resultFor: search))
+    #expect(second.customLabel == "Later")
+    search.currentItem = second
+    #expect(view.rotor(rotor, resultFor: search) == nil)
+    withExtendedLifetime(controller) {}
+}
+
+@MainActor
+@Test func zoomRewrapsTextAndStopsAtItsLimits() throws {
+    let name = "tbird-zoom-tests"
+    EditorTextView.settings = try #require(UserDefaults(suiteName: name))
+    defer {
+        EditorTextView.settings.removePersistentDomain(forName: name)
+        EditorTextView.settings = .standard
+    }
+    let (_, controller, view) = try editor()
+    let window = NSWindow(contentViewController: controller)
+    window.setContentSize(NSSize(width: 800, height: 500))
+    window.layoutIfNeeded()
+    #expect(abs(view.frame.width - 800) < 20)
+    controller.zoom = 2
+    window.layoutIfNeeded()
+    #expect(abs(view.frame.width - 400) < 20)
+    for _ in 0..<20 { controller.zoomIn(nil) }
+    #expect(controller.zoom == 4)
+    for _ in 0..<20 { controller.zoomOut(nil) }
+    #expect(controller.zoom == 0.5)
+    controller.zoomToActualSize(nil)
+    #expect(controller.zoom == 1)
+}
+
+@MainActor
+@Test func selectionSuitsTextOnItsOwnColor() throws {
+    var pale = CellFormat(), dark = CellFormat()
+    pale.background = DocumentColor(red: 0.85, green: 0.92, blue: 1)
+    dark.background = DocumentColor(red: 0.1, green: 0.1, blue: 0.3)
+    let session = EditorSession(document: RichDocument([
+        .table(Table(cells: [[Cell([Paragraph("a")], format: pale), Cell([Paragraph("b")], format: dark), Cell([Paragraph("c")])]])),
+        .paragraph(Paragraph("text")),
+    ]))
+    let controller = EditorViewController(session: session)
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    let storage = try #require(view.textStorage)
+    func appearance(at position: Int) -> NSAppearance.Name? {
+        EditorLayoutManager.selectionAppearance(for: storage.attributes(at: position, effectiveRange: nil))?.name
+    }
+    #expect(appearance(at: 0) == .aqua)
+    #expect(appearance(at: 2) == .darkAqua)
+    #expect(appearance(at: 4) == nil)
+    #expect(appearance(at: 6) == nil)
+    withExtendedLifetime(controller) {}
+}

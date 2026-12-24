@@ -30,6 +30,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     public override func loadView() {
         let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 820, height: 620))
         scrollView.hasVerticalScroller = true
+        scrollView.allowsMagnification = true
+        scrollView.minMagnification = Self.zoomLevels.first!
+        scrollView.maxMagnification = Self.zoomLevels.last!
         textView.frame = NSRect(origin: .zero, size: scrollView.contentSize)
         scrollView.documentView = textView
         view = scrollView
@@ -40,6 +43,34 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         view.window?.makeFirstResponder(textView)
     }
 
+    // MARK: Zoom
+
+    static let zoomLevels: [CGFloat] = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]
+    private static let zoomSetting = "Zoom"
+
+    /// How large the document looks. This never changes the document itself.
+    var zoom: CGFloat {
+        get { (view as? NSScrollView)?.magnification ?? 1 }
+        set {
+            (view as? NSScrollView)?.magnification = newValue
+            textView.scrollRangeToVisible(textView.selectedRange())
+            EditorTextView.settings.set(Double(newValue), forKey: Self.zoomSetting)
+        }
+    }
+
+    @objc func zoomIn(_ sender: Any?) { zoom = Self.zoomLevels.first { $0 > zoom + 0.01 } ?? zoom }
+    @objc func zoomOut(_ sender: Any?) { zoom = Self.zoomLevels.last { $0 < zoom - 0.01 } ?? zoom }
+    @objc func zoomToActualSize(_ sender: Any?) { zoom = 1 }
+
+    /// New windows open at the size that was used last.
+    public override func viewWillAppear() {
+        super.viewWillAppear()
+        let saved = EditorTextView.settings.double(forKey: Self.zoomSetting)
+        if saved > 0, zoom == 1 { (view as? NSScrollView)?.magnification = saved }
+    }
+
+    // MARK: Commands
+
     /// Runs the command carried by a menu or toolbar item.
     @objc func runCommand(_ sender: Any?) {
         guard let box = (sender as? NSMenuItem)?.representedObject as? CommandBox else { return }
@@ -48,6 +79,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
+        case #selector(zoomIn(_:)): return zoom < Self.zoomLevels.last! - 0.01
+        case #selector(zoomOut(_:)): return zoom > Self.zoomLevels.first! + 0.01
+        case #selector(zoomToActualSize(_:)): return zoom != 1
         case #selector(chooseTableSize(_:)): return session.canPerform(.insertTable(rows: 1, columns: 1))
         case #selector(evenOutColumns(_:)), #selector(chooseRowHeight(_:)): return session.selectedCells != nil
         default: break

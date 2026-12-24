@@ -89,6 +89,10 @@ public enum MainMenu {
             item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]),
             item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
             .separator(),
+            item("Actual Size", #selector(EditorViewController.zoomToActualSize(_:)), "0"),
+            item("Zoom In", #selector(EditorViewController.zoomIn(_:)), ">"),
+            item("Zoom Out", #selector(EditorViewController.zoomOut(_:)), "<"),
+            .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         let windowMenu = menu("Window", [

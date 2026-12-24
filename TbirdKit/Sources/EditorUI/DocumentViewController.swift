@@ -55,10 +55,14 @@ final class OutlineModel {
         if index != current { current = index }
     }
 
-    func choose(_ item: OutlineItem) {
-        session.perform(.select(item.position..<item.position))
-        didChoose()
+    /// Moves the cursor to a heading. The keyboard stays in the outline, so the arrow keys work.
+    func choose(_ index: Int?) {
+        guard let index, items.indices.contains(index), index != current else { return }
+        session.perform(.select(items[index].position..<items[index].position))
     }
+
+    /// Moves the keyboard to the text.
+    func finish() { didChoose() }
 }
 
 struct OutlineView: View {
@@ -68,17 +72,20 @@ struct OutlineView: View {
         if model.items.isEmpty {
             ContentUnavailableView("No Headings", systemImage: "list.bullet.indent", description: Text("Headings in the document appear here."))
         } else {
-            List(Array(model.items.enumerated()), id: \.offset) { index, item in
-                Button { model.choose(item) } label: {
+            List(selection: Binding { model.current } set: { model.choose($0) }) {
+                ForEach(Array(model.items.enumerated()), id: \.offset) { _, item in
                     Text(item.title)
                         .lineLimit(2)
-                        .fontWeight(index == model.current ? .semibold : .regular)
                         .padding(.leading, CGFloat(item.level - 1) * 12)
+                        .accessibilityLabel("\(item.title), level \(item.level)")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
+                        .simultaneousGesture(TapGesture().onEnded { model.finish() })
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(index == model.current ? .isSelected : [])
+            }
+            .onKeyPress(.return) {
+                model.finish()
+                return .handled
             }
             .listStyle(.sidebar)
         }

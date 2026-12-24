@@ -53,6 +53,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 
 - `EditorCore`: document model and editing commands, with no UI. All changes go through `EditorSession.perform(_:)`
 - `EditorUI`: text view, toolbar, and menus
+- `WordFormat` and `MarkdownFormat`: import and export for one outside format each. Only `App/Sources/Formats.swift` knows which formats exist
 - `Speech`: audio in, text out, behind a protocol so engines can be swapped
 - `VoiceCommands`: turns speech into editing commands
 
