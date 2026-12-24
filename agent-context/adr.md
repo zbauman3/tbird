@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0017: Let the model pick the action, and let the code decide whether it applies
+
+- **Date:** 2026-12-23
+- **Status:** Accepted. Changes how ADR-0007 uses state
+
+**Context:** ADR-0007 planned to offer the model only the options that make sense in the current state. If the action the user asked for were not among them, the model would be forced to pick a wrong one.
+
+**Decision:** The model always gets the same choices and only says what the user asked for, including "none of these". Code then checks whether that applies right now. If it does, voice does what the same key or menu item would do, so "delete" with nothing selected removes a character, and "bold" applies to the text entered next. If it does not apply, nothing changes and the user gets feedback on why. The two voice modes are called **writing mode** and **command mode** (ADR-0005 called them write and edit mode).
+
+**Consequences:** The model stays simple, and does not need to know about the document. Voice needs no rules of its own for what is allowed, because `EditorSession.canPerform` already answers that for every input method. Each refusal needs a helpful message. A wrong choice that happens to apply still runs, so undo and asking when unsure remain important. The commands are in [voice-commands.md](voice-commands.md).
+
 ## ADR-0016: Support HTML, isolated like Word and Markdown
 
 - **Date:** 2026-12-23
@@ -119,7 +130,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 ## ADR-0007: Make edit mode modal, with commands built from small steps
 
 - **Date:** 2026-12-23
-- **Status:** Accepted
+- **Status:** Accepted. ADR-0017 changes how the state is used: the model sees every option, and code checks the state
 
 **Context:** Mapping a whole phrase to one finished command in a single go is the hardest version of the problem. Editing breaks down naturally: first choose the text, then act on it.
 

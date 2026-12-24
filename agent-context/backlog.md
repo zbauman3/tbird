@@ -38,7 +38,7 @@ Voice work has started: see [Voice system](#voice-system). Keep building every f
 
 ### Voice system
 
-Voice input has a write mode and an edit mode (ADR-0005). Edit mode uses a fine-tuned Laya model (ADR-0006) to walk a modal decision tree (ADR-0007): select first, then act on the selection. For example, "Select the last sentence. Delete." becomes:
+Voice input has a writing mode and a command mode (ADR-0005). Command mode uses a fine-tuned Laya model (ADR-0006) to walk a decision tree (ADR-0007): select first, then act on the selection. The model only picks the action, and code decides whether it applies (ADR-0017). For example, "Select the last sentence. Delete." becomes:
 
 1. Selection: from the cursor back one sentence
 2. Backspace
@@ -55,9 +55,10 @@ A small Swift protocol: here is the phrase and the options, so which one is it, 
 
 The states, the choices in each one, and how to reach every action. The tree is plain data in `VoiceCommands`, so it can be tested without a model. The editor has about 45 commands, and the prototype covered 7 actions. **We are discussing this first.**
 
-- [ ] What can the user say on entering edit mode with nothing selected?
-- [ ] What states are there, what can the user do in each one, and how do they move between them or back out?
-- [ ] What should "delete" do when nothing is selected?
+The draft is in [voice-commands.md](voice-commands.md). The first version covers Navigate, Select, Change, and History. Insert and Document come later.
+
+- [ ] Settle the draft and its open questions
+- [ ] Add the missing editor commands: go to the start or end of a unit, select several units, and go to a heading
 - [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
 - [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
 - [ ] How do we handle free text, such as the words in a find and replace?
@@ -67,11 +68,10 @@ The states, the choices in each one, and how to reach every action. The tree is 
 Try running Laya inside the app first, with Core ML or MLX. There is then nothing extra to install, start, or crash, and it suits the sandbox. Build a separate helper process (a server) only if that fails. Its message format would stay hidden behind the protocol from area 1.
 
 - [ ] Can Laya run natively in Swift, and is it fast enough?
-- [ ] Does offering Laya only the actions available in the current state make choosing the action more accurate?
 
 #### 4. Speech to text
 
-The microphone, the engine, knowing when a phrase has ended, and all of write mode. This is the biggest unknown, because every Laya test so far used typed text.
+The microphone, the engine, knowing when a phrase has ended, and all of writing mode. This is the biggest unknown, because every Laya test so far used typed text.
 
 - [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
 - [ ] How does Laya do on real phrases and real transcribed speech from the person who will use it?
@@ -80,6 +80,6 @@ The microphone, the engine, knowing when a phrase has ended, and all of write mo
 
 Switching modes, showing the current state and what was heard, and correcting mistakes. All of it has to work without the keyboard.
 
-- [ ] How does the user switch between modes?
+- [ ] How does the user switch between modes? The proof of concept uses a toolbar button.
 - [ ] How does the app show the current state, what it heard, and what it is about to do?
 - [ ] How does the user correct a mistake?
