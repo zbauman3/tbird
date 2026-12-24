@@ -34,6 +34,9 @@ public struct CommandNode: Sendable {
     /// The sibling that takes over when the phrase has words that nobody knows, as in "go to the word banana".
     private(set) var searchSibling: String?
 
+    /// Whether "up" and "down" in the phrase matter. Plain code reads them.
+    private(set) var readsUpOrDown = false
+
     /// A question with several answers.
     static func group(
         _ id: String, _ title: String, _ meaning: String, _ phrases: [String],
@@ -54,7 +57,7 @@ public struct CommandNode: Sendable {
     /// Something to do. The closure turns what else the phrase says into steps.
     static func action(
         _ id: String, _ title: String, _ meaning: String, _ phrases: [String],
-        usesTarget: Bool = false, phrasesNameTarget: Bool = false, textAfter: [String] = [], hasReplacement: Bool = false, searchSibling: String? = nil,
+        usesTarget: Bool = false, phrasesNameTarget: Bool = false, textAfter: [String] = [], hasReplacement: Bool = false, searchSibling: String? = nil, readsUpOrDown: Bool = false,
         _ build: @escaping @Sendable (Details) -> [VoiceStep]
     ) -> CommandNode {
         var node = CommandNode(id: id, title: title, meaning: meaning, phrases: phrases)
@@ -64,6 +67,7 @@ public struct CommandNode: Sendable {
         node.textAfter = textAfter
         node.hasReplacement = hasReplacement
         node.searchSibling = searchSibling
+        node.readsUpOrDown = readsUpOrDown
         return node
     }
 
@@ -106,6 +110,8 @@ public struct Details: Hashable, Sendable {
     public internal(set) var number: Double?
     public internal(set) var text: String?
     public internal(set) var replacement: String?
+    /// Backward is up.
+    public internal(set) var upOrDown: Direction?
 
     /// How often to repeat something: "undo 3 times".
     var times: Int { number.map { min(max(Int($0), 1), 100) } ?? 1 }
@@ -118,6 +124,8 @@ public struct Details: Hashable, Sendable {
 public enum VoiceStep: Hashable, Sendable {
     /// Runs an editor command. If it applies fewer times than asked, that is fine, but not zero times.
     case run(EditorCommand, times: Int = 1)
+    /// Moves the cursor up or down on the screen. Only the view knows where lines end.
+    case moveLine(Direction, times: Int = 1)
     /// Goes on only if some text is selected.
     case requireSelection
     case clipboard(ClipboardAction)

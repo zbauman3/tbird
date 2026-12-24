@@ -114,6 +114,24 @@ We played recordings of the system voice at normal speed: 11 commands with pause
 - **Finishing after a long silence can add a "no"** that nobody said. tbird never does that while listening.
 - **It sometimes repeats the first word** ("select select last word"), so repeated words in commands are merged.
 
+### Turning bold and italic off
+
+- **Date:** 2026-12-24
+
+How many of six system voices were heard right, in command mode:
+
+| Wording | Right | Otherwise |
+|---|---|---|
+| remove italics | 6 | |
+| no italics | 5 | "no Alex" |
+| unitalicize | 3 | "italicize", which does the opposite |
+| remove bold | 4 | "remove bald", "remove old" |
+| no bold | 4 | "low ball" |
+| unbold | 3 | "I'm bored", "unboiled" |
+| turn off bold | 2 | "turn up volume", "turn off phone" |
+
+For half of the voices, the recognizer writes "next line" as a line break, in command mode, too. So "go down" is the safer command.
+
 ### Names for dictation mode
 
 - **Date:** 2026-12-24

@@ -28,6 +28,9 @@ public struct Mark: Hashable, Sendable {
     public let wordings: [String]
     /// Everyday words, such as "space". They only count if nothing but marks is said.
     public var wordingsAlone: [String] = []
+    /// Words that count only in text, and only if the phrase is nothing else. As a command they mean
+    /// something different: "next line" moves the cursor.
+    public var wordingsAloneInText: [String] = []
     /// Words that count only if the closing mark follows in the same phrase: "quote" before "unquote".
     public var wordingsWhenClosed: [String] = []
     /// How a recognizer may write it by itself.
@@ -94,7 +97,7 @@ public struct MarkList: Sendable {
         // White space. The names are those of Dictation on the Mac.
         Mark(id: "space", name: "space", text: " ", wordings: ["space bar", "spacebar"], wordingsAlone: ["space"], before: .touches, touchesAfter: true, automaticBefore: .kept),
         Mark(id: "tab", name: "tab", text: "\t", wordings: ["tab key"], wordingsAlone: ["tab"], symbols: ["\t"], before: .touches, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "new-line", name: "new line", text: "\n", wordings: ["new line", "newline"], symbols: ["\n"], before: .touches, touchesAfter: true, automaticBefore: .replacedIfComma, endsSentence: true),
+        Mark(id: "new-line", name: "new line", text: "\n", wordings: ["new line", "newline"], wordingsAloneInText: ["next line"], symbols: ["\n"], before: .touches, touchesAfter: true, automaticBefore: .replacedIfComma, endsSentence: true),
         Mark(id: "new-paragraph", name: "new paragraph", text: "\n\n", wordings: ["new paragraph"], symbols: ["\n\n"], before: .touches, touchesAfter: true, automaticBefore: .replacedIfComma, endsSentence: true),
     ])
 }

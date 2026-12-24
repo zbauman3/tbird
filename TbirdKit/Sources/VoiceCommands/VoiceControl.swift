@@ -62,6 +62,11 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
         let words = Words(phrase).texts
         if ModePhrases.isUnknown(words) { return "Say “dictation mode” or “command mode”." }
         if !words.isEmpty, words.allSatisfy(["right", "write", "rite", "ride"].contains) { return "Say “align right” or “dictation mode”." }
+        // The cursor or the paragraph? "Move the cursor right" and "move this to the right" are clear.
+        if words.count >= 2, words[0] == "move", ["left", "right", "up", "down"].contains(words[1]) {
+            let cursor = "Say “go \(words[1])” to move the cursor"
+            return ["left", "right"].contains(words[1]) ? cursor + ", or “align \(words[1])” for the paragraph." : cursor + "."
+        }
         return nil
     }
 

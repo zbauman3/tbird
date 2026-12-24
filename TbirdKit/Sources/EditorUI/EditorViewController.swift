@@ -24,6 +24,13 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         }
     }
 
+    /// The same as the up and down arrow keys. Returns whether the cursor moved.
+    public func moveLine(_ direction: Direction) -> Bool {
+        let before = session.selection
+        if direction == .backward { textView.moveUp(nil) } else { textView.moveDown(nil) }
+        return session.selection != before
+    }
+
     /// Shows words at the cursor while they are being spoken, or takes them away with `nil`. The
     /// document does not change.
     public func showSpeech(_ text: String?) { textView.showSpeech(text) }

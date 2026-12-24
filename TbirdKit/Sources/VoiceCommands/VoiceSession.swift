@@ -71,6 +71,8 @@ public final class VoiceSession {
     @ObservationIgnored public var prepareReader: (() async throws -> CommandReader)?
     /// Cut, copy, and paste belong to the text view. Returns `false` if it did nothing.
     @ObservationIgnored public var runClipboardAction: (ClipboardAction) -> Bool = { _ in false }
+    /// Moves the cursor up or down by a line, as the arrow keys do. Returns whether it moved.
+    @ObservationIgnored public var moveLine: (Direction) -> Bool = { _ in false }
 
     /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`.
     @ObservationIgnored public var showUnfinishedText: (String?) -> Void = { _ in }
@@ -234,10 +236,10 @@ public final class VoiceSession {
             if lastReadings.isEmpty { return Feedback(kind: .refused, message: "There is nothing to repeat.") }
             return decide(on: lastReadings)
         case .help:
-            return Feedback(kind: .info, message: "Try “go to the end”, “select last word”, “bold”, “delete that”, or “undo”. Say “dictation mode” to write.")
+            return Feedback(kind: .info, message: "Try “go to the end”, “select last word”, “bold”, “delete that”, or “scratch that” to undo. Say “dictation mode” to write.")
         case .startDictation:
             mode = .dictation
-            return Feedback(kind: .info, message: "Dictation. Say “command mode” to edit.")
+            return Feedback(kind: .info, message: "Dictation. Say “scratch that” to undo, or “command mode” to edit.")
         case .startCommands:
             mode = .command
             return Feedback(kind: .info, message: "Commands. Say “dictation mode” to write.")
@@ -368,6 +370,11 @@ public final class VoiceSession {
         case .clipboard(let action):
             if runClipboardAction(action) { return nil }
             return action == .cut || action == .copy ? Refusals.nothingSelected : "There is nothing to paste."
+        case .moveLine(let direction, let times):
+            for time in 0..<min(max(times, 1), 1000) where !moveLine(direction) {
+                return time == 0 ? (direction == .backward ? "This is the first line." : "This is the last line.") : nil
+            }
+            return nil
         case .run(let command, let times):
             for time in 0..<times where !editor.perform(command) {
                 return time == 0 ? Refusals.reason(for: command) : nil

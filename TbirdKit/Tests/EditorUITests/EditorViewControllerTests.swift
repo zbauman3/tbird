@@ -160,3 +160,24 @@ private let noRange = NSRange(location: NSNotFound, length: 0)
     #expect(pastes.count == 3)
     #expect(pastes.allSatisfy { $0.isEnabled == canPaste })
 }
+
+/// What "go up" and "go down" do. A long paragraph has several lines on screen.
+@MainActor
+@Test func linesAreTheOnesOnScreen() throws {
+    let text = Array(repeating: "word", count: 200).joined(separator: " ") + "\nend"
+    let session = EditorSession(document: RichDocument(text: text), undoManager: UndoManager())
+    let controller = EditorViewController(session: session)
+    controllers.append(controller)
+    controller.view.frame = NSRect(x: 0, y: 0, width: 500, height: 400)
+    controller.view.layoutSubtreeIfNeeded()
+    session.perform(.select(3..<3))
+    #expect(controller.moveLine(.forward))
+    let second = session.selection.lowerBound
+    #expect(second > 3 && second < 200, "The next line is in the same paragraph")
+    #expect(controller.moveLine(.backward))
+    #expect(session.selection == 3..<3, "The cursor keeps its column")
+    session.perform(.select(0..<0))
+    #expect(!controller.moveLine(.backward))
+    session.perform(.moveToEdge(.forward, .document, extending: false))
+    #expect(!controller.moveLine(.forward))
+}

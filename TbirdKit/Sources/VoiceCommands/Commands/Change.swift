@@ -18,7 +18,9 @@ extension CommandTree {
 
     private static let delete = CommandNode.action(
         "delete", "Delete", "Delete or remove text",
-        ["delete", "erase", "remove", "get rid of", "scratch", "take out", "take … out", "backspace"],
+        ["delete", "erase", "remove", "get rid of", "scratch", "take out", "take … out", "backspace"]
+            // "Scratch that" by itself is undo.
+            + ["character", "letter", "word", "sentence", "paragraph", "line"].map { "scratch that \($0)" },
         usesTarget: true, phrasesNameTarget: true
     ) { details in
         guard let target = details.target else { return [.run(.delete(.backward, .character, closingGap: true), times: details.times)] }
@@ -179,10 +181,15 @@ extension CommandTree {
         return paragraph("heading\(level)", "Heading \(level)", "A level \(level) heading", plain + ["heading \(level)", "header \(level)", "level \(level) heading", "heading level \(level)"], .style(style))
     })
 
+    /// "Move this to the right". Only "go" moves the cursor.
+    private static func placed(_ side: String) -> [String] {
+        ["move", "put", "push", "place", "shift"].flatMap { ["\($0) … to the \(side)", "\($0) … on the \(side)"] }
+    }
+
     private static let alignment = CommandNode.group("alignment", "Alignment", "Line paragraphs up with the left, the right, the middle, or both sides", [
-        paragraph("left", "Align left", "Against the left side", ["align … left", "left align", "left aligned", "to the left"], .alignment(.left)),
+        paragraph("left", "Align left", "Against the left side", ["align … left", "left align", "left aligned", "to the left"] + placed("left"), .alignment(.left)),
         paragraph("center", "Center", "In the middle", ["center", "centered", "centre", "centred", "in the middle"], .alignment(.center)),
-        paragraph("right", "Align right", "Against the right side", ["align … right", "right align", "right aligned", "to the right"], .alignment(.right)),
+        paragraph("right", "Align right", "Against the right side", ["align … right", "right align", "right aligned", "to the right"] + placed("right"), .alignment(.right)),
         paragraph("justified", "Justify", "Straight on both sides", ["justify", "justified"], .alignment(.justified)),
     ])
 

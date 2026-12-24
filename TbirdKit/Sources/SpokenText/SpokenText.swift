@@ -88,6 +88,7 @@ extension MarkList {
     /// A name after "a" or "the" is an ordinary word, and so is one before "of": "a long period of time".
     public func text(from phrase: String) -> SpokenText {
         let words = Words(phrase)
+        if let mark = marks.first(where: { $0.wordingsAloneInText.contains { Words($0).texts == words.texts } }) { return SpokenText([.mark(mark)]) }
         if let marks = marks(in: words, from: 0, allowsOtherWords: false) { return SpokenText(marks.map { .mark($0) }) }
 
         var parts: [SpokenText.Part] = [], start = phrase.startIndex, last: Mark?

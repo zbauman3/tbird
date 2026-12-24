@@ -70,7 +70,7 @@ private struct BrokenModel: DecisionModel {
         ("make that uppercase", "Nothing is selected"), ("copy that", "Nothing is selected"), ("replace that with x", "Nothing is selected"),
         ("redo", "nothing to redo"), ("delete this row", "not in a table"), ("check this off", "not in a checklist"),
         ("select next word", "no word after"), ("go to the next heading", "no heading after"), ("go to banana", "“banana” is not in the document"),
-        ("delete banana", "“banana”"), ("delete this line", "Lines"),
+        ("delete banana", "“banana”"), ("delete this line", "only move by lines"),
     ])
     func whatDoesNotApplyChangesNothing(phrase: String, reason: String) async {
         let before = (editor.document, editor.selection)
@@ -279,6 +279,34 @@ private struct BrokenModel: DecisionModel {
         }
         await say("go to dark mode")
         #expect(voice.log.last?.readings.isEmpty == false, "It can be text to look for")
+    }
+
+    @Test func goesUpAndDownByLines() async {
+        var moves: [Direction] = []
+        voice.moveLine = { moves.append($0); return moves.count < 6 }
+        await say("go up", "go down two lines", "next line")
+        #expect(moves == [.backward, .forward, .forward, .forward])
+        #expect(voice.feedback?.kind == .done)
+        await say("go down 5")
+        #expect(moves.count == 6 && voice.feedback?.kind == .done, "Going as far as possible is fine")
+        await say("go up")
+        #expect(voice.feedback?.message == "This is the first line.")
+    }
+
+    @Test func onlyGoMovesTheCursor() async {
+        for phrase in ["move right", "move up", "move left 2 words"] {
+            await say(phrase)
+            #expect(voice.feedback?.kind == .refused, "\(phrase)")
+            #expect(editor.selection == 25..<25, "\(phrase)")
+        }
+        #expect(voice.feedback?.message == "Say “go left” to move the cursor, or “align left” for the paragraph.")
+        await say("go left")
+        #expect(editor.selection == 24..<24)
+    }
+
+    @Test func scratchThatUndoesInCommandMode() async {
+        await say("delete the last word", "scratch that")
+        #expect(editor.document.text == "One two. Three four five.")
     }
 
     @Test func wordsForModesCanBeDictated() async {

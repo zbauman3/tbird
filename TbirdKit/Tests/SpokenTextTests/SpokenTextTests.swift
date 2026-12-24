@@ -63,6 +63,12 @@ func quoteNeedsUnquote(phrase: String, text: String) {
     #expect(MarkList.standard.text(from: phrase).written(after: nil).text == text)
 }
 
+@Test func nextLineOnlyCountsAloneInText() {
+    #expect(MarkList.standard.text(from: "Next line.").marks.map(\.id) == ["new-line"])
+    #expect(MarkList.standard.text(from: "the next line is long").marks.isEmpty)
+    #expect(MarkList.standard.request(in: "next line") == nil, "As a command, it moves the cursor")
+}
+
 @Test func sentencesStartWithACapital() {
     #expect(MarkList.standard.text(from: "we left").written(after: " ", startsSentence: true).text == "We left")
     #expect(MarkList.standard.text(from: "\"we left\"").written(after: nil, startsSentence: true).text == "“We left”")

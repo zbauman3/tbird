@@ -19,7 +19,7 @@ public struct Target: Hashable, Sendable {
     /// For the first and last ones: what they are part of.
     public var container: TextUnit?
 
-    /// `nil` for lines, which depend on the width of the window. The editor has no commands for them.
+    /// `nil` for lines, which depend on the width of the window. The view moves the cursor by lines, and nothing else works with them.
     var textUnit: TextUnit? { TextUnit(rawValue: unit.rawValue) }
 
     /// "The last word" is the last one of the sentence, and so on up.
@@ -54,7 +54,7 @@ public struct Target: Hashable, Sendable {
     var refusal: VoiceStep { unit == .named ? Self.namedRefusal : Self.linesRefusal }
 
     static let namedRefusal = VoiceStep.refuse("I can only do that with selected text. Say “select” and the words first.")
-    static let linesRefusal = VoiceStep.refuse("Lines don’t work yet. Try “sentence” or “paragraph”.")
+    static let linesRefusal = VoiceStep.refuse("I can only move by lines, as in “go down”. Try “sentence” or “paragraph”.")
 
     /// A short, stable form for tests and logs, such as "word last 3 of paragraph".
     var code: String {

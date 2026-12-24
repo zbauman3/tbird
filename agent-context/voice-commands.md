@@ -38,6 +38,7 @@ These work without leaving dictation mode. They count only by themselves, with a
 |---|---|
 | "scratch that", "undo", "undo that" | Undoes the last step, usually the last phrase. Say it again to go further back. "Undo, undo" is two steps |
 | "redo that", "redo" | Brings it back |
+| "next line", by itself | A line break. As a command, it moves the cursor |
 | "command mode" | [Command mode](#switching-modes) |
 | "stop listening" | Turns voice off |
 
@@ -84,7 +85,8 @@ Navigate, Select, and Change all use this to say which text is meant.
 
 | Choice | Examples | Editor command |
 |---|---|---|
-| By an amount | "go back 3 words", "next paragraph" | `move`, repeated |
+| By an amount | "go back 3 words", "go right", "next paragraph" | `move`, repeated |
+| By lines | "go up", "go down 3 lines", "next line" | The same as the arrow keys, because only the view knows where lines end |
 | To an edge | "go to the start of the sentence", "end of the document" | `moveToEdge` |
 | To searched text | "go to banana" | `find`, then `collapseSelection` |
 | To a heading | "go to the next heading" | `moveToHeading` |
@@ -122,11 +124,13 @@ Turning something on or off is always explicit, never a toggle. "Bold" makes tex
 | Links | "remove the link" | The link at the cursor |
 | Table | "delete this row", "add a column" | The cell with the cursor. **Feedback** outside a table |
 
+"Go" moves the cursor, and nothing else does: "go right", "go up". "Move this to the right" and "put this on the right" align the paragraph. "Move right" could mean either, so it gets **feedback**. "Move the cursor right" is fine.
+
 ## History
 
 | Choice | Examples | Editor command |
 |---|---|---|
-| Undo | "undo", "undo the last 3 things" | `undo`, repeated. **Feedback** when there is nothing to undo |
+| Undo | "scratch that", "undo", "undo the last 3 things" | `undo`, repeated. **Feedback** when there is nothing to undo |
 | Redo | "redo", "put it back" | `redo`, repeated. **Feedback** when there is nothing to redo |
 
 ## Always available

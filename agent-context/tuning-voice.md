@@ -23,6 +23,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 - **Phrases that switch modes:** `ModePhrases.swift`. Phrases that undo while dictating: `VoiceControl.swift`. They must be phrases that nobody writes by themselves, and recognizers must hear them right: test new ones with several voices. They also end sooner (`quickPause`).
 - **How a phrase joins the text before it:** `place` in `VoiceSession.swift`, and `written` in `SpokenText.swift`.
 - **Words that are often misheard:** add them to `VoiceHints.swift`. Each entry makes listening start about 8 ms later. If a whole command still arrives as something else, such as "a line right", add it to `misheardCommands` there.
+- **Which wording to suggest:** the one that recognizers hear best. "Scratch that" is better than "undo", and "remove bold" and "remove italics" are better than "unbold" and "unitalicize". Messages and help should use those.
 - **Another engine:** write a type that follows `Transcriber`, and use it in `App/Sources/Document.swift`.
 
 ## Fixing a phrase that went wrong

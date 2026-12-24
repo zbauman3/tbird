@@ -91,6 +91,10 @@ public struct Reading: Hashable, Sendable {
 
     /// "Delete the last word"
     public var summary: String {
+        if let direction = details.upOrDown {
+            let count = details.target?.count ?? details.times, unit = details.target?.unit.rawValue ?? "line"
+            return "\(title) \(direction == .backward ? "up" : "down")" + (count > 1 ? " \(count) \(unit)s" : details.target.map { " a \($0.unit.rawValue)" } ?? "")
+        }
         if let target = details.target { return "\(title) \(target.description)" }
         // "Go to the end of" needs a target after it.
         return title.hasSuffix(" of") ? String(title.dropLast(3)) : title
@@ -102,6 +106,7 @@ public struct Reading: Hashable, Sendable {
         guard isUnderstood else { return "none" }
         let isRefused = steps.contains { if case .refuse = $0 { true } else { false } }
         var parts = [(isRefused ? "refused " : "") + path.joined(separator: ".")]
+        if let direction = details.upOrDown { parts.append(direction == .backward ? "up" : "down") }
         if let target = details.target { parts.append(target.code) }
         if let number = details.number { parts.append(number.formatted(.number.grouping(.never).locale(Locale(identifier: "en_US")))) }
         if let text = details.text { parts.append("“\(text)”") }
@@ -131,7 +136,7 @@ public struct CommandReader: Sendable {
         if let text = marks.request(in: phrase) { return [Reading(marks: text, phrase: phrase)] }
         var result: [Reading] = []
         for part in tree.split(phrase) {
-            let part = VoiceHints.misheardCommands[Words(part).texts.joined(separator: " ")] ?? part
+            let part = VoiceHints.misheardCommands[Words(part).texts] ?? part
             if let listed = try await listedReading(of: part) { result.append(listed) } else { result.append(try await readOne(part)) }
         }
         return result
@@ -179,6 +184,10 @@ public struct CommandReader: Sendable {
                     return reading
                 }
             }
+        }
+        if node.readsUpOrDown {
+            let isUp = !Set(words.texts).isDisjoint(with: ["up", "above", "previous"]), isDown = !Set(words.texts).isDisjoint(with: ["down", "below", "next"])
+            if isUp != isDown { reading.details.upOrDown = isUp ? .backward : .forward }
         }
         reading.steps = node.build?(reading.details) ?? []
         let isRefused = reading.steps.contains { if case .refuse = $0 { true } else { false } }

@@ -17,7 +17,8 @@ navigate.heading.next => go to the next heading | on to the next section | skip 
 navigate.heading.previous => go to the previous heading | back a section | previous chapter | up to the last heading | go back to the section before | previous header please | up one section
 navigate.cell.next => next cell | go one cell over | move to the following cell | tab to the next cell | the cell after this
 navigate.cell.previous => previous cell | go back one cell | the cell before this | move to the last cell I was in | back to the prior cell
-navigate.line => go up a line | down a line | go up two lines | move down three lines | up one | next line | previous line | down a bit
+navigate.line | line => go up a line | down a line | go up two lines | move the cursor down three lines | up a line
+navigate.line => up one | down a bit | go down some more
 navigate.search => go to the word {x} | jump to where it says {x} | take me to {x} | go to {x} | put the cursor at {x} | jump to {x} | skip ahead to {x}
 
 select.unit => select {p} | highlight just {p} for me to work on | please select {p} | grab {p} | choose {p} | pick {p} | I want {p} selected | get {p} selected | take {p} | mark {p} as selected | select everything I wrote @document | select the full text @document | select it all @document | select my whole document @document

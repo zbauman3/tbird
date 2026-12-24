@@ -9,8 +9,8 @@ extension CommandTree {
         ["go", "move", "jump", "skip", "take me", "put the cursor", "move the cursor", "place the cursor", "scroll"], otherwise: "search",
         [
             .group("step", "Move", "Move the cursor back or forward by some amount", [
-                step("back", "Move back", .backward, ["back", "backward", "backwards", "go left", "move left", "back up"]),
-                step("forward", "Move forward", .forward, ["forward", "forwards", "ahead", "go right", "move right"]),
+                step("back", "Move back", .backward, ["back", "backward", "backwards", "back up"] + directions("left")),
+                step("forward", "Move forward", .forward, ["forward", "forwards", "ahead"] + directions("right")),
             ]),
             .action(
                 "unit", "Go to", "Move the cursor to a nearby or numbered word, sentence, or paragraph",
@@ -19,6 +19,9 @@ extension CommandTree {
                 usesTarget: true, phrasesNameTarget: true, searchSibling: "search"
             ) { details in
                 guard var target = details.target else { return [] }
+                if target.unit == .line, target.position == .next || target.position == .previous {
+                    return [.moveLine(target.position == .next ? .forward : .backward, times: target.count ?? 1)]
+                }
                 // "Skip 3 words" means past them, and "the next 3 words" cannot be a place.
                 if let count = target.count, count > 1, let unit = target.textUnit {
                     return [.run(.move(target.position == .previous ? .backward : .forward, unit, extending: false), times: count)]
@@ -42,8 +45,13 @@ extension CommandTree {
                     [.run(.moveToCell(.backward), times: $0.times)]
                 },
             ]),
-            .action("line", "Move", "Move the cursor up or down by lines", ["go up", "go down", "move up", "move down", "up", "down"]) { _ in
-                [Target.linesRefusal]
+            .action(
+                "line", "Go", "Move the cursor up or down by lines", ["up", "down"] + directions("up") + directions("down"), usesTarget: true, readsUpOrDown: true
+            ) { details in
+                guard let direction = details.upOrDown else { return [.refuse("Say “go up” or “go down”.")] }
+                guard let target = details.target, target.unit != .line else { return [.moveLine(direction, times: details.target?.count ?? details.times)] }
+                guard let unit = target.textUnit else { return [target.refusal] }
+                return [.run(.move(direction, unit, extending: false), times: target.count ?? 1)]
             },
             .action("search", "Go to", "Move the cursor to words the user names", ["go to", "jump to", "skip to", "take me to"], textAfter: jumps) { details in
                 guard let text = details.text else { return [.refuse("Go where? Try “go to the end”.")] }
@@ -52,9 +60,15 @@ extension CommandTree {
         ]
     )
 
+    /// Only "go" moves the cursor. "Move this to the right" is about the paragraph.
+    private static func directions(_ name: String) -> [String] {
+        ["go \(name)", "go to the \(name)", "move the cursor \(name)", "move the cursor to the \(name)"]
+    }
+
     private static func step(_ id: String, _ title: String, _ direction: Direction, _ phrases: [String]) -> CommandNode {
         .action(id, title, "\(title) by some amount", phrases, usesTarget: true) { details in
             guard let target = details.target else { return [.run(.move(direction, .character, extending: false), times: details.times)] }
+            if target.unit == .line { return [.moveLine(direction, times: target.count ?? 1)] }
             guard let unit = target.textUnit else { return [target.refusal] }
             return [.run(.move(direction, unit, extending: false), times: target.count ?? 1)]
         }
