@@ -13,6 +13,34 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
 
 @MainActor
 @Suite struct EditingTests {
+    @Test func theNextTypedTextKeepsTheLookThatIsShown() {
+        let s = session("one two", 4..<7)
+        s.perform(.formatText(.bold(true)))
+        var shown = false
+        s.observe { _ in shown = s.isOn(.bold) }
+        s.perform(.delete(.backward, .character))
+        #expect(shown, "Whoever follows the session has to hear about it")
+        s.perform(.toggle(.italic))
+        s.perform(.formatParagraphs(.alignment(.center)))
+        s.perform(.formatParagraphs(.alignment(.center)))
+        #expect(s.isOn(.bold) && s.isOn(.italic))
+        s.perform(.insertText("x"))
+        #expect(s.document.paragraphs[0].paragraph.runs.last?.format.italic == true)
+    }
+
+    @Test func deletedLinksDoNotGoOn() {
+        let s = session("see here now", 4..<8)
+        s.perform(.setLink("https://example.com"))
+        s.perform(.select(6..<6))
+        s.perform(.delete(.backward, .character))
+        s.perform(.insertText("e"))
+        #expect(s.document.linkRange(at: 5) == 4..<8, "Inside a link, it stays one")
+        s.perform(.select(4..<8))
+        s.perform(.delete(.backward, .character))
+        s.perform(.insertText("x"))
+        #expect(s.document == RichDocument(text: "see x now"))
+    }
+
     @Test func typingIsOneUndoStepUntilTheCursorMoves() {
         let s = session("")
         for letter in ["a", "b", "c"] { s.perform(.insertText(letter)) }

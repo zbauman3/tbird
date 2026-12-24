@@ -446,12 +446,16 @@ public final class EditorSession {
                 .paragraph(Paragraph([], format: format)), .paragraph(Paragraph([], format: next)),
             ]))
         }
-        var pending = textFormat
-        pending.link = nil
-        if pending != inheritedFormat {
-            pendingFormat = pending
-            notify(.selectionChanged)
-        }
+        type(in: textFormat)
+    }
+
+    /// Gives the next typed text a format, such as the one of text that is gone now. Links do not go on.
+    private func type(in format: TextFormat) {
+        var format = format
+        format.link = inheritedFormat.link
+        guard format != inheritedFormat else { return }
+        pendingFormat = format
+        notify(.selectionChanged)
     }
 
     /// Adds spaces around content that was just inserted. The cursor ends up after them.
@@ -487,7 +491,7 @@ public final class EditorSession {
             cursor = Range(at: range.lowerBound)
         }
         // Text typed in place of deleted text keeps its look.
-        if format != inheritedFormat { pendingFormat = format }
+        type(in: format)
     }
 
     private static func change(_ letterCase: LetterCase, in range: Range<Int>, of document: inout RichDocument) {
@@ -512,10 +516,12 @@ public final class EditorSession {
     }
 
     private func formatParagraphs(named name: String, _ change: (inout ParagraphFormat) -> Void) {
-        let items = selectedParagraphs
+        let items = selectedParagraphs, typed = pendingFormat
         commit(named: name) { document, _ in
             for item in items { document.updateParagraph(at: item.location) { change(&$0.format) } }
         }
+        // Someone may turn on bold first, and then center the line.
+        if let typed { type(in: typed) }
     }
 
     // MARK: Undo
@@ -543,11 +549,14 @@ public final class EditorSession {
         change(&changed, &cursor)
         document = changed
         selection = document.clamped(cursor)
-        pendingFormat = nil
         guard document != before.document else {
-            if selection != before.selection { notify(.selectionChanged) }
+            if selection != before.selection {
+                pendingFormat = nil
+                notify(.selectionChanged)
+            }
             return
         }
+        pendingFormat = nil
         // A run of typing is one undo step.
         if joinsTyping && isTyping {
             // The step that is already there covers it.
