@@ -17,7 +17,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md](google-docs-features.md). Each stage ends with a working app.
 
-1. [ ] **Table prototype.** On a branch, find out how to show and edit tables. This decides how the text view is built, so it comes first. See the open decision below.
+1. [x] **Table prototype.** Use the system tables on TextKit 1 (ADR-0015).
 2. [ ] **Document model and commands.** Paragraphs, text styles, lists, and tables in `EditorCore`, with selection and undo. Typing, menus, and shortcuts all go through commands.
 3. [ ] **File format.** Save, open, autosave, version history, rename, move, and duplicate.
 4. [ ] **Text formatting.** All of it, with the toolbar and Format menu.
@@ -34,7 +34,6 @@ Voice work starts after all of these stages. Until then, build every feature so 
 ## Future decisions
 
 - [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
-- [ ] How should tables work? The system's built-in text tables do not lay out as tables in TextKit 2, which tbird uses. In a quick test on macOS 27.3, the cells came out stacked as ordinary paragraphs. An Apple engineer has also said they make the text view [fall back to TextKit 1](https://developer.apple.com/forums/thread/833107). The options are building our own tables on TextKit 2, or using the older TextKit 1 with its built-in tables.
 
 ## In-progress research and ideas
 

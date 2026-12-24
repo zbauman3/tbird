@@ -44,7 +44,7 @@ If a user would expect a feature or action to work, it should work, and it shoul
 
 - **Platform:** macOS 27.3 or later
 - **Language:** Swift 6
-- **UI:** AppKit for document windows and the text editor (`NSDocument`, TextKit 2), SwiftUI for panels and settings
+- **UI:** AppKit for document windows and the text editor (`NSDocument`, TextKit 1), SwiftUI for panels and settings
 - **Project:** a standard Xcode project with a local Swift package, and no third-party project tools
 
 ## Project structure

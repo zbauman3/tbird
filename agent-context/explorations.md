@@ -58,3 +58,15 @@ Accuracy of each question on its own, over 190 phrases with the fine-tuned model
 ### Limits of this test
 
 Claude wrote both the training data and the test phrases, everything was typed instead of spoken, and the test sets are small. The results on looser wording also guided the second training run, so only the held-back set is a clean score. The per-question numbers include all of these phrases. Expect lower numbers with real speech.
+
+## Tables in the text view
+
+- **Date:** 2026-12-23
+- **Branch:** `explore/tables`, in `experiments/tables/`. Kept for reference, not merged
+
+We compared the system's text tables with a table view of our own placed inside the text.
+
+- **System tables on TextKit 1** drew correctly, with borders, cell color, padding, and wrapping. Typing in a cell kept it in the table, and one selection covered text and cells.
+- **System tables on TextKit 2** do not work. A text view that started on TextKit 2 switched itself to TextKit 1 once it held a table.
+- **Our own table view on TextKit 2** keeps each cell's text outside the main text. Searching the main text does not find words in cells, and selection, undo, and spelling would all need custom work. The prototype did not draw the table (it showed a file icon), and we did not pursue it because of the first problem.
+- **Speed** is not a reason to prefer TextKit 2 here. With about 630,000 characters, a keystroke took about 7 ms on TextKit 1 and 11 ms on TextKit 2.

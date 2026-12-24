@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0015: Use TextKit 1 and the system's text tables
+
+- **Date:** 2026-12-23
+- **Status:** Accepted. Replaces the choice of TextKit 2 in ADR-0001
+
+**Context:** tbird needs editable tables. The system's text tables do not work in TextKit 2, so a prototype on the `explore/tables` branch compared the options. See [explorations.md](explorations.md).
+
+**Decision:** Build the text view on TextKit 1 and show tables with `NSTextTable`.
+
+**Consequences:** Every table cell is part of the document's one stretch of text, so selection, find, and spelling work across cells, and voice can too. Apple puts its new work into TextKit 2, so this may need to change one day. Only `EditorUI` may know which one is in use, which keeps that change contained.
+
 ## ADR-0014: Build the whole editor before voice, with voice in mind
 
 - **Date:** 2026-12-23
