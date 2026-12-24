@@ -33,6 +33,7 @@ final class Document: NSDocument {
             case .pastePlain: editor.paste(withFormatting: false)
             }
         }
+        voice.prepareReader = { try await VoiceModels.shared.reader() }
         let toolbar = EditorToolbar(editor: content.editor, extraItems: [
             (VoiceViews.modeItemIdentifier, { [voice] in VoiceViews.modeItem(for: voice) }),
         ])

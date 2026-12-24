@@ -145,6 +145,7 @@ struct SpeechSimulatorView: View {
                         Text("\(reading.code)   \(reading.confidence.formatted(.percent.precision(.fractionLength(0))))")
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
+                            .help(reading.answers.map { "\($0.question): \($0.choice ?? "none") \($0.confidence.formatted(.percent.precision(.fractionLength(0))))" }.joined(separator: "\n"))
                     }
                 }
                 .textSelection(.enabled)

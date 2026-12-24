@@ -10,7 +10,7 @@ How to change what voice understands, for whoever comes back to this later. The 
 | 2. Fixed phrases, such as "stop listening", are matched by plain code | `VoiceControl.swift` |
 | 3. In writing mode, the phrase is written. In command mode, it is read | `VoiceSession.swift` |
 | 4. The reader splits it into commands and walks the tree, asking one question per level | `CommandReader.swift` |
-| 5. A model answers each question with one choice, or none, and how sure it is | `Decisions`: `DecisionModel`. Today that is `KeywordModel` |
+| 5. A model answers each question with one choice, or none, and how sure it is | `Decisions`: `DecisionModel`. `LayaModel` if there is a trained one, or `KeywordModel` |
 | 6. The chosen action returns steps, without looking at the document | `Commands/*.swift` |
 | 7. Each step runs if it applies. If not, the user is told why | `VoiceSession.swift`, `Refusals.swift` |
 
@@ -25,7 +25,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 | What you see | Where to fix it |
 |---|---|
 | `none`, for a command that exists | Add the wording to the node's phrases in `Commands/` |
-| The wrong command | Make the wording more specific. The earliest match wins, then the longest |
+| The wrong command | Keywords: make the wording more specific. The earliest match wins, then the longest. Laya: add similar phrases to the training |
 | The right command, but the wrong text ("word last") | `Target.swift`. It is shared, so this affects every command |
 | `refused`, because of a harmless word | Add the word to `fillers` in `VoiceTuning.swift` |
 | It asks too often, or not often enough | `askBelow` in `VoiceTuning.swift` |
@@ -56,12 +56,12 @@ Treat ids as permanent. Test lines and a model's training data refer to them.
 
 ## Changing the model
 
-`KeywordModel` only looks for the listed wordings. It stands in until Laya runs inside the app. To swap it, implement `DecisionModel` and give it to `CommandReader`. Nothing else changes.
+[tools/voice-model](../tools/voice-model/README.md) makes and scores models, and explains how to retrain or replace one.
 
-- **Compare first.** Run `commands.txt` with both models. Phrases that only the new one gets right are the reason to switch.
-- **Confidence differs between models.** `KeywordModel` is always sure unless two choices tie. Choose `askBelow` again for each model.
-- **`refusesUnknownWords`** protects against the keyword model's guesses. A language model may do better without it.
-- **Training data** should be generated from `CommandTree.standard.questions`, which lists every question with its choices, meanings, and wordings. Retrain after ids or choices change. Keep `commands.txt` out of the training data, because it is the test.
+- **After changing the tree:** the keyword model follows at once. A trained model knows only the tree it was trained on, so retrain it, and compare the scores.
+- **To compare models in the app:** Help > Developer Tools > Voice Model.
+- **`knowsOnlyListedWords`** in `VoiceTuning.swift` is on for the keyword model. It refuses phrases with unknown words. A language model gets the whole phrase and decides by itself.
+- **`askBelow`** comes from the model, because models differ in how sure they are.
 
 ## Reviewing after some time
 

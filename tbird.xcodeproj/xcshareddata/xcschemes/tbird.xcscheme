@@ -25,6 +25,9 @@
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="VoiceUITests" BuildableName="VoiceUITests" BlueprintName="VoiceUITests" ReferencedContainer="container:TbirdKit"/>
          </TestableReference>
          <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="LayaModelTests" BuildableName="LayaModelTests" BlueprintName="LayaModelTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="DecisionsTests" BuildableName="DecisionsTests" BlueprintName="DecisionsTests" ReferencedContainer="container:TbirdKit"/>
          </TestableReference>
       </Testables>

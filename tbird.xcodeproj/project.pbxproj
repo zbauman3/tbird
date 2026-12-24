@@ -12,10 +12,13 @@
 		A1B1D0000000000000000035 /* Speech in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000025 /* Speech */; };
 		A1B1D0000000000000000036 /* VoiceCommands in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000026 /* VoiceCommands */; };
 		A1B1D0000000000000000037 /* VoiceUI in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000027 /* VoiceUI */; };
+		A1B1D0000000000000000038 /* LayaModel in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000028 /* LayaModel */; };
+		A1B1D0000000000000000045 /* VoiceModels in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000044 /* VoiceModels */; };
 		A1B1D0000000000000000032 /* WordFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000022 /* WordFormat */; };
 		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B1D0000000000000000043 /* TbirdKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TbirdKit; sourceTree = "<group>"; };
 		A1B1D0000000000000000041 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B1D0000000000000000044 /* VoiceModels */ = {isa = PBXFileReference; lastKnownFileType = folder; path = VoiceModels; sourceTree = "<group>"; };
 		A1B1D0000000000000000040 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
 		A1B1D0000000000000000003 = {
 			isa = PBXGroup;
@@ -31,6 +34,7 @@
 			children = (
 				A1B1D0000000000000000040,
 				A1B1D0000000000000000041,
+				A1B1D0000000000000000044,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -62,6 +66,7 @@
 				A1B1D0000000000000000035 /* Speech in Frameworks */,
 				A1B1D0000000000000000036 /* VoiceCommands in Frameworks */,
 				A1B1D0000000000000000037 /* VoiceUI in Frameworks */,
+				A1B1D0000000000000000038 /* LayaModel in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -69,6 +74,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1B1D0000000000000000045 /* VoiceModels in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -97,6 +103,7 @@
 				A1B1D0000000000000000025 /* Speech */,
 				A1B1D0000000000000000026 /* VoiceCommands */,
 				A1B1D0000000000000000027 /* VoiceUI */,
+				A1B1D0000000000000000028 /* LayaModel */,
 			);
 			productName = tbird;
 			productReference = A1B1D0000000000000000005;
@@ -249,6 +256,10 @@
 		A1B1D0000000000000000027 /* VoiceUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VoiceUI;
+		};
+		A1B1D0000000000000000028 /* LayaModel */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LayaModel;
 		};
 	};
 	rootObject = A1B1D0000000000000000001 /* Project object */;
