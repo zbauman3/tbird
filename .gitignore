@@ -10,6 +10,7 @@ experiments/*/.venv/
 experiments/*/models/
 __pycache__/
 test-docs/
+logs/
 # Conversion tools
 experiments/*/.uv/
 experiments/*/.python/
