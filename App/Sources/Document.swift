@@ -12,11 +12,12 @@ final class Document: NSDocument {
     override class var autosavesInPlace: Bool { true }
 
     override func makeWindowControllers() {
-        let editor = EditorViewController(session: session)
-        let toolbar = EditorToolbar(editor: editor)
+        let content = DocumentViewController(session: session)
+        let toolbar = EditorToolbar(editor: content.editor)
         self.toolbar = toolbar
-        let window = NSWindow(contentViewController: editor)
+        let window = NSWindow(contentViewController: content)
         window.toolbar = toolbar.toolbar
+        window.styleMask.insert(.fullSizeContentView)
         window.toolbarStyle = .unified
         window.setContentSize(NSSize(width: 1120, height: 720))
         window.center()

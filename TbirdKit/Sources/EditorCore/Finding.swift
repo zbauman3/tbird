@@ -1,0 +1,90 @@
+import Foundation
+
+/// Text to look for.
+public struct FindQuery: Hashable, Sendable {
+    public var text: String
+    public var matchesCase: Bool
+
+    public init(_ text: String, matchesCase: Bool = false) {
+        self.text = text
+        self.matchesCase = matchesCase
+    }
+}
+
+/// A heading in the document's outline.
+public struct OutlineItem: Hashable, Sendable {
+    /// 1 to 6. A document title counts as level 1.
+    public let level: Int
+    public let title: String
+    public let position: Int
+}
+
+extension RichDocument {
+    /// Every place the query's text appears, in order. Matches never overlap.
+    public func matches(for query: FindQuery) -> [Range<Int>] {
+        guard !query.text.isEmpty else { return [] }
+        let text = text as NSString
+        let options: NSString.CompareOptions = query.matchesCase ? [] : [.caseInsensitive, .diacriticInsensitive]
+        var result: [Range<Int>] = []
+        var start = 0
+        while start < text.length {
+            let found = text.range(of: query.text, options: options, range: NSRange(location: start, length: text.length - start))
+            if found.location == NSNotFound || found.length == 0 { break }
+            result.append(found.location..<NSMaxRange(found))
+            start = NSMaxRange(found)
+        }
+        return result
+    }
+
+    public var outline: [OutlineItem] {
+        paragraphs.compactMap { item in
+            let style = item.paragraph.format.style
+            guard let level = style == .title ? 1 : style.headingLevel else { return nil }
+            let title = item.paragraph.text.trimmingCharacters(in: .whitespaces)
+            return title.isEmpty ? nil : OutlineItem(level: level, title: title, position: item.start)
+        }
+    }
+
+    /// The start of the heading an in-document link such as `#a1b2` points to.
+    public func position(ofLink link: String) -> Int? {
+        guard link.hasPrefix("#") else { return nil }
+        let anchor = String(link.dropFirst())
+        return paragraphs.first { $0.paragraph.format.anchor == anchor }?.start
+    }
+
+    /// The whole link around a position, even when its text has several formats.
+    public func linkRange(at position: Int) -> Range<Int>? {
+        let item = paragraphs(touching: position..<position)[0]
+        var start = item.start
+        var current: (link: String, range: Range<Int>)?
+        for run in item.paragraph.runs {
+            let end = start + run.text.utf16.count
+            if let link = run.format.link, link == current?.link {
+                current = (link, current!.range.lowerBound..<end)
+            } else {
+                if let current, current.range.contains(position) || current.range.upperBound == position { return current.range }
+                current = run.format.link.map { ($0, start..<end) }
+            }
+            start = end
+        }
+        if let current, current.range.contains(position) || current.range.upperBound == position { return current.range }
+        return nil
+    }
+}
+
+public enum LinkAddress {
+    /// Completes what someone typed, such as "example.com" or "me@example.com". Returns `nil` if it
+    /// cannot be a link.
+    public static func completed(_ text: String) -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains(where: \.isWhitespace) else { return nil }
+        if text.hasPrefix("#") { return text }
+        if let scheme = URL(string: text)?.scheme?.lowercased() {
+            // Other kinds of link, such as scripts, are not safe to open with a click.
+            if ["http", "https", "mailto", "tel"].contains(scheme) { return text }
+            if text.contains("://") || ["javascript", "data", "file"].contains(scheme) { return nil }
+        }
+        if text.contains("@") { return "mailto:" + text }
+        return text.contains(".") ? "https://" + text : nil
+    }
+}

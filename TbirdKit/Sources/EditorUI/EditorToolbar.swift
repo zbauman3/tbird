@@ -99,7 +99,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list, Item.table]
+        [.toggleSidebar, .sidebarTrackingSeparator, Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list, Item.table]
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

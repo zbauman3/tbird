@@ -27,6 +27,8 @@ final class EditorTextView: NSTextView {
         self.storage = storage
         super.init(frame: .zero, textContainer: container)
         allowsUndo = false
+        usesFindBar = true
+        isIncrementalSearchingEnabled = true
         isRichText = true
         usesFontPanel = false
         // Only the background changes, so selected text still shows its own color.
@@ -71,6 +73,9 @@ final class EditorTextView: NSTextView {
     override func shouldChangeText(inRanges affectedRanges: [NSValue], replacementStrings: [String]?) -> Bool {
         if isComposing { return true }
         guard !isApplyingChange, let replacementStrings else { return false }
+        // Replacing every match at once is a single undo step.
+        session.undoManager.beginUndoGrouping()
+        defer { session.undoManager.endUndoGrouping() }
         // Work from the end so earlier ranges stay correct.
         for (range, text) in zip(affectedRanges.map(\.rangeValue), replacementStrings).reversed() {
             let range = range.location..<NSMaxRange(range)
@@ -105,6 +110,17 @@ final class EditorTextView: NSTextView {
         let paragraphs = session.selectedParagraphs
         return paragraphs[0].paragraph.format.list != nil
             && (paragraphs.count > 1 || session.selection.lowerBound == paragraphs[0].start)
+    }
+
+    override func clicked(onLink link: Any, at charIndex: Int) {
+        let address = (link as? URL)?.absoluteString ?? link as? String ?? ""
+        if let position = session.document.position(ofLink: address) {
+            session.perform(.select(position..<position))
+        } else if LinkAddress.completed(address) == address, !address.hasPrefix("#") {
+            super.clicked(onLink: link, at: charIndex)
+        } else {
+            NSSound.beep()
+        }
     }
 
     // MARK: Font and color panels

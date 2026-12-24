@@ -90,6 +90,8 @@ public struct ParagraphFormat: Codable, Hashable, Sendable {
     /// Indent level. For list items, this is also the nesting level.
     public var indent: Int
     public var list: ListItem?
+    /// Lets links point to this paragraph. Set the first time something links here.
+    public var anchor: String?
 
     public init(style: NamedStyle = .normal, indent: Int = 0, list: ListItem? = nil) {
         self.style = style

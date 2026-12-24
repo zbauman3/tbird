@@ -1,0 +1,86 @@
+import AppKit
+import EditorCore
+import SwiftUI
+
+/// The content of a document window: the outline beside the editor.
+public final class DocumentViewController: NSSplitViewController {
+    public let editor: EditorViewController
+
+    public init(session: EditorSession) {
+        editor = EditorViewController(session: session)
+        super.init(nibName: nil, bundle: nil)
+        let model = OutlineModel(session: session) { [weak editor] in editor?.focusText() }
+        let sidebar = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: OutlineView(model: model)))
+        sidebar.minimumThickness = 160
+        sidebar.maximumThickness = 360
+        sidebar.isCollapsed = true
+        addSplitViewItem(sidebar)
+        let content = NSSplitViewItem(viewController: editor)
+        content.minimumThickness = 320
+        addSplitViewItem(content)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    /// Lets menus and the toolbar reach the editor while the outline has the keyboard.
+    public override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
+        editor.responds(to: action) ? editor : super.supplementalTarget(forAction: action, sender: sender)
+    }
+}
+
+@MainActor @Observable
+final class OutlineModel {
+    private(set) var items: [OutlineItem] = []
+    /// The heading that the cursor is under.
+    private(set) var current: Int?
+    @ObservationIgnored private let session: EditorSession
+    @ObservationIgnored private let didChoose: () -> Void
+
+    init(session: EditorSession, didChoose: @escaping () -> Void) {
+        self.session = session
+        self.didChoose = didChoose
+        update(.contentChanged)
+        session.observe { [weak self] in self?.update($0) }
+    }
+
+    private func update(_ event: EditorSession.Event) {
+        if case .contentChanged = event {
+            let new = session.document.outline
+            if new != items { items = new }
+        }
+        let index = items.lastIndex { $0.position <= session.selection.lowerBound }
+        if index != current { current = index }
+    }
+
+    func choose(_ item: OutlineItem) {
+        session.perform(.select(item.position..<item.position))
+        didChoose()
+    }
+}
+
+struct OutlineView: View {
+    let model: OutlineModel
+
+    var body: some View {
+        if model.items.isEmpty {
+            ContentUnavailableView("No Headings", systemImage: "list.bullet.indent", description: Text("Headings in the document appear here."))
+        } else {
+            List(Array(model.items.enumerated()), id: \.offset) { index, item in
+                Button { model.choose(item) } label: {
+                    Text(item.title)
+                        .lineLimit(2)
+                        .fontWeight(index == model.current ? .semibold : .regular)
+                        .padding(.leading, CGFloat(item.level - 1) * 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(index == model.current ? .isSelected : [])
+            }
+            .listStyle(.sidebar)
+        }
+    }
+}

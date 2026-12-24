@@ -74,6 +74,14 @@ public final class EditorSession {
         return !runs.isEmpty && runs.allSatisfy { toggle.isOn(in: $0.0.format.filled(from: $0.1.textFormat)) }
     }
 
+    /// The address of the link the selection starts in.
+    public var selectedLink: String? {
+        if !selection.isEmpty, let link = directFormat.link { return link }
+        guard let range = document.linkRange(at: selection.lowerBound) else { return nil }
+        let item = document.paragraphs(touching: range)[0]
+        return item.paragraph.runs(in: (range.lowerBound - item.start)..<item.length).first?.format.link
+    }
+
     /// The table cells the selection touches, or `nil` when it is not inside one table.
     public var selectedCells: (block: Int, rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
         var block: Int?, rows: [Int] = [], columns: [Int] = []
@@ -114,6 +122,10 @@ public final class EditorSession {
         case .select, .selectAll, .selectUnit, .move, .collapseSelection: return true
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
+        case .find(let query, _), .replaceAll(let query, _): return !document.matches(for: query).isEmpty
+        case .setLink(let address):
+            return address.map { LinkAddress.completed($0) != nil } ?? (selectedLink != nil)
+        case .linkToHeading(let position): return document.outline.contains { $0.position == position }
         case .pasteFormat: return Self.copiedFormat != nil
         case .delete(let direction, let unit):
             return !selection.isEmpty || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
@@ -149,6 +161,7 @@ public final class EditorSession {
         case .moveToCell(let direction): moveToCell(direction)
         case .toggle(let toggle): format(toggle.change(to: !isOn(toggle)), named: command.title)
         case .formatText(let change): format(change, named: command.title)
+        case .find(let query, let direction): find(query, direction)
         case .changeFontSize(let points): changeFontSize(by: points)
         case .copyFormat:
             var text = directFormat
@@ -295,7 +308,9 @@ public final class EditorSession {
                 for item in items {
                     document.updateParagraph(at: item.location) { paragraph in
                         let isChecked = paragraph.format.list?.isChecked ?? false
+                        let anchor = paragraph.format.anchor
                         paragraph.format = copied.paragraph
+                        paragraph.format.anchor = anchor
                         paragraph.format.list?.isChecked = isChecked
                     }
                 }
@@ -323,9 +338,7 @@ public final class EditorSession {
         case .replaceText(let range, let text):
             let range = document.clamped(range)
             let item = document.paragraphs(touching: range)[0]
-            let offset = range.lowerBound - item.start
-            let runs = item.paragraph.runs(in: offset..<item.length)
-            let format = runs.first?.format ?? item.paragraph.runs.last?.format ?? TextFormat()
+            let format = document.textFormat(at: range.lowerBound)
             let content = text.isEmpty ? [] : RichDocument.paragraphs(from: text, format: item.paragraph.format, textFormat: format)
             commit(named: command.title) { document, cursor in
                 let end = document.replace(range, with: content.map { .paragraph($0) })
@@ -353,6 +366,18 @@ public final class EditorSession {
                     cursor = target..<document.replace(target..<target, with: content)
                 }
             }
+        case .replaceAll(let query, let text):
+            let matches = document.matches(for: query)
+            commit(named: command.title) { document, cursor in
+                for range in matches.reversed() {
+                    let format = document.paragraphs(touching: range)[0].paragraph.format
+                    let content = RichDocument.paragraphs(from: text, format: format, textFormat: document.textFormat(at: range.lowerBound))
+                    document.replace(range, with: text.isEmpty ? [] : content.map { .paragraph($0) })
+                }
+                cursor = Range(at: min(selection.lowerBound, document.length))
+            }
+        case .setLink(let address): setLink(address.flatMap(LinkAddress.completed))
+        case .linkToHeading(let position): link(toHeadingAt: position)
         case .changeCase(let letterCase):
             commit(named: command.title) { document, cursor in
                 let before = document.length
@@ -372,6 +397,41 @@ public final class EditorSession {
         }
     }
 
+    private func find(_ query: FindQuery, _ direction: Direction) {
+        let matches = document.matches(for: query)
+        let found = switch direction {
+        case .forward: matches.first { $0.lowerBound >= selection.upperBound } ?? matches.first
+        case .backward: matches.last { $0.upperBound <= selection.lowerBound } ?? matches.last
+        }
+        if let found { select(found) }
+    }
+
+    private func setLink(_ address: String?, headingTitle: String? = nil, prepare: (inout RichDocument) -> Void = { _ in }) {
+        let selection = selection
+        let target = selection.isEmpty ? document.linkRange(at: selection.lowerBound) : selection
+        let format = directFormat
+        commit(named: address == nil ? "Remove Link" : "Link") { document, cursor in
+            prepare(&document)
+            if let target {
+                document.transformRuns(in: target) { $0.format.link = address }
+            } else if let address {
+                var format = format
+                format.link = address
+                let title = headingTitle ?? address.replacingOccurrences(of: "mailto:", with: "")
+                let paragraph = document.paragraphs(touching: selection)[0].paragraph.format
+                cursor = Range(at: document.replace(selection, with: [.paragraph(Paragraph([Run(title, format)], format: paragraph))]))
+            }
+        }
+    }
+
+    private func link(toHeadingAt position: Int) {
+        guard let heading = document.paragraphs.first(where: { $0.start == position }) else { return }
+        let anchor = heading.paragraph.format.anchor ?? String(UUID().uuidString.prefix(8)).lowercased()
+        setLink("#" + anchor, headingTitle: heading.paragraph.text) { document in
+            document.updateParagraph(at: heading.location) { $0.format.anchor = anchor }
+        }
+    }
+
     private func insertParagraph() {
         let item = selectedParagraphs[0]
         let format = item.paragraph.format
@@ -384,6 +444,7 @@ public final class EditorSession {
         }
         var next = format
         next.list?.isChecked = false
+        next.anchor = nil
         // Text after a heading is normal text.
         if selection.upperBound == item.end { next.style = .normal }
         let textFormat = next.style == format.style ? directFormat : TextFormat()

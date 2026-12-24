@@ -265,6 +265,81 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
 }
 
 @MainActor
+@Suite struct FindingAndLinkingTests {
+    @Test func findsForwardAndBackwardAndWraps() {
+        let s = session("Cat cat dog CAT", 0..<0)
+        let cat = FindQuery("cat")
+        s.perform(.find(cat, .forward))
+        #expect(s.selection == 0..<3)
+        s.perform(.find(cat, .forward))
+        #expect(s.selection == 4..<7)
+        s.perform(.find(cat, .backward))
+        s.perform(.find(cat, .backward))
+        #expect(s.selection == 12..<15)
+        s.perform(.find(FindQuery("cat", matchesCase: true), .forward))
+        #expect(s.selection == 4..<7)
+        #expect(!s.canPerform(.find(FindQuery("bird"), .forward)))
+        #expect(!s.canPerform(.find(FindQuery(""), .forward)))
+    }
+
+    @Test func replacesAllInOneStepAndKeepsFormatting() {
+        let s = session("a cat, a cat", 2..<5)
+        s.perform(.toggle(.bold))
+        s.perform(.replaceAll(FindQuery("cat"), with: "horse"))
+        #expect(s.document.text == "a horse, a horse")
+        #expect(s.document.paragraphs[0].paragraph.runs[1].text == "horse")
+        #expect(s.document.paragraphs[0].paragraph.runs[1].format.bold == true)
+        s.perform(.undo)
+        #expect(s.document.text == "a cat, a cat")
+    }
+
+    @Test func editsAndRemovesTheLinkAroundTheCursor() {
+        let s = session("see site now", 4..<8)
+        s.perform(.setLink("example.com"))
+        s.perform(.select(5..<7))
+        s.perform(.toggle(.bold))
+        s.perform(.select(6..<6))
+        #expect(s.selectedLink == "https://example.com")
+        s.perform(.setLink("me@example.com"))
+        s.perform(.select(4..<8))
+        #expect(s.isActive(.formatText(.link("mailto:me@example.com"))))
+        s.perform(.select(6..<6))
+        s.perform(.setLink(nil))
+        #expect(s.selectedLink == nil)
+        #expect(!s.canPerform(.setLink(nil)))
+    }
+
+    @Test func headingLinksSurviveRenaming() {
+        let s = session("Plan\ntext", 0..<4)
+        s.perform(.formatParagraphs(.style(.heading1)))
+        s.perform(.select(9..<9))
+        s.perform(.linkToHeading(at: 0))
+        #expect(s.document.text == "Plan\ntextPlan")
+        s.perform(.replaceText(0..<4, with: "New name"))
+        s.perform(.select(s.document.length..<s.document.length))
+        #expect(s.document.position(ofLink: s.selectedLink ?? "") == 0)
+    }
+
+    @Test func unsafeOrBrokenAddressesAreRefused() {
+        for bad in ["", "two words", "javascript:alert(1)", "file:///etc/passwd", "word"] {
+            #expect(LinkAddress.completed(bad) == nil, "\(bad)")
+        }
+        #expect(LinkAddress.completed(" example.com/a ") == "https://example.com/a")
+        #expect(LinkAddress.completed("http://example.com") == "http://example.com")
+    }
+
+    @Test func outlineListsHeadings() {
+        let s = session("Title\nbody\nPart", 0..<0)
+        s.perform(.formatParagraphs(.style(.title)))
+        s.perform(.select(11..<11))
+        s.perform(.formatParagraphs(.style(.heading2)))
+        #expect(s.document.outline == [
+            OutlineItem(level: 1, title: "Title", position: 0), OutlineItem(level: 2, title: "Part", position: 11),
+        ])
+    }
+}
+
+@MainActor
 @Suite struct TableTests {
     private func withTable() -> EditorSession {
         let s = session("before\nafter", 6..<6)

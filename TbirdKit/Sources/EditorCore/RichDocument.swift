@@ -80,6 +80,13 @@ public struct RichDocument: Hashable, Sendable {
     public var text: String { paragraphs.map(\.paragraph.text).joined(separator: "\n") }
     public var length: Int { paragraphs.last!.end }
 
+    /// The format set directly on the text at a position, or before it at the end of a paragraph.
+    func textFormat(at position: Int) -> TextFormat {
+        let item = paragraphs(touching: position..<position)[0]
+        let following = item.paragraph.runs(in: (position - item.start)..<item.length)
+        return (following.first ?? item.paragraph.runs.last)?.format ?? TextFormat()
+    }
+
     public func clamped(_ range: Range<Int>) -> Range<Int> {
         range.clamped(to: 0..<length)
     }

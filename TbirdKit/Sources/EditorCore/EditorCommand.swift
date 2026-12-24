@@ -33,6 +33,9 @@ public enum EditorCommand: Hashable, Sendable {
     case replaceText(Range<Int>, with: String)
     /// Moves the selected content to another position, and keeps it selected.
     case moveSelection(to: Int)
+    /// Selects the next or previous match, starting again from the other end if needed.
+    case find(FindQuery, Direction)
+    case replaceAll(FindQuery, with: String)
     case changeCase(LetterCase)
     case undo
     case redo
@@ -42,6 +45,11 @@ public enum EditorCommand: Hashable, Sendable {
     case formatText(TextFormatChange)
     /// Makes text larger or smaller by a number of points, keeping differences between sizes.
     case changeFontSize(by: Double)
+    /// Links the selection, or the whole link around the cursor. With neither, inserts the address.
+    /// `nil` removes the link.
+    case setLink(String?)
+    /// Links to the heading at a position, and keeps working if that heading is renamed.
+    case linkToHeading(at: Int)
     /// Remembers the look of the selection, to use on other text with `pasteFormat`.
     case copyFormat
     case pasteFormat
@@ -75,6 +83,10 @@ extension EditorCommand {
         case .delete: "Delete"
         case .replaceText: "Replace"
         case .moveSelection: "Move Text"
+        case .find: "Find"
+        case .replaceAll: "Replace All"
+        case .setLink(nil): "Remove Link"
+        case .setLink, .linkToHeading: "Link"
         case .changeCase: "Change Case"
         case .undo: "Undo"
         case .redo: "Redo"

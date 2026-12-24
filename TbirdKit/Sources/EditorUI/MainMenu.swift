@@ -43,8 +43,19 @@ public enum MainMenu {
             item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
             item("Delete", #selector(NSText.delete(_:))),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            submenuItem(menu("Find", [
+                find("Find…", .showFindInterface, "f"),
+                find("Find and Replace…", .showReplaceInterface, "f", [.command, .option]),
+                find("Find Next", .nextMatch, "g"),
+                find("Find Previous", .previousMatch, "g", [.command, .shift]),
+                find("Use Selection for Find", .setSearchString, "e"),
+                item("Jump to Selection", #selector(NSTextView.centerSelectionInVisibleArea(_:)), "j"),
+            ])),
+            item("Link…", #selector(EditorViewController.editLink(_:)), "k"),
         ])
         let viewMenu = menu("View", [
+            item("Show Outline", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .option]),
             item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]),
             item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
             .separator(),
@@ -62,6 +73,14 @@ public enum MainMenu {
         app.servicesMenu = services
         app.windowsMenu = windowMenu
         app.helpMenu = helpMenu
+    }
+
+    private static func find(
+        _ title: String, _ action: NSTextFinder.Action, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command
+    ) -> NSMenuItem {
+        let item = item(title, #selector(NSTextView.performTextFinderAction(_:)), key, modifiers)
+        item.tag = action.rawValue
+        return item
     }
 
     private static func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {

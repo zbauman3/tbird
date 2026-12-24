@@ -85,6 +85,54 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         ) { .formatParagraphs(.spaceAfter($0)) }
     }
 
+    @objc func editLink(_ sender: Any?) {
+        guard let window = view.window else { return }
+        let session = session
+        let outline = session.document.outline
+        let current = session.selectedLink
+        let address = NSTextField(string: current.map { $0.hasPrefix("#") ? "" : $0 } ?? "")
+        address.placeholderString = "example.com or name@example.com"
+        address.setAccessibilityLabel("Web or email address")
+        let heading = NSPopUpButton()
+        heading.setAccessibilityLabel("Heading in this document")
+        heading.addItem(withTitle: "None")
+        // Built one at a time, because a popup button drops repeated titles.
+        for item in outline { heading.menu?.addItem(NSMenuItem(title: item.title, action: nil, keyEquivalent: "")) }
+        if let current, let position = session.document.position(ofLink: current),
+           let index = outline.firstIndex(where: { $0.position == position }) { heading.selectItem(at: index + 1) }
+        let grid = NSGridView(views: [
+            [NSTextField(labelWithString: "Address:"), address], [NSTextField(labelWithString: "Or heading:"), heading],
+        ])
+        grid.column(at: 0).xPlacement = .trailing
+        grid.rowAlignment = .firstBaseline
+        address.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        heading.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        grid.frame.size = grid.fittingSize
+        let alert = NSAlert()
+        alert.messageText = current == nil ? "Add Link" : "Edit Link"
+        alert.informativeText = "Link to a web page, an email address, or a heading in this document."
+        alert.accessoryView = grid
+        alert.addButton(withTitle: "Apply")
+        alert.addButton(withTitle: "Cancel")
+        if current != nil { alert.addButton(withTitle: "Remove Link") }
+        alert.window.initialFirstResponder = address
+        alert.beginSheetModal(for: window) { response in
+            switch response {
+            case .alertFirstButtonReturn:
+                let isDone = if !address.stringValue.isEmpty {
+                    session.perform(.setLink(address.stringValue))
+                } else if heading.indexOfSelectedItem > 0 {
+                    session.perform(.linkToHeading(at: outline[heading.indexOfSelectedItem - 1].position))
+                } else {
+                    false
+                }
+                if !isDone { NSSound.beep() }
+            case .alertThirdButtonReturn: session.perform(.setLink(nil))
+            default: break
+            }
+        }
+    }
+
     @objc func evenOutColumns(_ sender: Any?) {
         guard let cells = session.selectedCells, let table = session.document.table(at: cells.block) else { return }
         session.perform(.setTableColumnWidths(Array(repeating: 1, count: table.columnCount)))

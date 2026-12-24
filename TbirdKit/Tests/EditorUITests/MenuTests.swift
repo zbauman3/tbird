@@ -59,6 +59,7 @@ private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
     let editor = EditorViewController(session: EditorSession())
     let toolbar = EditorToolbar(editor: editor)
     for identifier in toolbar.toolbarDefaultItemIdentifiers(toolbar.toolbar) {
+        if [.toggleSidebar, .sidebarTrackingSeparator].contains(identifier) { continue }
         let item = toolbar.toolbar(toolbar.toolbar, itemForItemIdentifier: identifier, willBeInsertedIntoToolbar: false)
         #expect(item?.view != nil || item?.image != nil || item is NSToolbarItemGroup, "\(identifier.rawValue)")
     }
