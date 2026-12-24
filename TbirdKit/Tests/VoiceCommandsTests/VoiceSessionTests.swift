@@ -211,4 +211,36 @@ private struct BrokenModel: DecisionModel {
         await say("redo", "start writing", "or more", "than")
         #expect(editor.document.text == "One two. Three or more than five.")
     }
+
+    @Test func marksWorkInBothModes() async {
+        await say("start writing", "dear Sam comma, new paragraph, thanks", "exclamation point")
+        #expect(editor.document.text == "One two. Three four five. dear Sam,\n\nThanks!")
+        await say("start commands", "undo", "undo")
+        #expect(editor.document.text == "One two. Three four five.", "Each phrase is one step")
+        await say("go to the start", "select the next word", "deselect", "comma", "\n")
+        #expect(editor.document.text == "One,\n two. Three four five.")
+        #expect(voice.feedback?.message == "Add new line")
+        await say("undo")
+        #expect(editor.document.text == "One, two. Three four five.")
+    }
+
+    @Test func marksTakeTheirPlaceBesideSpaces() async {
+        editor.perform(.select(4..<4))
+        await say("comma")
+        #expect(editor.document.text == "One, two. Three four five.")
+        await say("undo")
+        #expect(editor.document.text == "One two. Three four five.")
+        #expect(editor.selection == 4..<4)
+        editor.perform(.select(25..<25))
+        await say("space", "open quote", "start writing", "well", "hyphen", "known", "close quote")
+        #expect(editor.document.text == "One two. Three four five. “well-known”")
+    }
+
+    @Test func newLineContinuesAList() async {
+        editor.perform(.toggleList(.bulleted))
+        await say("new line", "start writing", "milk new line eggs")
+        let paragraphs = editor.document.paragraphs.map(\.paragraph)
+        #expect(paragraphs.map(\.text) == ["One two. Three four five.", "milk", "Eggs"])
+        #expect(paragraphs.allSatisfy { $0.format.list?.kind == .bulleted })
+    }
 }

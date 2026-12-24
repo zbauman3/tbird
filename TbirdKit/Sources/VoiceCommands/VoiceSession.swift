@@ -2,6 +2,7 @@ import EditorCore
 import Foundation
 import Observation
 import SpeechInput
+import SpokenText
 
 /// Voice for one document: it takes in phrases, and dictates or runs commands.
 ///
@@ -171,12 +172,13 @@ public final class VoiceSession {
         unfinishedWords = words.isEmpty ? nil : words
         // "Start commands" is not going to be text.
         let isText = !words.isEmpty && mode == .writing && VoiceControl.matching(words, in: mode, isAsking: false) == nil
-        showUnfinishedText(isText ? spaced(words) : nil)
+        showUnfinishedText(isText ? placed(reader.marks.text(from: words)).text : nil)
     }
 
     /// Handles one finished phrase. Phrases have to come one after the other.
     func receive(_ phrase: String) async {
-        let phrase = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A command can be a line break, and nothing else.
+        let phrase = phrase.trimmingCharacters(in: mode == .command ? .whitespaces : .whitespacesAndNewlines)
         show(unfinished: "")
         guard !phrase.isEmpty else { return }
         lastPhrase = phrase
@@ -186,7 +188,7 @@ public final class VoiceSession {
         if let control = VoiceControl.matching(phrase, in: mode, isAsking: pending != nil) {
             result = run(control)
         } else if mode == .writing {
-            dictate(phrase)
+            write(reader.marks.text(from: phrase))
             result = Feedback(kind: .done, message: "Wrote “\(phrase)”")
         } else {
             pending = nil
@@ -228,16 +230,29 @@ public final class VoiceSession {
         }
     }
 
-    /// Adds the spaces that a phrase needs at the cursor.
-    private func spaced(_ phrase: String) -> String {
-        let spaces = editor.document.spaces(for: phrase, replacing: editor.selection)
-        return spaces.before + phrase + spaces.after
+    /// The text with the spaces that it needs at the cursor.
+    private func placed(_ text: SpokenText) -> (text: String, removesSpaceBefore: Bool) {
+        let previous = editor.document.character(before: editor.selection.lowerBound)
+        let written = text.written(after: previous)
+        let spaces = editor.document.spaces(for: written.text, replacing: editor.selection)
+        return (
+            (written.touchesBefore ? "" : spaces.before) + written.text + (written.touchesAfter ? "" : spaces.after),
+            written.removesSpaceBefore && previous == " " && editor.selection.isEmpty
+        )
     }
 
-    private func dictate(_ phrase: String) {
-        // Each phrase is its own step when undoing.
+    /// Writes at the cursor, in both modes. Each phrase is its own step when undoing.
+    private func write(_ text: SpokenText) {
+        let (text, removesSpaceBefore) = placed(text)
         editor.endTyping()
-        editor.perform(.insertText(spaced(phrase)))
+        editor.performAsOneStep(named: "Dictation") {
+            if removesSpaceBefore { editor.perform(.delete(.backward, .character)) }
+            for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                // The same as the Return key, so a list goes on.
+                if index > 0 { editor.perform(.insertParagraph) }
+                if !line.isEmpty { editor.perform(.insertText(String(line))) }
+            }
+        }
         editor.endTyping()
     }
 
@@ -270,6 +285,9 @@ public final class VoiceSession {
     private func perform(_ step: VoiceStep) -> String? {
         switch step {
         case .refuse(let reason): return reason
+        case .write(let text):
+            write(text)
+            return nil
         case .requireSelection: return editor.selection.isEmpty ? Refusals.nothingSelected : nil
         case .clipboard(let action):
             if runClipboardAction(action) { return nil }

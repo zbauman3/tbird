@@ -8,7 +8,7 @@ How to change what voice understands, for whoever comes back to this later. The 
 |---|---|
 | 1. A transcriber delivers a finished phrase | `SpeechInput`: `Transcriber`. The microphone uses `AppleTranscriber` in `AppleSpeech`, and typed phrases use `TypedTranscriber` |
 | 2. Fixed phrases, such as "stop listening", are matched by plain code | `VoiceControl.swift` |
-| 3. In writing mode, the phrase is written. In command mode, it is read | `VoiceSession.swift` |
+| 3. In writing mode, marks such as "comma" are found, and the phrase is written. In command mode, it is read: first as marks, and then as commands | `SpokenText`: `MarkList`. `VoiceSession.swift` |
 | 4. The reader splits it into commands and walks the tree, asking one question per level | `CommandReader.swift` |
 | 5. A model answers each question with one choice, or none, and how sure it is | `Decisions`: `DecisionModel`. `LayaModel` if there is a trained one, or `KeywordModel` |
 | 6. The chosen action returns steps, without looking at the document | `Commands/*.swift` |
@@ -41,6 +41,12 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 4. **Run the tests:** `swift test --package-path TbirdKit --filter VoiceCommandsTests`. All other phrases have to keep their meaning. If one changes, decide whether that is right before you change its line.
 
 Prefer a general rule or a plain wording over a special case for one phrase. When unsure, let a phrase be refused: doing nothing is better than doing the wrong thing.
+
+## Punctuation and white space
+
+- **Add a mark or a wording:** an entry in `MarkList.standard`, in `Mark.swift`. It says what is written, how it sits beside words, and what happens to punctuation that the recognizer adds. Both modes follow at once.
+- **A name is taken for a mark, but was meant as a word:** `articles` and `isOrdinary` in `SpokenText.swift`. Keep the rules few and easy to explain. Do not add words that can end a sentence, such as "that".
+- **What recognizers return** is in the tests in `SpokenTextTests`. Add real examples there first.
 
 ## Wordings
 

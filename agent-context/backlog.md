@@ -86,7 +86,10 @@ The microphone, the engine, knowing when a phrase has ended, and all of writing 
 - [ ] Try it with real voices, and tune the pause that ends a command. So far it was only tested with the system voice
 - [ ] Is Apple's option for atypical speech (`atypicalSpeech`) useful? Only the dictation recognizer has it
 - [x] Show words while they are being spoken: gray at the cursor when writing, and in the status bar. They are not in the document until they are final
-- [ ] Spoken editing while writing, such as "new paragraph", "comma", and "scratch that"
+- [x] Say punctuation and white space, such as "comma" and "new paragraph", in both modes (ADR-0021)
+- [ ] A way to write the name of a mark as a word when tbird takes it for the mark, such as "that long period was hard"
+- [ ] Place a mark elsewhere in one command, such as "add a comma after the last word". For now: "go to…", then "comma"
+- [ ] Other spoken editing while writing, such as "scratch that"
 - [ ] Keep listening when the microphone changes, for example when headphones are plugged in. Now it stops and says so
 - [ ] Show progress when macOS has to download its speech files first
 - [ ] Should listening follow the user to another document? Now only one document hears the microphone

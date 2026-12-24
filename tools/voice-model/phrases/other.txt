@@ -73,10 +73,7 @@ make the window full screen
 insert a table
 insert a picture here
 add a link to the website
-new paragraph
-new line
 write this down
-put in a comma
 insert a page break
 add a horizontal line
 fix the grammar

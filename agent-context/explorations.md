@@ -114,6 +114,17 @@ We played recordings of the system voice at normal speed: 11 commands with pause
 - **Finishing after a long silence can add a "no"** that nobody said. tbird never does that while listening.
 - **It sometimes repeats the first word** ("select select last word"), so repeated words in commands are merged.
 
+### Spoken punctuation
+
+- **Date:** 2026-12-24
+
+We played recordings of three to six system voices, with marks said by name.
+
+- **`SpeechTranscriber` (writing) mostly writes the name**, and adds its own punctuation around it: "thanks for the gift exclamation point." and "bring milk, new line, bread". A comma comes before nearly every "new line".
+- **Now and then it writes the mark itself:** "Dear Sam comma" became "Dear Sam,". It also left out "open quote" with two of three voices, so tbird never sees it.
+- **`DictationTranscriber` (commands) mostly writes the character:** ",", "?", a line break. Some stay words, such as "period" and "exclamation point", so tbird understands both.
+- **"Comma" was misheard with some voices** ("Kama", "combo", "carbo"). Giving `SpeechTranscriber` a list of words to expect changed nothing. Real voices still have to be tried.
+
 ## Tables in the text view
 
 - **Date:** 2026-12-23

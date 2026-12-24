@@ -1,5 +1,6 @@
 import Decisions
 import EditorCore
+import SpokenText
 
 /// One place in the command tree. Nodes with children ask a question, and the others do something.
 ///
@@ -120,6 +121,8 @@ public enum VoiceStep: Hashable, Sendable {
     /// Goes on only if some text is selected.
     case requireSelection
     case clipboard(ClipboardAction)
+    /// Writes marks at the cursor, such as a comma or a new line.
+    case write(SpokenText)
     /// Does nothing, and tells the user why.
     case refuse(String)
 }

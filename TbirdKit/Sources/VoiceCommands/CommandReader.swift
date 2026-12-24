@@ -1,6 +1,7 @@
 import Decisions
 import EditorCore
 import Foundation
+import SpokenText
 
 /// The commands of command mode, as data.
 public struct CommandTree: Sendable {
@@ -73,6 +74,16 @@ public struct Reading: Hashable, Sendable {
     /// Empty if the phrase was not understood.
     public internal(set) var steps: [VoiceStep] = []
 
+    init(phrase: String) { self.phrase = phrase }
+
+    init(marks: SpokenText, phrase: String) {
+        self.phrase = phrase
+        path = ["marks"] + marks.marks.map(\.id)
+        title = "Add " + marks.marks.map(\.name).joined(separator: ", ")
+        isListed = true
+        steps = [.write(marks)]
+    }
+
     public var isUnderstood: Bool { !steps.isEmpty }
 
     /// How sure the model was of its least certain answer. "None of these" is an answer too.
@@ -105,6 +116,8 @@ public struct CommandReader: Sendable {
     public var tree: CommandTree
     public var model: any DecisionModel
     public var tuning: VoiceTuning
+    /// Punctuation and white space that can be said, in both modes.
+    public var marks = MarkList.standard
 
     public init(tree: CommandTree = .standard, model: any DecisionModel = KeywordModel(), tuning: VoiceTuning = VoiceTuning()) {
         self.tree = tree
@@ -114,6 +127,8 @@ public struct CommandReader: Sendable {
 
     /// One reading for each command in the phrase, in order.
     public func read(_ phrase: String) async throws -> [Reading] {
+        // Plain code finds marks, so they always work. Only a phrase with nothing else counts.
+        if let text = marks.request(in: phrase) { return [Reading(marks: text, phrase: phrase)] }
         var result: [Reading] = []
         for part in tree.split(phrase) {
             if let listed = try await listedReading(of: part) { result.append(listed) } else { result.append(try await readOne(part)) }

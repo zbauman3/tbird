@@ -24,7 +24,7 @@ extension RichDocument {
     /// The spaces that words need, so that they do not run into what is around them.
     public func spaces(for words: String, replacing range: Range<Int>) -> (before: String, after: String) {
         let before = character(before: range.lowerBound), after = character(after: range.upperBound)
-        let followsWord = before.map { !$0.isWhitespace && !"([{“‘\"".contains($0) } ?? false
+        let followsWord = before.map { !$0.isWhitespace && !"([{“‘\"-—/@$".contains($0) } ?? false
         let canTouch = words.first.map { $0.isWhitespace || ".,;:!?)]}”’".contains($0) } ?? true
         let precedesWord = after.map { $0.isLetter || $0.isNumber } ?? false
         let hasSpace = words.last?.isWhitespace ?? true

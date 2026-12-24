@@ -640,6 +640,14 @@ public final class EditorSession {
 
     // MARK: Undo
 
+    /// Makes one undo step of all commands that run inside. At least one has to change something.
+    public func performAsOneStep(named name: String, _ commands: () -> Void) {
+        undoManager.beginUndoGrouping()
+        commands()
+        undoManager.setActionName(name)
+        undoManager.endUndoGrouping()
+    }
+
     private func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
         let before = (document: document, selection: selection)
         // Work on a copy, so that a change can still read the session's current document.

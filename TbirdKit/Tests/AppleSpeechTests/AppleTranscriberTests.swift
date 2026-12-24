@@ -71,6 +71,20 @@ func commandsArriveOneByOne() async throws {
     #expect(phrases == ["go to the end", "unbold", "italicize the previous sentence", "undo", "highlight in pink"])
 }
 
+/// This recognizer writes most marks as characters.
+@Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+func marksArriveAsCommands() async throws {
+    let file = try Recording.saying("comma [[slnc 1500]] new line [[slnc 1500]] question mark [[slnc 1500]] add a comma [[slnc 1500]] select last word [[slnc 1500]]")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var codes: [String] = []
+    for try await words in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
+        guard case .phrase(let phrase) = words else { continue }
+        codes += try await CommandReader().read(phrase).map(\.code)
+        if codes.count == 5 { break }
+    }
+    #expect(codes == ["marks.comma", "marks.new-line", "marks.question-mark", "marks.comma", "select.unit | word last"])
+}
+
 @Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
 func styleCanChangeWhileListening() async throws {
     let file = try Recording.saying("We had a wonderful time at the lake. [[slnc 1800]] start commands [[slnc 1000]] select last word [[slnc 1500]] unbold [[slnc 1500]]")

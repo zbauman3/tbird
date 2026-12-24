@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0021: Find spoken punctuation with plain code, in one place for both modes
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** Punctuation, line breaks, and spaces have to be possible by voice, while writing and in command mode. The two recognizers return them differently: as names with extra punctuation, or as characters.
+
+**Decision:** A generic module, `SpokenText`, has a list of marks and turns a phrase into words and marks. Writing mode looks for marks anywhere. Command mode takes a phrase as marks only if there is nothing else in it. No model is involved. Both write through the same editor commands as the keyboard. "New line" is one Return, and "new paragraph" is two. A name right after a word such as "a" or "the", or right before "of", stays a word.
+
+**Consequences:** Marks work at once and always in the same way, and a new one is a single entry. The rules for ordinary words are simple on purpose, so some sentences will get a mark where a word was meant. There is no way yet to force the word.
+
 ## ADR-0020: Use the speech recognizers of macOS, a different one for each voice mode
 
 - **Date:** 2026-12-24

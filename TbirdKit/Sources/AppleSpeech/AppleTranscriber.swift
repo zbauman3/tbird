@@ -198,14 +198,15 @@ final class Recognizer: @unchecked Sendable {
         var latest = "", ending: Task<Void, Never>?
         defer { ending?.cancel() }
         for try await item in heard {
-            let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // For commands, "new line" and "comma" can arrive as the characters themselves.
+            let text = item.text.trimmingCharacters(in: style == .commands ? .whitespaces : .whitespacesAndNewlines)
             let phrase = style == .commands ? withoutRepeatedWords(text) : text
             if item.isFinal {
                 ending?.cancel()
                 latest = ""
                 lastPhraseEnd.seconds.withLock { $0 = item.end }
-                // Sometimes a period arrives by itself.
-                let hasWords = phrase.contains { $0.isLetter || $0.isNumber }
+                // While writing, a period sometimes arrives by itself.
+                let hasWords = style == .commands ? !phrase.isEmpty : phrase.contains { $0.isLetter || $0.isNumber }
                 if !Task.isCancelled { phrases.yield(hasWords ? .phrase(phrase) : .unfinished("")) }
             } else if item.text != latest {
                 latest = item.text

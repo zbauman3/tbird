@@ -58,6 +58,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `AppleSpeech`: the microphone, and speech to text with the recognizers of macOS
 - `Decisions`: a generic question with choices, and a model that picks one. Knows nothing about tbird
 - `LayaModel`: answers such questions with Laya, a small model that runs in the app
+- `SpokenText`: finds punctuation and white space that is said by name, such as "comma" and "new line". Knows nothing about tbird
 - `VoiceCommands`: the command tree and `VoiceSession`, which turn phrases into text or editing commands
 - `VoiceUI`: the microphone button, the voice mode switch, the status bar, and the Simulate Speech developer tool
 

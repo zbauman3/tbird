@@ -218,11 +218,24 @@ find salt and pepper => select.search | “salt and pepper”
 select this paragraph, center it, and make it bigger => select.unit | paragraph current ; change.alignment.center ; change.size.bigger
 Select the last sentence. Make it bold! => select.unit | sentence last ; change.style.bold
 
+# Punctuation and white space
+comma => marks.comma
+, => marks.comma
+Period. => marks.period
+new line => marks.new-line
+new paragraph => marks.new-paragraph
+add a comma => marks.comma
+put in a question mark => marks.question-mark
+insert a space => marks.space
+period, new line => marks.period.new-line
+a comma and a new line => marks.comma.new-line
+select the comma => select.search | “the comma”
+add a comma after that => none
+
 # Not commands
 hello => none
 he deleted my number years ago => none
 what time is it => none
-new paragraph => none
 insert a table => none
 save the document => none
 the quick brown fox => refused change.color.brown

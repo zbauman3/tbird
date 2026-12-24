@@ -1,6 +1,6 @@
 # Voice command tree
 
-**Status:** first version, built. To change it, see [tuning-voice.md](tuning-voice.md). This describes what can be said in command mode and which editor commands it leads to. Insert (tables, links, new paragraphs) and Document (save, zoom, print) are left out for now.
+**Status:** first version, built. To change it, see [tuning-voice.md](tuning-voice.md). This describes what can be said in command mode and which editor commands it leads to. Insert (tables, links) and Document (save, zoom, print) are left out for now.
 
 ## How a phrase is handled
 
@@ -9,6 +9,24 @@
 3. Plain code reads numbers, such as "3 words", and quoted or searched text, such as the word in "go to banana".
 4. The user is asked "yes or no?" if the model is unsure, and always before deleting the whole document.
 5. The app asks the editor whether the command applies (`canPerform`). If it does, it runs. If not, nothing changes and the user is told why, and what to say instead.
+
+Phrases that only ask for [punctuation or white space](#punctuation-and-white-space) are also found by plain code, before the model.
+
+## Punctuation and white space
+
+These work in both modes, from one list. In writing mode they can be anywhere in what is said. In command mode the whole phrase has to be marks: "comma", "period, new line", "add a question mark".
+
+| Kind | Marks |
+|---|---|
+| Punctuation | period (full stop), comma, question mark, exclamation point (exclamation mark), colon, semicolon, ellipsis (dot dot dot) |
+| Between words | dash, hyphen, slash, at sign, apostrophe, ampersand |
+| Around words | open quote, close quote (unquote), quotation mark, open and close parenthesis, percent sign, dollar sign |
+| White space | space bar, tab key, new line (one Return), new paragraph (two Returns). "Space" and "tab" work when nothing but marks is said |
+
+- **A name is an ordinary word** right after "a", "an", "the", "my", "your", "our", "their", or "every", and right before "of": "the comma is missing", "a long period of time". This is for writing. In command mode, "add a comma" is clear.
+- **A spoken mark replaces the punctuation that the recognizer added** beside it. Before a line break or a closing quote, only commas are removed, because a sentence can end there.
+- **The next word gets a capital letter** after a period, question mark, exclamation point, or line break in the same phrase.
+- **Undo** takes back a whole phrase.
 
 ## Top level
 
