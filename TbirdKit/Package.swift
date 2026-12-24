@@ -14,6 +14,7 @@ let package = Package(
         .library(name: "Decisions", targets: ["Decisions"]),
         .library(name: "Speech", targets: ["Speech"]),
         .library(name: "VoiceCommands", targets: ["VoiceCommands"]),
+        .library(name: "VoiceUI", targets: ["VoiceUI"]),
     ],
     targets: [
         .target(name: "EditorCore"),
@@ -24,6 +25,7 @@ let package = Package(
         .target(name: "Speech"),
         .target(name: "Decisions"),
         .target(name: "VoiceCommands", dependencies: ["EditorCore", "Decisions"]),
+        .target(name: "VoiceUI", dependencies: ["Speech", "VoiceCommands"]),
         .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
         .testTarget(name: "EditorUITests", dependencies: ["EditorUI", "EditorCore"]),
         .testTarget(name: "WordFormatTests", dependencies: ["WordFormat", "EditorCore"]),
@@ -32,6 +34,7 @@ let package = Package(
         .testTarget(name: "SpeechTests", dependencies: ["Speech"]),
         .testTarget(name: "VoiceCommandsTests", dependencies: ["VoiceCommands", "EditorCore", "Decisions"], resources: [.copy("Phrases")]),
         .testTarget(name: "DecisionsTests", dependencies: ["Decisions"]),
+        .testTarget(name: "VoiceUITests", dependencies: ["VoiceUI", "VoiceCommands", "EditorCore", "Speech"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -9,10 +9,11 @@ public enum MainMenu {
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     ///
     /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
-    /// File, and `clipboardItems` go below Paste.
+    /// File, and `clipboardItems` go below Paste. `developerItems` go in Help > Developer Tools.
     public static func install(
         in app: NSApplication, appName: String,
-        exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = []
+        exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
+        developerItems: [NSMenuItem] = []
     ) {
         let services = NSMenu(title: "Services")
         let appMenu = menu(appName, [
@@ -106,7 +107,7 @@ public enum MainMenu {
             .separator(),
             item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
         ])
-        let helpMenu = menu("Help", [])
+        let helpMenu = menu("Help", developerItems.isEmpty ? [] : [submenuItem(menu("Developer Tools", developerItems))])
 
         app.mainMenu = menu("Main", [appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table(), viewMenu, windowMenu, helpMenu].map(submenuItem))
         app.servicesMenu = services

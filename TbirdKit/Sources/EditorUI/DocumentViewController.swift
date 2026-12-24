@@ -5,9 +5,11 @@ import SwiftUI
 /// The content of a document window: the outline beside the editor.
 public final class DocumentViewController: NSSplitViewController {
     public let editor: EditorViewController
+    private let content: NSSplitViewItem
 
     public init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
         editor = EditorViewController(session: session, clipboardFormats: clipboardFormats)
+        content = NSSplitViewItem(viewController: editor)
         super.init(nibName: nil, bundle: nil)
         let model = OutlineModel(session: session) { [weak editor] in editor?.focusText() }
         let outline = NSHostingController(rootView: OutlineView(model: model))
@@ -18,7 +20,6 @@ public final class DocumentViewController: NSSplitViewController {
         sidebar.maximumThickness = 360
         sidebar.isCollapsed = true
         addSplitViewItem(sidebar)
-        let content = NSSplitViewItem(viewController: editor)
         let formatBar = FormatBar(editor: editor)
         content.addTopAlignedAccessoryViewController(formatBar)
         // Narrow enough for small windows, but never so narrow that it cuts off the format bar.
@@ -29,6 +30,11 @@ public final class DocumentViewController: NSSplitViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// Adds a bar below the text, for features that the editor does not know.
+    public func addBottomBar(_ bar: NSSplitViewItemAccessoryViewController) {
+        content.addBottomAlignedAccessoryViewController(bar)
     }
 
     /// Lets menus and the toolbar reach the editor while the outline has the keyboard.

@@ -1,0 +1,87 @@
+import SwiftUI
+import VoiceCommands
+
+/// Shows what voice is doing, below the document. It is there only while voice is listening.
+public struct VoiceBar: View {
+    let voice: VoiceSession
+
+    public init(voice: VoiceSession) { self.voice = voice }
+
+    public var body: some View {
+        HStack(spacing: 10) {
+            Label(voice.mode.title, systemImage: voice.mode.symbol)
+                .fontWeight(.semibold)
+                .foregroundStyle(.tint)
+            Divider().frame(height: 16)
+            if let feedback = voice.feedback {
+                Label(feedback.message, systemImage: feedback.symbol)
+                    .foregroundStyle(feedback.kind == .refused || feedback.kind == .notUnderstood ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
+                    .lineLimit(2)
+                    .help(feedback.message)
+            } else {
+                Text("Listening").foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            if let phrase = voice.lastPhrase {
+                Text("“\(phrase)”")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .onChange(of: voice.log.last?.id) {
+            guard let message = voice.feedback?.message else { return }
+            AccessibilityNotification.Announcement(message).post()
+        }
+    }
+}
+
+/// Switches between writing and commands.
+public struct VoiceModePicker: View {
+    @Bindable var voice: VoiceSession
+
+    public init(voice: VoiceSession) { self.voice = voice }
+
+    public var body: some View {
+        Picker("Voice mode", selection: $voice.mode) {
+            ForEach(VoiceMode.allCases, id: \.self) { mode in
+                Image(systemName: mode.symbol).accessibilityLabel(mode.title).help(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
+extension VoiceMode {
+    var title: String {
+        switch self {
+        case .writing: "Writing"
+        case .command: "Commands"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .writing: "pencil.line"
+        case .command: "wand.and.sparkles"
+        }
+    }
+}
+
+extension VoiceSession.Feedback {
+    var symbol: String {
+        switch kind {
+        case .done: "checkmark.circle"
+        case .refused: "exclamationmark.circle"
+        case .notUnderstood: "questionmark.circle"
+        case .question: "questionmark.bubble"
+        case .info: "info.circle"
+        }
+    }
+}

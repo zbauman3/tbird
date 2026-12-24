@@ -1,12 +1,20 @@
 import AppKit
 import EditorCore
 import EditorUI
+import Speech
 import UniformTypeIdentifiers
+import VoiceCommands
+import VoiceUI
 
 /// A tbird document. `DocumentFile` defines the file format.
 @objc(Document)
 final class Document: NSDocument {
     private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
+
+    /// Where speech comes from. Until there is a microphone, that is Help > Developer Tools >
+    /// Simulate Speech.
+    let transcriber = TypedTranscriber()
+    private(set) lazy var voice = VoiceSession(editor: session) { [transcriber] in transcriber.transcribe() }
 
     private var toolbar: EditorToolbar?
     private var importedName: String?
@@ -15,7 +23,19 @@ final class Document: NSDocument {
 
     override func makeWindowControllers() {
         let content = DocumentViewController(session: session, clipboardFormats: Formats.pasted)
-        let toolbar = EditorToolbar(editor: content.editor)
+        content.addBottomBar(VoiceViews.bar(for: voice))
+        voice.runClipboardAction = { [weak editor = content.editor] action in
+            guard let editor else { return false }
+            return switch action {
+            case .cut: editor.cutSelection()
+            case .copy: editor.copySelection()
+            case .paste: editor.paste(withFormatting: true)
+            case .pastePlain: editor.paste(withFormatting: false)
+            }
+        }
+        let toolbar = EditorToolbar(editor: content.editor, extraItems: [
+            (VoiceViews.modeItemIdentifier, { [voice] in VoiceViews.modeItem(for: voice) }),
+        ])
         self.toolbar = toolbar
         let window = NSWindow(contentViewController: content)
         window.toolbar = toolbar.toolbar
@@ -48,6 +68,11 @@ final class Document: NSDocument {
             importedName = name as String
             displayName = importedName
         }
+    }
+
+    override func close() {
+        voice.stopListening()
+        super.close()
     }
 
     private var baseName: String { (displayName as NSString).deletingPathExtension }

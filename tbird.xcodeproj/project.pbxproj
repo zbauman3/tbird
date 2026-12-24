@@ -9,6 +9,9 @@
 		A1B1D0000000000000000031 /* EditorUI in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000021 /* EditorUI */; };
 		A1B1D0000000000000000033 /* MarkdownFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000023 /* MarkdownFormat */; };
 		A1B1D0000000000000000034 /* HTMLFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000024 /* HTMLFormat */; };
+		A1B1D0000000000000000035 /* Speech in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000025 /* Speech */; };
+		A1B1D0000000000000000036 /* VoiceCommands in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000026 /* VoiceCommands */; };
+		A1B1D0000000000000000037 /* VoiceUI in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000027 /* VoiceUI */; };
 		A1B1D0000000000000000032 /* WordFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000022 /* WordFormat */; };
 		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B1D0000000000000000043 /* TbirdKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TbirdKit; sourceTree = "<group>"; };
@@ -56,6 +59,9 @@
 				A1B1D0000000000000000032 /* WordFormat in Frameworks */,
 				A1B1D0000000000000000033 /* MarkdownFormat in Frameworks */,
 				A1B1D0000000000000000034 /* HTMLFormat in Frameworks */,
+				A1B1D0000000000000000035 /* Speech in Frameworks */,
+				A1B1D0000000000000000036 /* VoiceCommands in Frameworks */,
+				A1B1D0000000000000000037 /* VoiceUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -88,6 +94,9 @@
 				A1B1D0000000000000000022 /* WordFormat */,
 				A1B1D0000000000000000023 /* MarkdownFormat */,
 				A1B1D0000000000000000024 /* HTMLFormat */,
+				A1B1D0000000000000000025 /* Speech */,
+				A1B1D0000000000000000026 /* VoiceCommands */,
+				A1B1D0000000000000000027 /* VoiceUI */,
 			);
 			productName = tbird;
 			productReference = A1B1D0000000000000000005;
@@ -228,6 +237,18 @@
 		A1B1D0000000000000000024 /* HTMLFormat */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = HTMLFormat;
+		};
+		A1B1D0000000000000000025 /* Speech */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Speech;
+		};
+		A1B1D0000000000000000026 /* VoiceCommands */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VoiceCommands;
+		};
+		A1B1D0000000000000000027 /* VoiceUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VoiceUI;
 		};
 	};
 	rootObject = A1B1D0000000000000000001 /* Project object */;

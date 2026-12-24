@@ -21,6 +21,12 @@
          <TestableReference skipped="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="VoiceCommandsTests" BuildableName="VoiceCommandsTests" BlueprintName="VoiceCommandsTests" ReferencedContainer="container:TbirdKit"/>
          </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="VoiceUITests" BuildableName="VoiceUITests" BlueprintName="VoiceUITests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="DecisionsTests" BuildableName="DecisionsTests" BlueprintName="DecisionsTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB">

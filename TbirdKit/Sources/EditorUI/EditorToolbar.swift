@@ -18,9 +18,12 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     private let fontBox = NSComboBox()
     private let sizeBox = NSComboBox()
     private var toggleGroup: NSToolbarItemGroup?
+    private let extraItems: [(NSToolbarItem.Identifier, () -> NSToolbarItem)]
 
-    public init(editor: EditorViewController) {
+    /// The app can add items for features that the editor does not know. They come first.
+    public init(editor: EditorViewController, extraItems: [(NSToolbarItem.Identifier, () -> NSToolbarItem)] = []) {
         self.editor = editor
+        self.extraItems = extraItems
         session = editor.session
         super.init()
         styleMenu.menu = CommandMenus.paragraphStyles()
@@ -99,7 +102,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.toggleSidebar, .sidebarTrackingSeparator, Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list, Item.table]
+        [.toggleSidebar, .sidebarTrackingSeparator] + extraItems.map(\.0) + [Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list, Item.table]
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -134,7 +137,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
                 showFormat()
             }
             return group
-        default: return nil
+        default: return extraItems.first { $0.0 == identifier }?.1()
         }
     }
 

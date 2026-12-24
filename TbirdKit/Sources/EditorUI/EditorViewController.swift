@@ -24,6 +24,27 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         }
     }
 
+    // The clipboard, for controls outside the text view. Each returns `false` if there is nothing to do.
+
+    public func copySelection() -> Bool {
+        guard !session.selection.isEmpty else { return false }
+        textView.copy(nil)
+        return true
+    }
+
+    public func cutSelection() -> Bool {
+        guard !session.selection.isEmpty else { return false }
+        textView.cut(nil)
+        return true
+    }
+
+    public func paste(withFormatting: Bool) -> Bool {
+        let types = withFormatting ? textView.readablePasteboardTypes : [.string]
+        guard NSPasteboard.general.availableType(from: types) != nil else { return false }
+        if withFormatting { textView.paste(nil) } else { textView.pasteWithoutFormatting(nil) }
+        return true
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
