@@ -115,3 +115,18 @@ that sounds good
 no idea
 see you tomorrow
 maybe later
+email this to {p}
+send this to {p}
+rename the document
+open my last document
+show me the word count
+turn up the volume
+what time is it
+make a new folder
+start recording
+stop listening
+quit the app
+who wrote this
+is this spelled right
+make it sound friendlier
+make this shorter

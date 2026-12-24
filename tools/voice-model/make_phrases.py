@@ -32,12 +32,21 @@ POSITIONS = {
 MANY = {"previous": ["the previous {n} {u}s", "the {n} {u}s before this"], "next": ["the next {n} {u}s", "the following {n} {u}s", "the {n} {u}s after this"],
         "first": ["the first {n} {u}s"], "last": ["the last {n} {u}s", "last {n} {u}s", "the final {n} {u}s"], "": ["{n} {u}s"]}
 WHOLE = ["everything", "all the text", "the whole document", "the entire document", "the whole thing", "all of it", "the full text", "every single word"]
-SELECTED = ["this", "that", "it", "these", "them", "the selection", "the selected text", "what I selected"]
+SELECTED = ["this", "that", "it", "these", "them", "the selection", "the selected text", "what I selected", "all of this", "all of these", "this text", "this bit"]
 LARGER = {"character": ["word", "sentence"], "word": ["sentence", "paragraph", "document"], "sentence": ["paragraph", "document"], "paragraph": ["document"]}
 NAMED = ["the word {x}", "{x}", "{x}", "the part about {x}", "the phrase {x}", "where it says {x}"]
 # Parts of a document that a command cannot find by itself yet.
-PARTS = ["this line", "the line", "the last line", "the heading", "the title", "that heading", "the subtitle", "the list", "the second bullet", "the footnote", "the introduction", "the last section", "the link", "the date at the top"]
-THINGS = ["apple", "Monday", "my sister", "the garden", "New York", "coffee", "summer", "hello there", "the river", "doctor", "birthday", "blue sky", "John", "kitchen", "thank you", "tomorrow", "my name", "chocolate cake", "Texas", "the meeting", "elephant", "however", "seven o'clock", "grandma", "the red car"]
+PARTS = ["the heading", "the title", "that heading", "this heading", "the subtitle", "the list", "this list", "the second bullet", "the footnote", "the introduction", "the last section",
+         "the link", "the date at the top", "the caption", "the greeting", "the signature", "the quote", "the first heading", "the address", "the ending", "the page"]
+LINES = {"current": ["this line", "the current line", "the line I'm on"], "last": ["the last line", "the final line"], "previous": ["the previous line", "the line before this"],
+         "next": ["the next line", "the line after this"], "first": ["the first line"], "": ["the line"]}
+# Many different ones, so that the model learns what naming something looks like, and not these words.
+THINGS = ["apple", "Monday", "my sister", "the garden", "New York", "coffee", "summer", "hello there", "the river", "doctor", "birthday", "blue sky", "John", "kitchen", "thank you", "tomorrow",
+          "my name", "chocolate cake", "Texas", "the meeting", "elephant", "however", "seven o'clock", "grandma", "the red car", "potato", "umbrella", "Christmas", "the dog", "piano", "window",
+          "because", "yesterday", "Paris", "good morning", "the weather", "orange juice", "bicycle", "Emily", "the hospital", "sunshine", "dinner", "Friday night", "mountain", "the old house",
+          "very", "important", "dear Susan", "sincerely", "lemon", "train station", "the neighbors", "pencil", "library", "October", "suddenly", "the baby", "butterfly", "carpet", "honestly",
+          "ice cream", "the beach", "Robert", "medicine", "airplane", "garage", "maybe", "the wedding", "tiger", "spoon", "snow", "the school bus", "guitar", "Canada", "wonderful", "socks",
+          "the phone number", "cheese", "forest", "the end result", "always", "pumpkin", "Dr. Miller", "the budget", "candle", "happy", "the lake house", "strawberry", "newspaper", "although"]
 FONTS = ["Georgia", "Helvetica", "Times New Roman", "Arial", "Verdana", "Courier", "Palatino"]
 COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "gray", "black", "white"]
 HIGHLIGHTS = ["yellow", "green", "blue", "pink", "orange", "purple", "red", "gray"]
@@ -56,6 +65,9 @@ def one_of(kinds):
     if kind == "named":
         words = rng.choice(PARTS) if rng.random() < 0.4 else rng.choice(NAMED).format(x=rng.choice(THINGS))
         return words, "named"
+    if kind == "line":  # Understood, so that tbird can say that lines do not work yet.
+        position = rng.choice(["current", *LINES])
+        return rng.choice(LINES[position]), f"line {position}".strip()
     unit = rng.choice(UNITS)
     if kind == "amount":
         return rng.choice([("a " + unit, unit), ("one " + unit, unit), (f"{rng.choice(NUMBERS)} {unit}s", unit)])
@@ -84,8 +96,8 @@ SLOTS = {
 }
 
 
-def fill(command, wording):
-    """Makes one phrase and its code from a wording."""
+def fill(command, wording, unsupported=False):
+    """Makes one phrase and its code from a wording. `unsupported` picks a target that commands cannot find yet."""
     code = ""
     if "@" in wording:
         wording, code = (part.strip() for part in wording.split("@"))
@@ -99,9 +111,8 @@ def fill(command, wording):
             words, code = rng.choice(["the document", "the whole document"]), "document"
         else:
             words, code = one_of([kind])
-        # Acting on the wrong text is the worst mistake, and deleting it most of all.
-        if slot == "{t}" and rng.random() < (0.3 if command == "change.delete" else 0.08):
-            words, code = one_of(["named"])
+        if slot == "{t}" and unsupported:
+            words, code = one_of(["named", "named", "named", "line"])
         if slot == "{p}" and command == "navigate.unit" and code == "document":
             words, code = one_of(["position"])
         wording = wording.replace(slot, words)
@@ -157,6 +168,9 @@ for line in (HERE / "phrases/paraphrases.txt").read_text().splitlines():
             for _ in range(PER_WORDING if color is None and "{" in wording else 1):
                 phrase, code = fill(path, wording.replace("{c}", color or ""))
                 add(phrase, code)
+            # Acting on the wrong text is the worst mistake, and deleting it most of all.
+            for _ in range((4 if path == "change.delete" else 1) if "{t}" in wording else 0):
+                add(*fill(path, wording.replace("{c}", color or ""), unsupported=True))
 if missing:
     print("No paraphrases yet for:", ", ".join(sorted(missing)))
 

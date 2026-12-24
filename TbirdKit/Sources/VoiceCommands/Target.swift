@@ -80,7 +80,7 @@ public enum TargetQuestions {
         Choice(id: "document", meaning: "the whole document, all the text", phrases: ["document", "everything", "all of it", "all text", "all the text", "select all", "delete all", "whole thing", "entire thing"]),
         Choice(id: "line", meaning: "a line or several lines", phrases: ["line", "lines"]),
         // Only language models can tell. No wording leads here.
-        Choice(id: "named", meaning: "certain words or a thing that the user names, such as the word banana"),
+        Choice(id: "named", meaning: "something else in the text that the user names, such as banana, the title, or the heading"),
     ])
 
     public static let position = Question(id: "target.position", prompt: "Which one does the user mean?", choices: [
