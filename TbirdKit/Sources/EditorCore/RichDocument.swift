@@ -1,6 +1,20 @@
 public enum Block: Hashable, Sendable {
     case paragraph(Paragraph)
     case table(Table)
+
+    /// The same block with every paragraph changed, also those inside table cells.
+    public func mapParagraphs(_ transform: (Paragraph) -> Paragraph) -> Block {
+        switch self {
+        case .paragraph(let paragraph): return .paragraph(transform(paragraph))
+        case .table(var table):
+            for row in table.rows.indices {
+                for column in table.rows[row].indices {
+                    table.rows[row][column].paragraphs = table.rows[row][column].paragraphs.map(transform)
+                }
+            }
+            return .table(table)
+        }
+    }
 }
 
 /// Where a paragraph sits in a document.
@@ -123,12 +137,16 @@ public struct RichDocument: Hashable, Sendable {
 
     // MARK: Changing
 
-    /// Splits text at line breaks into paragraphs that share a format.
+    /// Splits text at line breaks into paragraphs that share a format. Only the first one keeps the
+    /// anchor, because links need one clear place to go.
     static func paragraphs(
         from text: String, format: ParagraphFormat = ParagraphFormat(), textFormat: TextFormat = TextFormat()
     ) -> [Paragraph] {
-        text.split(omittingEmptySubsequences: false) { $0.isNewline }
-            .map { Paragraph([Run(String($0), textFormat)], format: format) }
+        text.split(omittingEmptySubsequences: false) { $0.isNewline }.enumerated().map { index, line in
+            var format = format
+            if index > 0 { format.anchor = nil }
+            return Paragraph([Run(String(line), textFormat)], format: format)
+        }
     }
 
     mutating func updateParagraph(at location: ParagraphLocation, _ change: (inout Paragraph) -> Void) {
@@ -180,6 +198,7 @@ public struct RichDocument: Hashable, Sendable {
             return replace(range.lowerBound..<range.lowerBound, with: content)
         }
 
+        let lengthAfter = length - range.upperBound
         let before = first.paragraph.runs(in: 0..<(range.lowerBound - first.start))
         let after = last.paragraph.runs(in: (range.upperBound - last.start)..<last.length)
         let content = first.location.isInTable ? Self.flattened(content) : content
@@ -198,7 +217,8 @@ public struct RichDocument: Hashable, Sendable {
             break
         }
         restoreEnding()
-        return range.lowerBound + (content.isEmpty ? 0 : Self.length(of: content))
+        // What follows the range did not change, so it shows where the new content ends.
+        return length - lengthAfter
     }
 
     /// Replaces a range with content that keeps its look, as when pasting or moving text.
@@ -241,7 +261,12 @@ public struct RichDocument: Hashable, Sendable {
         of range: Range<Int>, from first: LocatedParagraph, to last: LocatedParagraph, in all: [LocatedParagraph]
     ) -> [Range<Int>] {
         var parts: [Range<Int>] = []
-        for block in Set([first, last].filter(\.location.isInTable).map(\.location.block)) {
+        let body = all.filter {
+            !$0.location.isInTable && $0.location.block >= first.location.block && $0.location.block <= last.location.block
+        }
+        // Tables between two body paragraphs go away along with them.
+        let covered = body.isEmpty ? nil : body.first!.location.block...body.last!.location.block
+        for block in first.location.block...last.location.block where table(at: block) != nil && covered?.contains(block) != true {
             var cells: [[Int]: Range<Int>] = [:]
             for item in all where item.location.block == block {
                 guard case .cell(_, let row, let column, _) = item.location else { continue }
@@ -249,9 +274,6 @@ public struct RichDocument: Hashable, Sendable {
                 cells[[row, column]] = start..<item.end
             }
             parts += cells.values.filter { $0.overlaps(range) }.map { $0.clamped(to: range) }
-        }
-        let body = all.filter {
-            !$0.location.isInTable && $0.location.block >= first.location.block && $0.location.block <= last.location.block
         }
         if let start = body.first, let end = body.last {
             parts.append(max(start.start, range.lowerBound)..<min(end.end, range.upperBound))
@@ -288,16 +310,6 @@ public struct RichDocument: Hashable, Sendable {
         content.flatMap { block -> [Block] in
             guard case .table(let table) = block else { return [block] }
             return table.rows.flatMap { $0.flatMap { $0.paragraphs.map { .paragraph($0) } } }
-        }
-    }
-
-    private static func length(of content: [Block]) -> Int {
-        content.reduce(-1) { total, block in
-            switch block {
-            case .paragraph(let paragraph): total + paragraph.length + 1
-            case .table(let table):
-                total + table.rows.joined().flatMap(\.paragraphs).reduce(0) { $0 + $1.length + 1 }
-            }
         }
     }
 

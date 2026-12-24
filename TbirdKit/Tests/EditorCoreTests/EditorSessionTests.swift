@@ -550,3 +550,85 @@ private struct SeededGenerator: RandomNumberGenerator {
     #expect(moved.document.text == " news\nendBig")
     #expect(moved.document.paragraphs[1].paragraph.runs.last?.format.bold == true)
 }
+
+/// Bugs found while reviewing the code.
+@MainActor
+@Suite struct EdgeCaseTests {
+    private func session(_ blocks: [Block], _ selection: Range<Int>) -> EditorSession {
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        let session = EditorSession(document: RichDocument(blocks), undoManager: undoManager)
+        session.perform(.select(selection))
+        return session
+    }
+
+    private func table(_ text: String) -> Block { .table(Table(cells: [[Cell([Paragraph(text)])]])) }
+
+    @Test func deletingAtTheStartOfTheDocumentEndsTheList() {
+        let s = session([.paragraph(Paragraph("a", format: ParagraphFormat(list: ListItem(.bulleted))))], 0..<0)
+        #expect(s.perform(.delete(.backward, .character)))
+        #expect(s.document.paragraphs[0].paragraph.format.list == nil)
+        #expect(!s.canPerform(.delete(.backward, .character)))
+    }
+
+    @Test func cursorFollowsInsertedTables() {
+        let s = session([.paragraph(Paragraph("abc"))], 3..<3)
+        s.perform(.insertContent(RichDocument([table("x"), .paragraph(Paragraph("end"))])))
+        #expect(s.selection == s.document.length..<s.document.length)
+    }
+
+    @Test func deletingClearsEveryTableInTheSelection() {
+        let s = session([table("a1"), table("b2"), table("c3"), .paragraph(Paragraph("end"))], 0..<8)
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text.filter { !$0.isNewline } == "end")
+    }
+
+    @Test func linksFollowTheTextOfAHeading() {
+        var format = ParagraphFormat(style: .heading1)
+        format.anchor = "x"
+        let s = session([.paragraph(Paragraph("Head", format: format))], 0..<0)
+        s.perform(.insertParagraph)
+        #expect(s.document.paragraphs.map(\.paragraph.format.anchor) == [nil, "x"])
+    }
+
+    @Test func copiedHeadingsDoNotTakeOverLinks() {
+        var format = ParagraphFormat(style: .heading1)
+        format.anchor = "x"
+        let heading = Block.paragraph(Paragraph("Head", format: format))
+        let s = session([heading, .paragraph(Paragraph("text"))], 5..<9)
+        s.perform(.insertContent(RichDocument([heading])))
+        #expect(s.document.paragraphs.compactMap(\.paragraph.format.anchor) == ["x"])
+        // Replacing the heading with a copy of itself keeps them.
+        s.perform(.selectAll)
+        s.perform(.insertContent(RichDocument([heading])))
+        #expect(s.document.paragraphs.compactMap(\.paragraph.format.anchor) == ["x"])
+    }
+
+    @Test func movingEndsASelectionLikeTheArrowKeys() {
+        let s = session([.paragraph(Paragraph("one two"))], 2..<5)
+        s.perform(.move(.backward, .character, extending: false))
+        #expect(s.selection == 2..<2)
+        #expect(s.perform(.move(.backward, .character, extending: false)))
+        #expect(s.selection == 1..<1)
+        s.perform(.select(0..<0))
+        #expect(!s.perform(.move(.backward, .character, extending: false)))
+    }
+
+    @Test func oneStepIsOneUndo() {
+        let s = session([.paragraph(Paragraph("one"))], 3..<3)
+        s.performAsOneStep(named: "Nothing") {}
+        #expect(!s.canPerform(.undo))
+        s.performAsOneStep(named: "Both") {
+            s.perform(.insertText("x"))
+            s.perform(.selectAll)
+            s.perform(.formatText(.bold(true)))
+        }
+        #expect(s.undoManager.undoActionName == "Both")
+        s.perform(.undo)
+        #expect(s.document == RichDocument(text: "one"))
+        #expect(s.selection == 3..<3)
+        #expect(!s.canPerform(.undo))
+        s.perform(.redo)
+        #expect(s.document.text == "onex")
+    }
+}

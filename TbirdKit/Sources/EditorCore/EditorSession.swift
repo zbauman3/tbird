@@ -29,6 +29,8 @@ public final class EditorSession {
     public let undoManager: UndoManager
     private var observers: [(Event) -> Void] = []
     private var isTyping = false
+    /// Whether commands belong to one undo step right now, and whether any of them needs one.
+    private var step: (needsUndo: Bool, name: String)?
     /// Shared by every open document.
     private static var copiedFormat: (text: TextFormat, paragraph: ParagraphFormat)?
 
@@ -44,6 +46,7 @@ public final class EditorSession {
 
     /// Loads different content, such as when a file is reverted. This cannot be undone.
     public func replaceDocument(_ document: RichDocument) {
+        finishInput?(.command)
         undoManager.removeAllActions(withTarget: self)
         self.document = document
         selection = document.clamped(selection)
@@ -131,7 +134,10 @@ public final class EditorSession {
         switch command {
         case .undo: return undoManager.canUndo
         case .redo: return undoManager.canRedo
-        case .select, .selectAll, .move, .moveToEdge, .collapseSelection: return true
+        case .select, .selectAll, .moveToEdge, .collapseSelection: return true
+        case .move(let direction, let unit, let extending):
+            let edge = direction == .backward ? selection.lowerBound : selection.upperBound
+            return !extending && !selection.isEmpty || !navigator.neighbor(unit, direction, from: edge).isEmpty
         case .selectUnit(let unit, let choice): return navigator.range(of: unit, choice, from: selection) != nil
         case .moveToHeading(let direction): return heading(direction) != nil
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
@@ -145,7 +151,8 @@ public final class EditorSession {
         case .linkToHeading(let position): return document.outline.contains { $0.position == position }
         case .pasteFormat: return Self.copiedFormat != nil
         case .delete(let direction, let unit, _):
-            return !selection.isEmpty || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
+            return !selection.isEmpty || deletingRemovesFormat(direction, unit)
+                || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
         case .changeCase: return !selection.isEmpty
         case .moveSelection(let target):
             return !selection.isEmpty && (target < selection.lowerBound || target > selection.upperBound)
@@ -241,6 +248,11 @@ public final class EditorSession {
     }
 
     private func move(_ direction: Direction, _ unit: TextUnit, extending: Bool) {
+        // Like the arrow keys, which only end a selection.
+        if unit == .character, !extending, !selection.isEmpty {
+            let edge = direction == .backward ? selection.lowerBound : selection.upperBound
+            return select(edge..<edge)
+        }
         switch direction {
         case .backward:
             let target = navigator.neighbor(unit, direction, from: selection.lowerBound).lowerBound
@@ -361,8 +373,9 @@ public final class EditorSession {
         case .insertParagraph: insertParagraph()
         case .insertContent(let content, let addingSpaces):
             let spaces = addingSpaces ? document.spaces(for: content, replacing: selection) : ("", "")
+            let blocks = removingUsedAnchors(from: content.blocks)
             commit(named: command.title) { document, cursor in
-                cursor = Range(at: document.replace(selection, withFormatted: content.blocks))
+                cursor = Range(at: document.replace(selection, withFormatted: blocks))
                 Self.add(spaces, around: &cursor, startingAt: selection.lowerBound, in: &document)
             }
         case .insertPlainText(let text, let matchingDestination, let addingSpaces):
@@ -446,6 +459,19 @@ public final class EditorSession {
         }
     }
 
+    /// A copied heading does not take over the links to the original.
+    private func removingUsedAnchors(from content: [Block]) -> [Block] {
+        let staying = document.paragraphs.filter { selection.isEmpty || $0.start < selection.lowerBound || $0.end > selection.upperBound }
+        let used = Set(staying.compactMap(\.paragraph.format.anchor))
+        return content.map { block in
+            block.mapParagraphs { paragraph in
+                var paragraph = paragraph
+                if let anchor = paragraph.format.anchor, used.contains(anchor) { paragraph.format.anchor = nil }
+                return paragraph
+            }
+        }
+    }
+
     /// Text that looks like the selection, or like what would be typed at the cursor.
     private func paragraphsMatchingSelection(from text: String) -> [Paragraph] {
         let format = selection.isEmpty ? directFormat : selectedRuns.first?.0.format ?? TextFormat()
@@ -489,7 +515,7 @@ public final class EditorSession {
 
     private func insertParagraph() {
         let item = selectedParagraphs[0]
-        let format = item.paragraph.format
+        var format = item.paragraph.format
         // Return on an empty list item leaves the list, one level at a time.
         if selection.isEmpty, item.length == 0, format.list != nil {
             formatParagraphs(named: "Typing") {
@@ -499,7 +525,8 @@ public final class EditorSession {
         }
         var next = format
         next.list?.isChecked = false
-        next.anchor = nil
+        // Links follow the text of a heading, also when it moves down.
+        if selection.isEmpty, selection.lowerBound == item.start, item.length > 0 { format.anchor = nil } else { next.anchor = nil }
         // Text after a heading is normal text.
         if selection.upperBound == item.end { next.style = .normal }
         let textFormat = next.style == format.style ? directFormat : TextFormat()
@@ -528,11 +555,15 @@ public final class EditorSession {
         }
     }
 
+    /// Deleting backward at the start of a list item or indented paragraph removes that first.
+    private func deletingRemovesFormat(_ direction: Direction, _ unit: TextUnit) -> Bool {
+        let item = selectedParagraphs[0], format = item.paragraph.format
+        return selection.isEmpty && direction == .backward && unit == .character && selection.lowerBound == item.start
+            && (format.list != nil || format.indent > 0)
+    }
+
     private func delete(_ direction: Direction, _ unit: TextUnit, closingGap: Bool) {
-        let item = selectedParagraphs[0]
-        // Deleting backward at the start of a list item or indented paragraph removes that first.
-        if selection.isEmpty, direction == .backward, unit == .character, selection.lowerBound == item.start,
-           item.paragraph.format.list != nil || item.paragraph.format.indent > 0 {
+        if deletingRemovesFormat(direction, unit) {
             formatParagraphs(named: "Delete") {
                 if $0.list != nil { $0.list = nil } else { $0.indent -= 1 }
             }
@@ -640,12 +671,19 @@ public final class EditorSession {
 
     // MARK: Undo
 
-    /// Makes one undo step of all commands that run inside. At least one has to change something.
-    public func performAsOneStep(named name: String, _ commands: () -> Void) {
-        undoManager.beginUndoGrouping()
+    /// Makes one undo step of all commands that run inside, or none if they change nothing. Without a
+    /// name, it gets the one of the last command. `undo` and `redo` do not belong inside.
+    public func performAsOneStep(named name: String? = nil, _ commands: () -> Void) {
+        guard step == nil else { return commands() }
+        finishInput?(.command)
+        let before = (document: document, selection: selection)
+        step = (false, "")
         commands()
-        undoManager.setActionName(name)
-        undoManager.endUndoGrouping()
+        let finished = step
+        step = nil
+        if let finished, finished.needsUndo, document != before.document {
+            registerUndo(to: before.document, before.selection, named: name ?? finished.name)
+        }
     }
 
     private func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
@@ -662,7 +700,11 @@ public final class EditorSession {
             return
         }
         // A run of typing is one undo step.
-        if !(joinsTyping && isTyping) {
+        if joinsTyping && isTyping {
+            // The step that is already there covers it.
+        } else if step != nil {
+            step = (true, name)
+        } else {
             registerUndo(to: before.document, before.selection, named: name)
         }
         isTyping = joinsTyping
@@ -679,6 +721,8 @@ public final class EditorSession {
     }
 
     private func restore(_ document: RichDocument, _ selection: Range<Int>, named name: String) {
+        // Undo does not always come through `perform`. Text that is only on screen has to go first.
+        finishInput?(.saving)
         registerUndo(to: self.document, self.selection, named: name)
         self.document = document
         self.selection = selection
