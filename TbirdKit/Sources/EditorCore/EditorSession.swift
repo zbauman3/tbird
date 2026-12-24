@@ -299,6 +299,7 @@ public final class EditorSession {
         switch command {
         case .insertText(let text):
             guard !text.isEmpty else { return }
+            if text == "\n" { return insertParagraph() }
             let format = selection.isEmpty ? directFormat : selectedRuns.first?.0.format ?? TextFormat()
             let paragraph = selectedParagraphs[0].paragraph.format
             let content = RichDocument.paragraphs(from: text, format: paragraph, textFormat: format)

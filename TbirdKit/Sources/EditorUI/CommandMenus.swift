@@ -66,6 +66,12 @@ enum CommandMenus {
             ]),
             submenuItem(textColor()),
             submenuItem(highlight()),
+            .separator(),
+            submenuItem(paragraphStyles()),
+            submenuItem(alignment()),
+            submenuItem(spacing()),
+            submenuItem(lists()),
+            .separator(),
             submenu("Capitalization", [
                 item("Make Uppercase", .changeCase(.uppercase)),
                 item("Make Lowercase", .changeCase(.lowercase)),
@@ -76,6 +82,66 @@ enum CommandMenus {
             item("Paste Style", .pasteFormat, "v", [.command, .option]),
             item("Clear Formatting", .formatText(.clear), "\\"),
         ])
+    }
+
+    static func paragraphStyles() -> NSMenu {
+        menu("Paragraph Style", NamedStyle.allCases.map { style in
+            let key = style == .normal ? "0" : style.headingLevel.map(String.init) ?? ""
+            return item(style.title, .formatParagraphs(.style(style)), key, [.command, .option])
+        })
+    }
+
+    static func alignment() -> NSMenu {
+        menu("Alignment", [
+            symbolItem("Align Left", "text.alignleft", .formatParagraphs(.alignment(.left)), "{"),
+            symbolItem("Center", "text.aligncenter", .formatParagraphs(.alignment(.center)), "|"),
+            symbolItem("Align Right", "text.alignright", .formatParagraphs(.alignment(.right)), "}"),
+            symbolItem("Justify", "text.justify", .formatParagraphs(.alignment(.justified)), "|", [.command, .option]),
+            .separator(),
+            symbolItem("Increase Indent", "increase.indent", .formatParagraphs(.indent(by: 1)), "]"),
+            symbolItem("Decrease Indent", "decrease.indent", .formatParagraphs(.indent(by: -1)), "["),
+        ])
+    }
+
+    static func spacing() -> NSMenu {
+        func custom(_ title: String, _ action: Selector) -> NSMenuItem {
+            NSMenuItem(title: title, action: action, keyEquivalent: "")
+        }
+        return menu("Spacing", [
+            item("Single", .formatParagraphs(.lineSpacing(1))),
+            item("1.15", .formatParagraphs(.lineSpacing(nil))),
+            item("1.5", .formatParagraphs(.lineSpacing(1.5))),
+            item("Double", .formatParagraphs(.lineSpacing(2))),
+            custom("Custom Line Spacing…", #selector(EditorViewController.chooseLineSpacing(_:))),
+            .separator(),
+            item("Automatic Space Before", .formatParagraphs(.spaceBefore(nil))),
+            item("No Space Before", .formatParagraphs(.spaceBefore(0))),
+            custom("Custom Space Before…", #selector(EditorViewController.chooseSpaceBefore(_:))),
+            .separator(),
+            item("Automatic Space After", .formatParagraphs(.spaceAfter(nil))),
+            item("No Space After", .formatParagraphs(.spaceAfter(0))),
+            custom("Custom Space After…", #selector(EditorViewController.chooseSpaceAfter(_:))),
+        ])
+    }
+
+    static func lists() -> NSMenu {
+        menu("List", [
+            symbolItem("Bulleted List", "list.bullet", .toggleList(.bulleted), "8", [.command, .shift]),
+            symbolItem("Numbered List", "list.number", .toggleList(.numbered), "7", [.command, .shift]),
+            symbolItem("Checklist", "checklist", .toggleList(.checklist), "9", [.command, .shift]),
+            .separator(),
+            item("Mark as Checked", .toggleChecked, "u", [.command, .shift]),
+            submenu("Bullet Color", [item("Automatic", .formatParagraphs(.markerColor(nil))), .separator()]
+                + NamedColor.text.map { swatch($0, .formatParagraphs(.markerColor($0.color))) }),
+        ])
+    }
+
+    private static func symbolItem(
+        _ title: String, _ symbol: String, _ command: EditorCommand, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command
+    ) -> NSMenuItem {
+        let item = item(title, command, key, modifiers)
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        return item
     }
 
     static func textColor() -> NSMenu {

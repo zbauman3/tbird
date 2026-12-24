@@ -52,3 +52,14 @@ private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
         }
     }
 }
+
+/// A missing symbol name gives an item with no picture, which is easy to miss.
+@MainActor
+@Test func toolbarItemsAllHavePictures() {
+    let editor = EditorViewController(session: EditorSession())
+    let toolbar = EditorToolbar(editor: editor)
+    for identifier in toolbar.toolbarDefaultItemIdentifiers(toolbar.toolbar) {
+        let item = toolbar.toolbar(toolbar.toolbar, itemForItemIdentifier: identifier, willBeInsertedIntoToolbar: false)
+        #expect(item?.view != nil || item?.image != nil || item is NSToolbarItemGroup, "\(identifier.rawValue)")
+    }
+}

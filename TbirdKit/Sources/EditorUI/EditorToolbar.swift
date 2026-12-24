@@ -14,6 +14,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     public let toolbar = NSToolbar(identifier: "Editor")
     private weak var editor: EditorViewController?
     private let session: EditorSession
+    private let styleMenu = NSPopUpButton()
     private let fontBox = NSComboBox()
     private let sizeBox = NSComboBox()
     private var toggleGroup: NSToolbarItemGroup?
@@ -22,11 +23,15 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         self.editor = editor
         session = editor.session
         super.init()
+        styleMenu.menu = CommandMenus.paragraphStyles()
+        styleMenu.menu?.items.forEach { $0.keyEquivalent = "" }
+        styleMenu.setAccessibilityLabel("Paragraph style")
+        styleMenu.widthAnchor.constraint(equalToConstant: 118).isActive = true
         fontBox.addItems(withObjectValues: [Self.systemFontName] + NSFontManager.shared.availableFontFamilies)
         fontBox.setAccessibilityLabel("Font")
         sizeBox.addItems(withObjectValues: Self.sizes)
         sizeBox.setAccessibilityLabel("Font size")
-        for (box, width) in [(fontBox, 150.0), (sizeBox, 60.0)] {
+        for (box, width) in [(fontBox, 140.0), (sizeBox, 58.0)] {
             box.completes = true
             box.numberOfVisibleItems = 16
             box.target = self
@@ -47,6 +52,8 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         let format = session.visibleFormat
         if fontBox.currentEditor() == nil { fontBox.stringValue = format.fontName ?? Self.systemFontName }
         if sizeBox.currentEditor() == nil { sizeBox.stringValue = (format.fontSize ?? 14).formatted() }
+        let style = session.selectedParagraphs[0].paragraph.format.style
+        styleMenu.selectItem(at: NamedStyle.allCases.firstIndex(of: style) ?? 0)
         for (index, toggle) in Self.toggles.enumerated() {
             toggleGroup?.setSelected(session.isOn(toggle.0), at: index)
         }
@@ -79,6 +86,10 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     // MARK: Items
 
     private enum Item {
+        static let style = NSToolbarItem.Identifier("style")
+        static let alignment = NSToolbarItem.Identifier("alignment")
+        static let spacing = NSToolbarItem.Identifier("spacing")
+        static let list = NSToolbarItem.Identifier("list")
         static let font = NSToolbarItem.Identifier("font")
         static let size = NSToolbarItem.Identifier("size")
         static let toggles = NSToolbarItem.Identifier("toggles")
@@ -87,7 +98,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     }
 
     public func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Item.font, Item.size, Item.toggles, Item.color, Item.highlight]
+        [Item.style, Item.font, Item.size, Item.toggles, Item.color, Item.highlight, Item.alignment, Item.spacing, Item.list]
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -98,6 +109,10 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
         switch identifier {
+        case Item.style: return view(styleMenu, identifier, "Paragraph Style")
+        case Item.alignment: return menu(CommandMenus.alignment(), identifier, "text.alignleft", "Alignment")
+        case Item.spacing: return menu(CommandMenus.spacing(), identifier, "arrow.up.and.down.text.horizontal", "Spacing")
+        case Item.list: return menu(CommandMenus.lists(), identifier, "list.bullet", "List")
         case Item.font: return view(fontBox, identifier, "Font")
         case Item.size: return view(sizeBox, identifier, "Size")
         case Item.color: return menu(CommandMenus.textColor(), identifier, "character.textbox", "Text Color")
@@ -110,6 +125,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
                 target: self, action: #selector(changeToggle(_:))
             )
             group.label = "Style"
+            group.controlRepresentation = .expanded
             for (item, toggle) in zip(group.subitems, Self.toggles) { item.toolTip = toggle.label }
             if flag {
                 toggleGroup = group

@@ -53,21 +53,55 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     }
 
     @objc func chooseLetterSpacing(_ sender: Any?) {
+        askForNumber(
+            "Letter Spacing", "Extra space between letters, in points. Use a negative number to bring letters closer together.",
+            value: session.visibleFormat.letterSpacing ?? 0, range: -10...100
+        ) { .formatText(.letterSpacing($0 == 0 ? nil : $0)) }
+    }
+
+    @objc func chooseLineSpacing(_ sender: Any?) {
+        askForNumber(
+            "Line Spacing", "A multiple of single spacing, such as 1.25.",
+            value: selectedParagraphFormat.lineSpacing ?? ParagraphFormat.defaultLineSpacing, range: 0.5...10
+        ) { .formatParagraphs(.lineSpacing($0)) }
+    }
+
+    @objc func chooseSpaceBefore(_ sender: Any?) {
+        let format = selectedParagraphFormat
+        askForNumber(
+            "Space Before Paragraph", "In points.", value: format.spaceBefore ?? format.style.spacing.before, range: 0...500
+        ) { .formatParagraphs(.spaceBefore($0)) }
+    }
+
+    @objc func chooseSpaceAfter(_ sender: Any?) {
+        let format = selectedParagraphFormat
+        askForNumber(
+            "Space After Paragraph", "In points.", value: format.spaceAfter ?? format.style.spacing.after, range: 0...500
+        ) { .formatParagraphs(.spaceAfter($0)) }
+    }
+
+    private var selectedParagraphFormat: ParagraphFormat { session.selectedParagraphs[0].paragraph.format }
+
+    /// Asks for a number in a sheet, then runs a command with it.
+    private func askForNumber(
+        _ title: String, _ explanation: String, value: Double, range: ClosedRange<Double>,
+        command: @escaping (Double) -> EditorCommand
+    ) {
         guard let window = view.window else { return }
-        let field = NSTextField(string: (session.visibleFormat.letterSpacing ?? 0).formatted())
+        let field = NSTextField(string: value.formatted())
         field.frame = NSRect(x: 0, y: 0, width: 80, height: 22)
-        field.setAccessibilityLabel("Letter spacing in points")
+        field.setAccessibilityLabel(title)
         let alert = NSAlert()
-        alert.messageText = "Letter Spacing"
-        alert.informativeText = "Extra space between letters, in points. Use a negative number to bring letters closer together."
+        alert.messageText = title
+        alert.informativeText = explanation
         alert.accessoryView = field
         alert.addButton(withTitle: "Apply")
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
         alert.beginSheetModal(for: window) { [session] response in
             guard response == .alertFirstButtonReturn else { return }
-            guard let spacing = try? Double(field.stringValue, format: .number) else { return NSSound.beep() }
-            session.perform(.formatText(.letterSpacing(spacing == 0 ? nil : min(max(spacing, -10), 100))))
+            guard let number = try? Double(field.stringValue, format: .number) else { return NSSound.beep() }
+            session.perform(command(min(max(number, range.lowerBound), range.upperBound)))
         }
     }
 

@@ -152,7 +152,7 @@ struct DocumentRenderer {
         let indent = CGFloat(format.indent + (isListItem ? 1 : 0)) * Self.indentWidth
         style.firstLineHeadIndent = indent
         style.headIndent = indent
-        style.lineHeightMultiple = format.lineSpacing ?? 1.15
+        style.lineHeightMultiple = format.lineSpacing ?? ParagraphFormat.defaultLineSpacing
         style.paragraphSpacingBefore = format.spaceBefore ?? (cell == nil ? format.style.spacing.before : 0)
         style.paragraphSpacing = format.spaceAfter ?? (cell == nil ? (isListItem ? 2 : format.style.spacing.after) : 0)
         style.defaultTabInterval = 36

@@ -1,6 +1,15 @@
 public enum NamedStyle: String, Codable, Hashable, Sendable, CaseIterable {
     case normal, title, subtitle, heading1, heading2, heading3, heading4, heading5, heading6
 
+    public var title: String {
+        switch self {
+        case .normal: "Normal Text"
+        case .title: "Title"
+        case .subtitle: "Subtitle"
+        default: "Heading \(headingLevel ?? 1)"
+        }
+    }
+
     /// 1 to 6 for headings, otherwise `nil`.
     public var headingLevel: Int? {
         switch self {
@@ -70,6 +79,7 @@ public struct ListItem: Codable, Hashable, Sendable {
 /// How a paragraph is laid out. A `nil` value means "use the named style's value".
 public struct ParagraphFormat: Codable, Hashable, Sendable {
     public static let maximumIndent = 8
+    public static let defaultLineSpacing = 1.15
 
     public var style: NamedStyle
     public var alignment: Alignment?

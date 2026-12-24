@@ -67,6 +67,13 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(styles == [.heading1, .normal])
     }
 
+    @Test func dictatedLineBreakAlsoEndsAHeading() {
+        let s = session("Title")
+        s.perform(.formatParagraphs(.style(.heading1)))
+        s.perform(.insertText("\n"))
+        #expect(s.document.paragraphs.map(\.paragraph.format.style) == [.heading1, .normal])
+    }
+
     @Test func returnInsideHeadingKeepsHeading() {
         let s = session("Title", 2..<2)
         s.perform(.formatParagraphs(.style(.heading1)))
