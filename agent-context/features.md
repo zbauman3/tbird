@@ -6,6 +6,10 @@ A place to collect features and ideas before they are explored. When we want to 
 
 - Rich text editing with a core feature set very similar to Google Docs. See the [supported features](google-docs-features.md)
 
+## Better text from dictation
+
+- Writing mode uses the recognizer that is quick and good at spoken punctuation, but it misses more sentence ends than Apple's other one (ADR-0022). Ideas: run both and take the sentence ends from the slower one, find sentence ends with a model, or try another speech-to-text engine
+
 ## Cleanup with Claude
 
 - A "clean up" command that fixes mechanical mistakes, such as doubled punctuation and wrong spacing. It works as a button and as a voice command
