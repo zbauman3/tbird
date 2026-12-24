@@ -32,31 +32,54 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 
 **Checked by hand:** the project owner tried the editor in the running app and approved it on 2026-12-23.
 
-Voice work starts after all of these stages. Until then, build every feature so voice can use it later: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
-
-## Future decisions
-
-- [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
+Voice work has started: see [Voice system](#voice-system). Keep building every feature so voice can use it: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
 
 ## In-progress research and ideas
 
-### Mapping speech to commands in edit mode
+### Voice system
 
-Voice input has a write mode and an edit mode (see ADR-0005 in [adr.md](adr.md)). Edit mode accepts natural language, so we need a cheap, local way to map speech onto the editor's commands. For example, "Select the last sentence. Delete." becomes:
+Voice input has a write mode and an edit mode (ADR-0005). Edit mode uses a fine-tuned Laya model (ADR-0006) to walk a modal decision tree (ADR-0007): select first, then act on the selection. For example, "Select the last sentence. Delete." becomes:
 
 1. Selection: from the cursor back one sentence
 2. Backspace
 
-**Current plan:** use a fine-tuned Laya model (ADR-0006) to walk a modal decision tree (ADR-0007). Select first, then act on the selection. Findings so far are in [explorations.md](explorations.md).
+Findings so far are in [explorations.md](explorations.md). The work has five areas, in the order we plan to take them. Typed phrases stand in for speech until area 4, but a small speech test should happen early, because real transcripts may change how the tree should work.
 
-**Open questions:**
+#### 1. Messaging between the app and the model
 
-- [ ] What states does edit mode have, what can the user do in each one, and how do they move between them or back out?
-- [ ] Does offering Laya only the actions available in the current state make choosing the action more accurate?
-- [ ] How does it do on real phrases and real transcribed speech from the person who will use it?
-- [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
-- [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
-- [ ] How do we run it natively in Swift?
-- [ ] How do we handle free text, such as the words in a find and replace?
-- [ ] How does the user switch between modes?
+A small Swift protocol: here is the phrase and the options, so which one is it, and how sure are you? It knows nothing about tbird or Laya, so it can be reused, and the command tree does not depend on where the model runs.
+
+- [ ] Define the protocol and document its contract
+
+#### 2. Command tree
+
+The states, the choices in each one, and how to reach every action. The tree is plain data in `VoiceCommands`, so it can be tested without a model. The editor has about 45 commands, and the prototype covered 7 actions. **We are discussing this first.**
+
+- [ ] What can the user say on entering edit mode with nothing selected?
+- [ ] What states are there, what can the user do in each one, and how do they move between them or back out?
 - [ ] What should "delete" do when nothing is selected?
+- [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
+- [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
+- [ ] How do we handle free text, such as the words in a find and replace?
+
+#### 3. Running the model
+
+Try running Laya inside the app first, with Core ML or MLX. There is then nothing extra to install, start, or crash, and it suits the sandbox. Build a separate helper process (a server) only if that fails. Its message format would stay hidden behind the protocol from area 1.
+
+- [ ] Can Laya run natively in Swift, and is it fast enough?
+- [ ] Does offering Laya only the actions available in the current state make choosing the action more accurate?
+
+#### 4. Speech to text
+
+The microphone, the engine, knowing when a phrase has ended, and all of write mode. This is the biggest unknown, because every Laya test so far used typed text.
+
+- [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
+- [ ] How does Laya do on real phrases and real transcribed speech from the person who will use it?
+
+#### 5. What the user sees and controls
+
+Switching modes, showing the current state and what was heard, and correcting mistakes. All of it has to work without the keyboard.
+
+- [ ] How does the user switch between modes?
+- [ ] How does the app show the current state, what it heard, and what it is about to do?
+- [ ] How does the user correct a mistake?
