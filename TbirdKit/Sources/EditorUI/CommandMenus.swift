@@ -10,7 +10,7 @@ final class CommandBox: NSObject {
     }
 }
 
-/// Builds menus of editor commands. The menu bar and the toolbar share these.
+/// Builds menus of editor commands. The menu bar, toolbar, and format bar share these.
 @MainActor
 enum CommandMenus {
     static func item(
@@ -47,21 +47,12 @@ enum CommandMenus {
                 item("Bigger", .changeFontSize(by: 1), "+"),
                 item("Smaller", .changeFontSize(by: -1), "-"),
                 .separator(),
-                submenu("Weight", FontWeight.allCases.map {
-                    item($0.rawValue.capitalized, .formatText(.fontWeight($0 == .regular ? nil : $0)))
-                }),
+                submenuItem(weight()),
                 submenu("Baseline", [
                     item("Superscript", .toggle(.superscript), "+", [.command, .control]),
                     item("Subscript", .toggle(.subscript), "-", [.command, .control]),
                 ]),
-                submenu("Letter Spacing", [
-                    item("Normal", .formatText(.letterSpacing(nil))),
-                    item("Tight", .formatText(.letterSpacing(-0.5))),
-                    item("Loose", .formatText(.letterSpacing(1))),
-                    item("Very Loose", .formatText(.letterSpacing(2.5))),
-                    .separator(),
-                    NSMenuItem(title: "Custom…", action: #selector(EditorViewController.chooseLetterSpacing(_:)), keyEquivalent: ""),
-                ]),
+                submenuItem(letterSpacing()),
                 item("Small Caps", .toggle(.smallCaps)),
             ]),
             submenuItem(textColor()),
@@ -72,15 +63,36 @@ enum CommandMenus {
             submenuItem(spacing()),
             submenuItem(lists()),
             .separator(),
-            submenu("Capitalization", [
-                item("Make Uppercase", .changeCase(.uppercase)),
-                item("Make Lowercase", .changeCase(.lowercase)),
-                item("Make Title Case", .changeCase(.titleCase)),
-            ]),
+            submenuItem(capitalization()),
             .separator(),
             item("Copy Style", .copyFormat, "c", [.command, .option]),
             item("Paste Style", .pasteFormat, "v", [.command, .option]),
             item("Clear Formatting", .formatText(.clear), "\\"),
+        ])
+    }
+
+    static func weight() -> NSMenu {
+        menu("Weight", FontWeight.allCases.map {
+            item($0.rawValue.capitalized, .formatText(.fontWeight($0 == .regular ? nil : $0)))
+        })
+    }
+
+    static func letterSpacing() -> NSMenu {
+        menu("Letter Spacing", [
+            item("Normal", .formatText(.letterSpacing(nil))),
+            item("Tight", .formatText(.letterSpacing(-0.5))),
+            item("Loose", .formatText(.letterSpacing(1))),
+            item("Very Loose", .formatText(.letterSpacing(2.5))),
+            .separator(),
+            NSMenuItem(title: "Custom…", action: #selector(EditorViewController.chooseLetterSpacing(_:)), keyEquivalent: ""),
+        ])
+    }
+
+    static func capitalization() -> NSMenu {
+        menu("Capitalization", [
+            item("Make Uppercase", .changeCase(.uppercase)),
+            item("Make Lowercase", .changeCase(.lowercase)),
+            item("Make Title Case", .changeCase(.titleCase)),
         ])
     }
 

@@ -64,3 +64,66 @@ private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
         #expect(item?.view != nil || item?.image != nil || item is NSToolbarItemGroup, "\(identifier.rawValue)")
     }
 }
+
+/// Everything in the Format menu can also be reached from the controls in the window.
+@MainActor
+@Test func theWindowOffersTheWholeFormatMenu() throws {
+    let editor = EditorViewController(session: EditorSession())
+    let toolbar = EditorToolbar(editor: editor)
+    let bar = FormatBar(editor: editor)
+    _ = bar.view
+    var offered: Set<String> = []
+    for identifier in toolbar.toolbarDefaultItemIdentifiers(toolbar.toolbar) {
+        let item = toolbar.toolbar(toolbar.toolbar, itemForItemIdentifier: identifier, willBeInsertedIntoToolbar: false)
+        if let group = item as? NSToolbarItemGroup { offered.formUnion(group.subitems.map(\.label)) }
+        if let menu = (item as? NSMenuToolbarItem)?.menu ?? (item?.view as? NSPopUpButton)?.menu {
+            offered.formUnion(allItems(menu).map(\.title))
+        }
+    }
+    func controls(_ view: NSView) -> [NSButton] { ((view as? NSButton).map { [$0] } ?? []) + view.subviews.flatMap(controls) }
+    for button in controls(bar.view) {
+        #expect((button as? NSPopUpButton)?.menu != nil || button.image != nil, "\(button.title)")
+        offered.formUnion((button as? NSPopUpButton)?.menu.map { allItems($0).map(\.title) } ?? [button.title])
+    }
+    let wanted = allItems(CommandMenus.format()).filter { !$0.isSeparatorItem && !$0.hasSubmenu }.map(\.title)
+    #expect(Set(wanted).subtracting(offered).isEmpty)
+}
+
+@MainActor
+@Test func formatBarRunsCommandsAndShowsState() throws {
+    let session = EditorSession(document: RichDocument(text: "one"))
+    let editor = EditorViewController(session: session)
+    let bar = FormatBar(editor: editor)
+    _ = bar.view
+    session.perform(.selectAll)
+    let smallCaps = try #require(bar.buttons.first { $0.button.title == "Small Caps" }).button
+    #expect(smallCaps.state == .off)
+    smallCaps.performClick(nil)
+    #expect(session.isOn(.smallCaps))
+    #expect(smallCaps.state == .on)
+    session.perform(.formatText(.fontWeight(.light)))
+    #expect(bar.menus.first?.titleOfSelectedItem == "Light")
+    try #require(bar.buttons.first { $0.button.title == "Clear Formatting" }).button.performClick(nil)
+    #expect(!session.isOn(.smallCaps))
+    #expect(smallCaps.state == .off)
+}
+
+@MainActor
+@Test func formatBarHidesWithTheToolbar() async throws {
+    let controller = DocumentViewController(session: EditorSession())
+    let toolbar = EditorToolbar(editor: controller.editor)
+    toolbar.toolbar.autosavesConfiguration = false
+    let window = NSWindow(contentViewController: controller)
+    window.toolbar = toolbar.toolbar
+    window.setContentSize(NSSize(width: 1120, height: 720))
+    window.orderBack(nil)
+    defer { window.close() }
+    let bar = try #require(controller.splitViewItems.last?.topAlignedAccessoryViewControllers.first)
+    for isVisible in [false, true, false, true] {
+        toolbar.toolbar.isVisible = isVisible
+        window.update()
+        try await Task.sleep(for: .milliseconds(300))
+        window.update()
+        #expect(bar.isHidden == !isVisible)
+    }
+}

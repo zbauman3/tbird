@@ -19,7 +19,10 @@ public final class DocumentViewController: NSSplitViewController {
         sidebar.isCollapsed = true
         addSplitViewItem(sidebar)
         let content = NSSplitViewItem(viewController: editor)
-        content.minimumThickness = 320
+        let formatBar = FormatBar(editor: editor)
+        content.addTopAlignedAccessoryViewController(formatBar)
+        // Narrow enough for small windows, but never so narrow that it cuts off the format bar.
+        content.minimumThickness = max(320, formatBar.view.fittingSize.width)
         addSplitViewItem(content)
     }
 

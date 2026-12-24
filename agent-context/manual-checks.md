@@ -17,6 +17,7 @@ Things a person needs to try in the running app, because automated tests and bac
 ## Appearance and windows
 
 - [ ] **Alerts in light mode:** with the Mac in dark mode, choose View > Appearance > Light, then Edit > Word Count. The alert should look light. It was dark gray in screenshots, probably only because of how they capture see-through backgrounds.
+- [ ] **Format bar:** the menus in the second row (weight, letter spacing, capitalization) open and work, and the row hides and returns with View > Show Toolbar and in full screen.
 - [ ] **Full screen:** View > Enter Full Screen works, and the toolbar and outline still behave.
 
 ## Accessibility
