@@ -197,12 +197,29 @@ struct DocumentRenderer {
         return attributes
     }
 
+    /// The weight on the system font's scale, and on the 0 to 15 scale used for font families.
+    private static func weight(for format: TextFormat) -> (system: NSFont.Weight, family: Int) {
+        let isBold = format.bold == true
+        return switch format.fontWeight ?? .regular {
+        case .heavy: (.heavy, 11)
+        case .black: (.black, 12)
+        case .bold: (.bold, 9)
+        case _ where isBold: (.bold, 9)
+        case .thin: (.thin, 2)
+        case .light: (.light, 3)
+        case .regular: (.regular, 5)
+        case .medium: (.medium, 6)
+        case .semibold: (.semibold, 8)
+        }
+    }
+
     private func font(_ format: TextFormat, size: CGFloat) -> NSFont {
+        let weight = Self.weight(for: format)
         let base = format.fontName.flatMap {
-            NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: size)
-        } ?? .systemFont(ofSize: size)
+            NSFontManager.shared.font(withFamily: $0, traits: [], weight: weight.family, size: size)
+        } ?? .systemFont(ofSize: size, weight: weight.system)
         var traits = base.fontDescriptor.symbolicTraits
-        if format.bold == true { traits.insert(.bold) }
+        if format.bold == true, !traits.contains(.bold) { traits.insert(.bold) }
         if format.italic == true { traits.insert(.italic) }
         var descriptor = base.fontDescriptor.withSymbolicTraits(traits)
         if format.smallCaps == true {

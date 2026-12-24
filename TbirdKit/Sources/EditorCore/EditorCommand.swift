@@ -40,6 +40,11 @@ public enum EditorCommand: Hashable, Sendable {
     // Formatting
     case toggle(TextToggle)
     case formatText(TextFormatChange)
+    /// Makes text larger or smaller by a number of points, keeping differences between sizes.
+    case changeFontSize(by: Double)
+    /// Remembers the look of the selection, to use on other text with `pasteFormat`.
+    case copyFormat
+    case pasteFormat
     case formatParagraphs(ParagraphChange)
     /// Puts the paragraphs in a list, or takes them out if they are all in it already.
     case toggleList(ListKind)
@@ -86,6 +91,9 @@ extension EditorCommand {
         case .formatText(.clear): "Clear Formatting"
         case .formatText(.link): "Link"
         case .formatText: "Text Formatting"
+        case .changeFontSize(let points): points > 0 ? "Bigger" : "Smaller"
+        case .copyFormat: "Copy Style"
+        case .pasteFormat: "Paste Style"
         case .formatParagraphs: "Paragraph Formatting"
         case .toggleList: "List"
         case .toggleChecked: "Check Item"

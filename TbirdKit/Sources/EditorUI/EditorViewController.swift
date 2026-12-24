@@ -2,7 +2,7 @@ import AppKit
 import EditorCore
 
 /// Shows a session's document and keeps the text view in step with it.
-public final class EditorViewController: NSViewController {
+public final class EditorViewController: NSViewController, NSMenuItemValidation {
     public let session: EditorSession
     private let textView: EditorTextView
     private let renderer = DocumentRenderer()
@@ -37,6 +37,42 @@ public final class EditorViewController: NSViewController {
 
     public override func viewDidAppear() {
         super.viewDidAppear()
+        view.window?.makeFirstResponder(textView)
+    }
+
+    /// Runs the command carried by a menu or toolbar item.
+    @objc func runCommand(_ sender: Any?) {
+        guard let box = (sender as? NSMenuItem)?.representedObject as? CommandBox else { return }
+        session.perform(box.command)
+    }
+
+    public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        guard let box = menuItem.representedObject as? CommandBox else { return true }
+        menuItem.state = session.isActive(box.command) ? .on : .off
+        return session.canPerform(box.command)
+    }
+
+    @objc func chooseLetterSpacing(_ sender: Any?) {
+        guard let window = view.window else { return }
+        let field = NSTextField(string: (session.visibleFormat.letterSpacing ?? 0).formatted())
+        field.frame = NSRect(x: 0, y: 0, width: 80, height: 22)
+        field.setAccessibilityLabel("Letter spacing in points")
+        let alert = NSAlert()
+        alert.messageText = "Letter Spacing"
+        alert.informativeText = "Extra space between letters, in points. Use a negative number to bring letters closer together."
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Apply")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { [session] response in
+            guard response == .alertFirstButtonReturn else { return }
+            guard let spacing = try? Double(field.stringValue, format: .number) else { return NSSound.beep() }
+            session.perform(.formatText(.letterSpacing(spacing == 0 ? nil : min(max(spacing, -10), 100))))
+        }
+    }
+
+    /// Puts the cursor back in the text, such as after using a toolbar control.
+    func focusText() {
         view.window?.makeFirstResponder(textView)
     }
 
@@ -79,6 +115,9 @@ public final class EditorViewController: NSViewController {
         }
         let attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: cell, marker: marker)
         textView.typingAttributes = attributes
+        if let font = attributes[.font] as? NSFont, view.window?.isMainWindow == true {
+            NSFontManager.shared.setSelectedFont(font, isMultiple: false)
+        }
         textView.isApplyingChange = false
         // An empty last line has no character, so its marker comes from the paragraph itself.
         let layoutManager = textView.layoutManager as? EditorLayoutManager

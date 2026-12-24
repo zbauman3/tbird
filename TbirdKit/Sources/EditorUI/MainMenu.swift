@@ -45,6 +45,9 @@ public enum MainMenu {
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])
         let viewMenu = menu("View", [
+            item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]),
+            item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
+            .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         let windowMenu = menu("Window", [
@@ -55,7 +58,7 @@ public enum MainMenu {
         ])
         let helpMenu = menu("Help", [])
 
-        app.mainMenu = menu("Main", [appMenu, fileMenu, editMenu, viewMenu, windowMenu, helpMenu].map(submenuItem))
+        app.mainMenu = menu("Main", [appMenu, fileMenu, editMenu, CommandMenus.format(), viewMenu, windowMenu, helpMenu].map(submenuItem))
         app.servicesMenu = services
         app.windowsMenu = windowMenu
         app.helpMenu = helpMenu

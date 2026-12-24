@@ -18,6 +18,8 @@ public final class EditorSession {
     public let undoManager: UndoManager
     private var observers: [(Event) -> Void] = []
     private var isTyping = false
+    /// Shared by every open document.
+    private static var copiedFormat: (text: TextFormat, paragraph: ParagraphFormat)?
 
     public init(document: RichDocument = RichDocument(), undoManager: UndoManager = UndoManager()) {
         self.document = document
@@ -111,7 +113,8 @@ public final class EditorSession {
         case .redo: return undoManager.canRedo
         case .select, .selectAll, .selectUnit, .move, .collapseSelection: return true
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
-        case .toggle, .formatText, .formatParagraphs, .toggleList: return true
+        case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
+        case .pasteFormat: return Self.copiedFormat != nil
         case .delete(let direction, let unit):
             return !selection.isEmpty || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
         case .changeCase: return !selection.isEmpty
@@ -146,9 +149,40 @@ public final class EditorSession {
         case .moveToCell(let direction): moveToCell(direction)
         case .toggle(let toggle): format(toggle.change(to: !isOn(toggle)), named: command.title)
         case .formatText(let change): format(change, named: command.title)
+        case .changeFontSize(let points): changeFontSize(by: points)
+        case .copyFormat:
+            var text = directFormat
+            text.link = nil
+            Self.copiedFormat = (text, selectedParagraphs[0].paragraph.format)
+        case .pasteFormat: pasteFormat()
         default: edit(command)
         }
         return true
+    }
+
+    /// Whether the selection already looks the way a command would make it. Menus show this as a
+    /// checkmark.
+    public func isActive(_ command: EditorCommand) -> Bool {
+        let paragraphs = selectedParagraphs.map(\.paragraph.format)
+        switch command {
+        case .toggle(let toggle): return isOn(toggle)
+        case .formatText(let change):
+            var format = directFormat
+            change.apply(to: &format)
+            return change != .clear && format == directFormat
+        case .formatParagraphs(let change):
+            if case .indent = change { return false }
+            return paragraphs.allSatisfy { format in
+                var changed = format
+                change.apply(to: &changed)
+                return changed == format
+            }
+        case .toggleList(let kind): return paragraphs.allSatisfy { $0.list?.kind == kind }
+        case .toggleChecked:
+            let items = paragraphs.compactMap(\.list).filter { $0.kind == .checklist }
+            return !items.isEmpty && items.allSatisfy(\.isChecked)
+        default: return false
+        }
     }
 
     private var navigator: TextNavigator { TextNavigator(document) }
@@ -216,6 +250,46 @@ public final class EditorSession {
         } else {
             commit(named: name) { document, _ in
                 document.transformRuns(in: selection) { change.apply(to: &$0.format) }
+            }
+        }
+    }
+
+    private func changeFontSize(by points: Double) {
+        if selection.isEmpty {
+            format(.fontSize((visibleFormat.fontSize ?? 14) + points), named: "Font Size")
+            return
+        }
+        commit(named: "Font Size") { document, _ in
+            for item in selectedParagraphs {
+                let base = item.paragraph.format.style.textFormat.fontSize ?? 14
+                let part = max(item.start, selection.lowerBound)..<max(item.start, min(item.end, selection.upperBound))
+                document.transformRuns(in: part) {
+                    TextFormatChange.fontSize(($0.format.fontSize ?? base) + points).apply(to: &$0.format)
+                }
+            }
+        }
+    }
+
+    /// With text selected, only the text changes, unless whole paragraphs are selected.
+    private func pasteFormat() {
+        guard let copied = Self.copiedFormat else { return }
+        let items = selectedParagraphs
+        let coversParagraphs = selection.isEmpty || selection.lowerBound <= items[0].start && selection.upperBound >= items.last!.end
+        commit(named: "Paste Style") { document, _ in
+            let range = selection.isEmpty ? items[0].range : selection
+            document.transformRuns(in: range) { run in
+                let link = run.format.link
+                run.format = copied.text
+                run.format.link = link
+            }
+            if coversParagraphs {
+                for item in items {
+                    document.updateParagraph(at: item.location) { paragraph in
+                        let isChecked = paragraph.format.list?.isChecked ?? false
+                        paragraph.format = copied.paragraph
+                        paragraph.format.list?.isChecked = isChecked
+                    }
+                }
             }
         }
     }
@@ -430,8 +504,11 @@ public final class EditorSession {
 
     private func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
         let before = (document: document, selection: selection)
+        // Work on a copy, so that a change can still read the session's current document.
+        var changed = document
         var cursor = selection
-        change(&document, &cursor)
+        change(&changed, &cursor)
+        document = changed
         selection = document.clamped(cursor)
         pendingFormat = nil
         guard document != before.document else {

@@ -213,6 +213,38 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.directFormat.link == "https://example.com")
     }
 
+    @Test func fontSizeStepsKeepDifferences() {
+        let s = session("Title\ntext", 0..<10)
+        s.perform(.select(0..<5))
+        s.perform(.formatParagraphs(.style(.heading1)))
+        s.perform(.selectAll)
+        s.perform(.changeFontSize(by: 2))
+        #expect(s.document.paragraphs.map { $0.paragraph.runs[0].format.fontSize } == [26, 16])
+        s.perform(.undo)
+        #expect(s.document.paragraphs.map { $0.paragraph.runs[0].format.fontSize } == [nil, nil])
+    }
+
+    @Test func copiesStyleToOtherText() {
+        let s = session("one two\nthree", 0..<3)
+        s.perform(.toggle(.bold))
+        s.perform(.copyFormat)
+        s.perform(.select(8..<13))
+        s.perform(.pasteFormat)
+        #expect(s.isOn(.bold))
+        #expect(s.document.text == "one two\nthree")
+    }
+
+    @Test func reportsWhichCommandsAreActive() {
+        let s = session("one", 0..<3)
+        let red = EditorCommand.formatText(.color(NamedColor.text[0].color))
+        #expect(!s.isActive(red))
+        #expect(s.isActive(.formatText(.color(nil))))
+        #expect(s.isActive(.formatParagraphs(.style(.normal))))
+        s.perform(red)
+        #expect(s.isActive(red))
+        #expect(!s.isActive(.formatText(.clear)))
+    }
+
     @Test func listsContinueAndEnd() {
         let s = session("one")
         s.perform(.toggleList(.checklist))

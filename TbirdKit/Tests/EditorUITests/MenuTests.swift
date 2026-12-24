@@ -1,0 +1,54 @@
+import AppKit
+import EditorCore
+import Testing
+@testable import EditorUI
+
+@MainActor
+private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
+    menu.items.flatMap { [$0] + ($0.submenu.map(allItems) ?? []) }
+}
+
+@MainActor
+@Test func shortcutsAreNotUsedTwice() throws {
+    MainMenu.install(in: .shared, appName: "tbird")
+    let menu = try #require(NSApplication.shared.mainMenu)
+    let shortcuts = allItems(menu).filter { !$0.keyEquivalent.isEmpty }.map { item in
+        // An uppercase letter means Shift, whether or not Shift is in the mask.
+        let key = item.keyEquivalent
+        let shift = key != key.lowercased() || item.keyEquivalentModifierMask.contains(.shift)
+        let mask = item.keyEquivalentModifierMask.subtracting(.shift)
+        return "\(mask.rawValue) \(shift) \(key.lowercased())"
+    }
+    #expect(shortcuts.count == Set(shortcuts).count, "\(Dictionary(grouping: shortcuts) { $0 }.filter { $1.count > 1 }.keys)")
+}
+
+@MainActor
+@Test func menuItemsRunCommandsAndShowState() throws {
+    let session = EditorSession(document: RichDocument(text: "one"))
+    let editor = EditorViewController(session: session)
+    let bold = try #require(allItems(CommandMenus.format()).first { $0.title == "Bold" })
+    session.perform(.selectAll)
+    #expect(editor.validateMenuItem(bold))
+    #expect(bold.state == .off)
+    editor.runCommand(bold)
+    #expect(session.isOn(.bold))
+    _ = editor.validateMenuItem(bold)
+    #expect(bold.state == .on)
+}
+
+@MainActor
+@Test func everyWeightAndToggleRenders() {
+    let renderer = DocumentRenderer()
+    for family in [nil, "Helvetica Neue", "Georgia", "No Such Font"] {
+        for weight in FontWeight.allCases {
+            var format = TextFormat()
+            format.fontName = family
+            format.fontWeight = weight
+            format.bold = true
+            format.italic = true
+            format.smallCaps = true
+            let attributes = renderer.typingAttributes(format, in: ParagraphFormat(), cell: nil, marker: nil)
+            #expect((attributes[.font] as? NSFont)?.pointSize == 14)
+        }
+    }
+}

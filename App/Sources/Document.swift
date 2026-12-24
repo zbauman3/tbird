@@ -7,10 +7,17 @@ import EditorUI
 final class Document: NSDocument {
     private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
 
+    private var toolbar: EditorToolbar?
+
     override class var autosavesInPlace: Bool { true }
 
     override func makeWindowControllers() {
-        let window = NSWindow(contentViewController: EditorViewController(session: session))
+        let editor = EditorViewController(session: session)
+        let toolbar = EditorToolbar(editor: editor)
+        self.toolbar = toolbar
+        let window = NSWindow(contentViewController: editor)
+        window.toolbar = toolbar.toolbar
+        window.toolbarStyle = .unified
         window.setContentSize(NSSize(width: 820, height: 620))
         window.center()
         addWindowController(NSWindowController(window: window))

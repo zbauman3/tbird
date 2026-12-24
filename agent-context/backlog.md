@@ -21,7 +21,7 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 1. [x] **Table prototype.** Use the system tables on TextKit 1 (ADR-0015).
 2. [x] **Document model and commands.** Paragraphs, text styles, lists, and tables in `EditorCore`, with selection and undo. Typing, menus, and shortcuts all go through commands.
 3. [x] **File format.** Save, open, autosave, version history, rename, move, and duplicate.
-4. [ ] **Text formatting.** All of it, with the toolbar and Format menu.
+4. [x] **Text formatting.** All of it, with the toolbar and Format menu.
 5. [ ] **Paragraphs and lists.** Styles, alignment, spacing, indents, and every kind of list.
 6. [ ] **Tables.** Insert, resize, add and delete rows and columns, and cell styling.
 7. [ ] **Finding and moving.** Find and replace, links, and the document outline.

@@ -29,6 +29,8 @@ final class EditorTextView: NSTextView {
         allowsUndo = false
         isRichText = true
         usesFontPanel = false
+        // Only the background changes, so selected text still shows its own color.
+        selectedTextAttributes = [.backgroundColor: NSColor.selectedTextBackgroundColor]
         usesRuler = false
         isVerticallyResizable = true
         isHorizontallyResizable = false
@@ -104,6 +106,27 @@ final class EditorTextView: NSTextView {
         return paragraphs[0].paragraph.format.list != nil
             && (paragraphs.count > 1 || session.selection.lowerBound == paragraphs[0].start)
     }
+
+    // MARK: Font and color panels
+
+    override func changeFont(_ sender: Any?) {
+        guard let manager = sender as? NSFontManager, let old = typingAttributes[.font] as? NSFont else { return }
+        let new = manager.convert(old)
+        let traits = new.fontDescriptor.symbolicTraits
+        if new.familyName != old.familyName { session.perform(.formatText(.fontName(new.familyName))) }
+        if new.pointSize != old.pointSize { session.perform(.formatText(.fontSize(new.pointSize))) }
+        if traits.contains(.bold) != session.isOn(.bold) { session.perform(.toggle(.bold)) }
+        if traits.contains(.italic) != session.isOn(.italic) { session.perform(.toggle(.italic)) }
+    }
+
+    override func changeColor(_ sender: Any?) {
+        guard let color = (sender as? NSColorPanel)?.color.usingColorSpace(.sRGB) else { return }
+        session.perform(.formatText(.color(DocumentColor(
+            red: color.redComponent, green: color.greenComponent, blue: color.blueComponent
+        ))))
+    }
+
+    override func changeAttributes(_ sender: Any?) {}
 
     // MARK: Clipboard and dragging
 
