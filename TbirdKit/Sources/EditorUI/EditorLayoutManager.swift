@@ -31,27 +31,66 @@ final class EditorLayoutManager: NSLayoutManager {
         }
     }
 
-    /// Keeps selected text readable. Text on a highlight or a colored cell is black or white to suit
+    /// Where the text container is being drawn, which differs between the window and paper.
+    private var drawingOrigin = NSPoint.zero
+
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        drawingOrigin = origin
+        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+    }
+
+    /// Draws highlights only behind the text, and keeps selected text readable. Text on a highlight or a colored cell is black or white to suit
     /// that color, not the window, so the selection behind it has to suit the text too.
     override func fillBackgroundRectArray(
         _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange charRange: NSRange, color: NSColor
     ) {
+        if isHighlight(charRange, color) {
+            color.setFill()
+            return textRects(for: charRange, endsWithText: true).forEach { $0.fill() }
+        }
         super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: color)
-        // Highlights and cell borders are drawn here too, and must be left alone.
-        guard Self.isSelectionColor(color), let storage = textStorage, let container = textContainers.first else { return }
-        let origin = container.textView?.textContainerOrigin ?? .zero
+        // Cell colors and borders are drawn here too, and must be left alone.
+        guard Self.isSelectionColor(color), let storage = textStorage else { return }
         storage.enumerateAttributes(in: charRange) { attributes, range, _ in
             guard let appearance = Self.selectionAppearance(for: attributes) else { return }
-            let glyphs = glyphRange(forCharacterRange: range, actualCharacterRange: nil)
             appearance.performAsCurrentDrawingAppearance {
                 color.setFill()
-                enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: glyphs, in: container) { rect, _ in
-                    // Whole pixels, so no line of the first color shows at the edges.
-                    NSIntegralRectWithOptions(rect.offsetBy(dx: origin.x, dy: origin.y), .alignAllEdgesOutward).fill()
-                }
+                // Whole points, so no line of the first color shows at the edges.
+                let isHighlighted = attributes[.backgroundColor] != nil
+                for rect in textRects(for: range, endsWithText: isHighlighted) { NSIntegralRectWithOptions(rect, .alignAllEdgesOutward).fill() }
             }
         }
         color.setFill()
+    }
+
+    /// Whether the color comes from the text's own highlight. A cell's text always ends with a line
+    /// break, which has no highlight, so this is never true for the color of a cell.
+    private func isHighlight(_ range: NSRange, _ color: NSColor) -> Bool {
+        guard let storage = textStorage, range.length > 0, NSMaxRange(range) <= storage.length else { return false }
+        var covered = NSRange()
+        let highlight = storage.attribute(.backgroundColor, at: range.location, longestEffectiveRange: &covered, in: range)
+        return covered == range && (highlight as? NSColor) == color
+    }
+
+    /// The space behind some text, where it is being drawn. The system's own rectangles reach to the
+    /// margin on every line that the text continues past, unless they have to end with the text.
+    private func textRects(for range: NSRange, endsWithText: Bool) -> [NSRect] {
+        let glyphs = glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+        var result: [NSRect] = []
+        enumerateLineFragments(forGlyphRange: glyphs) { _, used, container, line, _ in
+            guard let part = line.intersection(glyphs), part.length > 0 else { return }
+            let origin = self.drawingOrigin
+            self.enumerateEnclosingRects(
+                forGlyphRange: part, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container
+            ) { rect, _ in
+                let left = endsWithText ? max(rect.minX, used.minX) : rect.minX
+                let right = endsWithText ? min(rect.maxX, used.maxX) : rect.maxX
+                guard right > left else { return }
+                let rect = NSRect(x: left + origin.x, y: used.minY + origin.y, width: right - left, height: used.height)
+                result.append(rect)
+            }
+        }
+        return result
     }
 
     /// The system has several selection colors, for active and inactive windows.

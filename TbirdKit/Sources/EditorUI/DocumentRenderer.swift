@@ -142,6 +142,8 @@ struct DocumentRenderer {
         if endsWithBreak {
             var format = paragraph.runs.last?.format ?? TextFormat()
             format.link = nil
+            // A colored line break would fill the rest of the line.
+            format.highlight = nil
             result.append(NSAttributedString(string: "\n", attributes: textAttributes(format, in: paragraph.format, on: background)))
         }
         let whole = NSRange(location: 0, length: result.length)

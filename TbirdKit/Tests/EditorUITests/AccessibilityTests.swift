@@ -128,3 +128,36 @@ func onlySelectedCellsLookSelected(appearance: NSAppearance.Name) throws {
     // The text in this cell is black, so the selection behind it has to be light.
     #expect(selected.brightnessComponent > 0.6)
 }
+
+/// A highlight ends with its text, even at the end of a paragraph or where a line wraps.
+@MainActor
+@Test func highlightsEndWithTheText() throws {
+    let long = Array(repeating: "word", count: 60).joined(separator: " ")
+    let session = EditorSession(document: RichDocument(text: "whole line\n\(long)\nend"))
+    let controller = EditorViewController(session: session)
+    let window = NSWindow(contentViewController: controller)
+    window.appearance = NSAppearance(named: .aqua)
+    window.setContentSize(NSSize(width: 800, height: 400))
+    window.layoutIfNeeded()
+    session.perform(.select(0..<(11 + long.utf16.count)))
+    session.perform(.formatText(.highlight(NamedColor.highlight[0].color)))
+    session.perform(.select(session.document.length..<session.document.length))
+    let view = controller.textView
+    let layout = try #require(view.layoutManager)
+    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+    func isYellow(_ x: CGFloat, _ y: CGFloat) throws -> Bool {
+        let point = NSPoint(x: x + view.textContainerOrigin.x, y: y + view.textContainerOrigin.y)
+        let color = try #require(bitmap.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB))
+        return color.redComponent - color.blueComponent > 0.2
+    }
+    for position in [0, 11] {
+        let used = layout.lineFragmentUsedRect(forGlyphAt: position, effectiveRange: nil)
+        let line = layout.lineFragmentRect(forGlyphAt: position, effectiveRange: nil)
+        #expect(line.maxX - used.maxX > 4)
+        #expect(try isYellow(used.minX + 7, used.minY + 2))
+        #expect(try !isYellow(used.maxX + 2, used.midY))
+        #expect(try !isYellow(line.maxX - 2, used.midY))
+    }
+}
