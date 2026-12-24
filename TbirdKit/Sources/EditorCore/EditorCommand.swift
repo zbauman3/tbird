@@ -37,10 +37,11 @@ public enum EditorCommand: Hashable, Sendable {
     // Editing
     case insertText(String)
     case insertParagraph
-    case insertContent(RichDocument)
+    /// `addingSpaces` puts spaces around it where it would touch another word.
+    case insertContent(RichDocument, addingSpaces: Bool = false)
     /// Pastes text that carries no formatting. It can take on the look of the text it lands in, or
     /// stay plain. Either way it is a separate step from typing when undoing.
-    case insertPlainText(String, matchingDestination: Bool)
+    case insertPlainText(String, matchingDestination: Bool, addingSpaces: Bool = false)
     /// Deletes the selection, or the neighboring unit if nothing is selected. With `closingGap`, one
     /// of the two spaces around deleted whole words goes, too: "one two three" becomes "one three".
     case delete(Direction, TextUnit, closingGap: Bool = false)

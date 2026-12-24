@@ -230,12 +230,8 @@ public final class VoiceSession {
 
     /// Adds the spaces that a phrase needs at the cursor.
     private func spaced(_ phrase: String) -> String {
-        let before = editor.document.character(before: editor.selection.lowerBound)
-        let after = editor.document.character(after: editor.selection.upperBound)
-        let needsSpace = before.map { !$0.isWhitespace && !"([{“‘\"".contains($0) } ?? false
-        let isPunctuation = phrase.first.map { ".,;:!?)]}”’".contains($0) } ?? false
-        let touchesWord = after.map { $0.isLetter || $0.isNumber } ?? false
-        return (needsSpace && !isPunctuation ? " " : "") + phrase + (touchesWord ? " " : "")
+        let spaces = editor.document.spaces(for: phrase, replacing: editor.selection)
+        return spaces.before + phrase + spaces.after
     }
 
     private func dictate(_ phrase: String) {

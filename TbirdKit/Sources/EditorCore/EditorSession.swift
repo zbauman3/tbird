@@ -135,7 +135,7 @@ public final class EditorSession {
         case .selectUnit(let unit, let choice): return navigator.range(of: unit, choice, from: selection) != nil
         case .moveToHeading(let direction): return heading(direction) != nil
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
-        case .insertPlainText(let text, _): return !text.isEmpty
+        case .insertPlainText(let text, _, _): return !text.isEmpty
         case .formatParagraphs(.checked): return canPerform(.toggleChecked)
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
         case .find(let query, _), .replaceAll(let query, _): return !document.matches(for: query).isEmpty
@@ -359,14 +359,18 @@ public final class EditorSession {
                 cursor = Range(at: document.replace(selection, with: content.map { .paragraph($0) }))
             }
         case .insertParagraph: insertParagraph()
-        case .insertContent(let content):
+        case .insertContent(let content, let addingSpaces):
+            let spaces = addingSpaces ? document.spaces(for: content, replacing: selection) : ("", "")
             commit(named: command.title) { document, cursor in
                 cursor = Range(at: document.replace(selection, withFormatted: content.blocks))
+                Self.add(spaces, around: &cursor, startingAt: selection.lowerBound, in: &document)
             }
-        case .insertPlainText(let text, let matchingDestination):
+        case .insertPlainText(let text, let matchingDestination, let addingSpaces):
             let content = matchingDestination ? paragraphsMatchingSelection(from: text) : RichDocument.paragraphs(from: text)
+            let spaces = addingSpaces ? document.spaces(for: RichDocument(text: text), replacing: selection) : ("", "")
             commit(named: command.title) { document, cursor in
                 cursor = Range(at: document.replace(selection, with: content.map { .paragraph($0) }))
+                Self.add(spaces, around: &cursor, startingAt: selection.lowerBound, in: &document)
             }
         case .replaceText(let range, let text):
             let range = document.clamped(range)
@@ -510,6 +514,17 @@ public final class EditorSession {
         if pending != inheritedFormat {
             pendingFormat = pending
             notify(.selectionChanged)
+        }
+    }
+
+    /// Adds spaces around content that was just inserted. The cursor ends up after them.
+    private static func add(_ spaces: (before: String, after: String), around cursor: inout Range<Int>, startingAt start: Int, in document: inout RichDocument) {
+        // The end first, so that the start stays right.
+        for (space, position) in [(spaces.after, cursor.upperBound), (spaces.before, start)] where !space.isEmpty {
+            let format = document.paragraphs(touching: position..<position)[0].paragraph.format
+            let content = RichDocument.paragraphs(from: space, format: format, textFormat: document.textFormat(at: position))
+            document.replace(position..<position, with: content.map { .paragraph($0) })
+            cursor = Range(at: cursor.upperBound + space.utf16.count)
         }
     }
 

@@ -102,8 +102,9 @@ final class EditorTextView: NSTextView {
     }
     override func insertLineBreak(_ sender: Any?) { session.perform(.insertParagraph) }
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { session.perform(.insertParagraph) }
-    override func deleteBackward(_ sender: Any?) { whileTyping { session.perform(.delete(.backward, .character)) } }
-    override func deleteForward(_ sender: Any?) { whileTyping { session.perform(.delete(.forward, .character)) } }
+    override func deleteBackward(_ sender: Any?) { whileTyping { session.perform(.delete(.backward, .character, closingGap: hasSelectedByWord)) } }
+    override func deleteForward(_ sender: Any?) { whileTyping { session.perform(.delete(.forward, .character, closingGap: hasSelectedByWord)) } }
+    override func delete(_ sender: Any?) { if !session.selection.isEmpty { deleteBackward(sender) } }
 
     override func insertTab(_ sender: Any?) {
         if session.perform(.moveToCell(.forward)) { return }
@@ -145,6 +146,7 @@ final class EditorTextView: NSTextView {
     override var isAutomaticQuoteSubstitutionEnabled: Bool { didSet { save(isAutomaticQuoteSubstitutionEnabled, "SmartQuotes") } }
     override var isAutomaticDashSubstitutionEnabled: Bool { didSet { save(isAutomaticDashSubstitutionEnabled, "SmartDashes") } }
     override var isAutomaticTextReplacementEnabled: Bool { didSet { save(isAutomaticTextReplacementEnabled, "TextReplacement") } }
+    override var smartInsertDeleteEnabled: Bool { didSet { save(smartInsertDeleteEnabled, "SmartCopyPaste") } }
     override var isAutomaticLinkDetectionEnabled: Bool { didSet { save(isAutomaticLinkDetectionEnabled, "SmartLinks") } }
 
     private func save(_ value: Bool, _ key: String) {
@@ -163,6 +165,7 @@ final class EditorTextView: NSTextView {
         isAutomaticDashSubstitutionEnabled = value("SmartDashes", NSSpellChecker.isAutomaticDashSubstitutionEnabled)
         isAutomaticTextReplacementEnabled = value("TextReplacement", NSSpellChecker.isAutomaticTextReplacementEnabled)
         isAutomaticLinkDetectionEnabled = value("SmartLinks", true)
+        smartInsertDeleteEnabled = value("SmartCopyPaste", true)
     }
 
     /// Picks up settings changed in another window.
@@ -330,6 +333,37 @@ final class EditorTextView: NSTextView {
 
     private static func type(_ format: DocumentConverter) -> NSPasteboard.PasteboardType { .init(format.typeIdentifier) }
 
+    // Smart Copy/Paste keeps one space between words when whole words are cut and pasted. As
+    // everywhere on the Mac, it is for words selected by double-clicking, and not letter by letter.
+
+    /// What the system calls the mark that whole words carry on the clipboard. Other apps use it, too.
+    static let wholeWords = NSPasteboard.PasteboardType("NeXT smart paste pasteboard type")
+
+    private var hasSelectedByWord: Bool { smartInsertDeleteEnabled && selectionGranularity == .selectByWord }
+
+    /// `byWord` says that the selection was made in whole words, even if not with the mouse.
+    @discardableResult
+    func copySelection(to pasteboard: NSPasteboard, byWord: Bool) -> Bool {
+        guard !session.selection.isEmpty, writeSelection(to: pasteboard, types: writablePasteboardTypes) else { return false }
+        if byWord, session.document.hasWholeWords(in: session.selection) {
+            pasteboard.addTypes([Self.wholeWords], owner: nil)
+            pasteboard.setData(Data(), forType: Self.wholeWords)
+        }
+        return true
+    }
+
+    @discardableResult
+    func cutSelection(to pasteboard: NSPasteboard, byWord: Bool) -> Bool {
+        copySelection(to: pasteboard, byWord: byWord) && session.perform(.delete(.backward, .character, closingGap: byWord && smartInsertDeleteEnabled))
+    }
+
+    override func copy(_ sender: Any?) { copySelection(to: .general, byWord: hasSelectedByWord) }
+    override func cut(_ sender: Any?) { cutSelection(to: .general, byWord: hasSelectedByWord) }
+
+    private func needsSpaces(_ pasteboard: NSPasteboard) -> Bool {
+        smartInsertDeleteEnabled && pasteboard.types?.contains(Self.wholeWords) == true
+    }
+
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
         [Self.contentType, .rtf] + clipboardFormats.filter { $0.write != nil }.map(Self.type) + [.string]
     }
@@ -354,15 +388,15 @@ final class EditorTextView: NSTextView {
     override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         if type == Self.contentType {
             guard let data = pasteboard.data(forType: type), let content = try? DocumentFile.document(from: data) else { return false }
-            return session.perform(.insertContent(content))
+            return session.perform(.insertContent(content, addingSpaces: needsSpaces(pasteboard)))
         }
         if type == .rtf {
             guard let data = pasteboard.data(forType: type), let text = NSAttributedString(rtf: data, documentAttributes: nil) else { return false }
-            return session.perform(.insertContent(RichTextFile.document(from: text).document))
+            return session.perform(.insertContent(RichTextFile.document(from: text).document, addingSpaces: needsSpaces(pasteboard)))
         }
         if let read = clipboardFormats.first(where: { Self.type($0) == type })?.read,
            let data = pasteboard.data(forType: type), let imported = try? read(data), imported.document != RichDocument() {
-            return session.perform(.insertContent(imported.document))
+            return session.perform(.insertContent(imported.document, addingSpaces: needsSpaces(pasteboard)))
         }
         return pastePlainText(from: pasteboard, matchingDestination: true)
     }
@@ -377,7 +411,7 @@ final class EditorTextView: NSTextView {
     @discardableResult
     func pastePlainText(from pasteboard: NSPasteboard, matchingDestination: Bool) -> Bool {
         guard let text = pasteboard.string(forType: .string) else { return false }
-        return session.perform(.insertPlainText(text, matchingDestination: matchingDestination))
+        return session.perform(.insertPlainText(text, matchingDestination: matchingDestination, addingSpaces: needsSpaces(pasteboard)))
     }
 
     @objc func copyWithoutFormatting(_ sender: Any?) {

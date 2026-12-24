@@ -79,6 +79,7 @@ public enum MainMenu {
             submenuItem(menu("Substitutions", [
                 item("Show Substitutions", #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
                 .separator(),
+                item("Smart Copy/Paste", #selector(NSTextView.toggleSmartInsertDelete(_:))),
                 item("Smart Quotes", #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))),
                 item("Smart Dashes", #selector(NSTextView.toggleAutomaticDashSubstitution(_:))),
                 item("Smart Links", #selector(NSTextView.toggleAutomaticLinkDetection(_:))),

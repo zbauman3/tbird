@@ -28,18 +28,14 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     /// document does not change.
     public func showSpeech(_ text: String?) { textView.showSpeech(text) }
 
-    // The clipboard, for controls outside the text view. Each returns `false` if there is nothing to do.
+    // The clipboard, for controls outside the text view, which select whole words. Each returns `false` if there is nothing to do.
 
     public func copySelection() -> Bool {
-        guard !session.selection.isEmpty else { return false }
-        textView.copy(nil)
-        return true
+        textView.copySelection(to: .general, byWord: true)
     }
 
     public func cutSelection() -> Bool {
-        guard !session.selection.isEmpty else { return false }
-        textView.cut(nil)
-        return true
+        textView.cutSelection(to: .general, byWord: true)
     }
 
     public func paste(withFormatting: Bool) -> Bool {
