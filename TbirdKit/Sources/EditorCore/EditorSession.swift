@@ -236,70 +236,15 @@ public final class EditorSession {
         }
     }
 
-    private var navigator: TextNavigator { TextNavigator(document) }
+    var navigator: TextNavigator { TextNavigator(document) }
 
-    private func select(_ range: Range<Int>) {
+    func select(_ range: Range<Int>) {
         let range = document.clamped(range)
         guard range != selection else { return }
         selection = range
         pendingFormat = nil
         isTyping = false
         notify(.selectionChanged)
-    }
-
-    private func move(_ direction: Direction, _ unit: TextUnit, extending: Bool) {
-        // Like the arrow keys, which only end a selection.
-        if unit == .character, !extending, !selection.isEmpty {
-            let edge = direction == .backward ? selection.lowerBound : selection.upperBound
-            return select(edge..<edge)
-        }
-        switch direction {
-        case .backward:
-            let target = navigator.neighbor(unit, direction, from: selection.lowerBound).lowerBound
-            select(target..<(extending ? selection.upperBound : target))
-        case .forward:
-            let target = navigator.neighbor(unit, direction, from: selection.upperBound).upperBound
-            select((extending ? selection.lowerBound : target)..<target)
-        }
-    }
-
-    private func moveToEdge(_ direction: Direction, _ unit: TextUnit, extending: Bool) {
-        switch direction {
-        case .backward:
-            let target = navigator.unit(unit, at: selection.lowerBound).lowerBound
-            select(target..<(extending ? selection.upperBound : target))
-        case .forward:
-            let target = navigator.unit(unit, at: selection.upperBound).upperBound
-            select((extending ? min(selection.lowerBound, target) : target)..<target)
-        }
-    }
-
-    private func heading(_ direction: Direction) -> Int? {
-        let positions = document.outline.map(\.position)
-        return switch direction {
-        case .backward: positions.last { $0 < selection.lowerBound }
-        case .forward: positions.first { $0 > selection.lowerBound }
-        }
-    }
-
-    private func moveToCell(_ direction: Direction) {
-        guard let cells = selectedCells, let table = document.table(at: cells.block) else { return }
-        let step = direction == .forward ? 1 : -1
-        let index = cells.rows.lowerBound * table.columnCount + cells.columns.lowerBound + step
-        if index < 0 { return }
-        if index >= table.rows.count * table.columnCount {
-            // Like other word processors, moving past the last cell adds a row.
-            perform(.insertTableRow(.after))
-            return
-        }
-        selectCell(block: cells.block, row: index / table.columnCount, column: index % table.columnCount)
-    }
-
-    private func selectCell(block: Int, row: Int, column: Int) {
-        let inside = document.paragraphs.filter {
-            if case .cell(block, row, column, _) = $0.location { true } else { false }
-        }
-        if let first = inside.first, let last = inside.last { select(first.start..<last.end) }
     }
 
     // MARK: Editing
@@ -478,41 +423,6 @@ public final class EditorSession {
         return RichDocument.paragraphs(from: text, format: selectedParagraphs[0].paragraph.format, textFormat: format)
     }
 
-    private func find(_ query: FindQuery, _ direction: Direction) {
-        let matches = document.matches(for: query)
-        let found = switch direction {
-        case .forward: matches.first { $0.lowerBound >= selection.upperBound } ?? matches.first
-        case .backward: matches.last { $0.upperBound <= selection.lowerBound } ?? matches.last
-        }
-        if let found { select(found) }
-    }
-
-    private func setLink(_ address: String?, headingTitle: String? = nil, prepare: (inout RichDocument) -> Void = { _ in }) {
-        let selection = selection
-        let target = selection.isEmpty ? document.linkRange(at: selection.lowerBound) : selection
-        let format = directFormat
-        commit(named: address == nil ? "Remove Link" : "Link") { document, cursor in
-            prepare(&document)
-            if let target {
-                document.transformRuns(in: target) { $0.format.link = address }
-            } else if let address {
-                var format = format
-                format.link = address
-                let title = headingTitle ?? address.replacingOccurrences(of: "mailto:", with: "")
-                let paragraph = document.paragraphs(touching: selection)[0].paragraph.format
-                cursor = Range(at: document.replace(selection, with: [.paragraph(Paragraph([Run(title, format)], format: paragraph))]))
-            }
-        }
-    }
-
-    private func link(toHeadingAt position: Int) {
-        guard let heading = document.paragraphs.first(where: { $0.start == position }) else { return }
-        let anchor = heading.paragraph.format.anchor ?? String(UUID().uuidString.prefix(8)).lowercased()
-        setLink("#" + anchor, headingTitle: heading.paragraph.text) { document in
-            document.updateParagraph(at: heading.location) { $0.format.anchor = anchor }
-        }
-    }
-
     private func insertParagraph() {
         let item = selectedParagraphs[0]
         var format = item.paragraph.format
@@ -608,67 +518,6 @@ public final class EditorSession {
         }
     }
 
-    // MARK: Tables
-
-    private func insertTable(rows: Int, columns: Int) {
-        let limit = 1...Table.maximumInsertSize
-        let table = Table(rows: min(max(rows, limit.lowerBound), limit.upperBound), columns: min(max(columns, limit.lowerBound), limit.upperBound))
-        let selection = selection
-        commit(named: "Insert Table") { document, cursor in
-            document.replace(selection, with: [.table(table)])
-            let first = document.paragraphs.first { $0.location.isInTable && $0.start >= selection.lowerBound }
-            cursor = Range(at: first?.start ?? selection.lowerBound)
-        }
-    }
-
-    private func editTable(_ command: EditorCommand) {
-        guard let cells = selectedCells, let table = document.table(at: cells.block) else { return }
-        let start = document.paragraphs.first { $0.location.block == cells.block }!.start
-        if command == .deleteTable
-            || command == .deleteTableRows && cells.rows.count == table.rows.count
-            || command == .deleteTableColumns && cells.columns.count == table.columnCount {
-            commit(named: command.title) { document, cursor in
-                document.removeBlock(at: cells.block)
-                cursor = Range(at: min(start, document.length))
-            }
-            return
-        }
-        var target: (row: Int, column: Int)?
-        commit(named: command.title) { document, cursor in
-            document.updateTable(at: cells.block) { table in
-                switch command {
-                case .insertTableRow(let edge):
-                    let source = edge == .before ? cells.rows.lowerBound : cells.rows.upperBound
-                    let index = edge == .before ? source : source + 1
-                    table.insertRow(at: index, copying: source)
-                    target = (index, edge == .after && cells.columns.upperBound == table.columnCount - 1 ? 0 : cells.columns.lowerBound)
-                case .insertTableColumn(let edge):
-                    let source = edge == .before ? cells.columns.lowerBound : cells.columns.upperBound
-                    let index = edge == .before ? source : source + 1
-                    table.insertColumn(at: index, copying: source)
-                    target = (cells.rows.lowerBound, index)
-                case .deleteTableRows:
-                    table.removeRows(cells.rows)
-                    target = (min(cells.rows.lowerBound, table.rows.count - 1), cells.columns.lowerBound)
-                case .deleteTableColumns:
-                    table.removeColumns(cells.columns)
-                    target = (cells.rows.lowerBound, min(cells.columns.lowerBound, table.columnCount - 1))
-                case .setTableColumnWidths(let widths): table.setColumnWidths(widths)
-                case .setTableRowHeight(let height):
-                    for row in cells.rows { table.setRowHeight(height, row: row) }
-                case .formatCells(let change):
-                    for row in cells.rows { for column in cells.columns { change.apply(to: &table.rows[row][column].format) } }
-                default: break
-                }
-            }
-            if let target, let item = document.paragraphs.first(where: {
-                $0.location == .cell(block: cells.block, row: target.row, column: target.column, index: 0)
-            }) {
-                cursor = Range(at: item.start)
-            }
-        }
-    }
-
     // MARK: Undo
 
     /// Makes one undo step of all commands that run inside, or none if they change nothing. Without a
@@ -686,7 +535,7 @@ public final class EditorSession {
         }
     }
 
-    private func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
+    func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
         let before = (document: document, selection: selection)
         // Work on a copy, so that a change can still read the session's current document.
         var changed = document

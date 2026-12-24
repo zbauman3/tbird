@@ -16,10 +16,10 @@ public enum MainMenu {
         voiceItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
         let services = NSMenu(title: "Services")
-        let appMenu = menu(appName, [
+        let appMenu = NSMenu(appName, [
             item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
-            submenuItem(services),
+            NSMenuItem(submenu: services),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
@@ -29,24 +29,24 @@ public enum MainMenu {
         ])
         let recentMenu = NSMenu(title: "Open Recent")
         recentMenu.delegate = recentDocuments
-        let fileMenu = menu("File", [
+        let fileMenu = NSMenu("File", [
             item("New", #selector(NSDocumentController.newDocument(_:)), "n"),
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
-            submenuItem(recentMenu),
+            NSMenuItem(submenu: recentMenu),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
             item("Save…", #selector(NSDocument.save(_:) as (NSDocument) -> (Any?) -> Void), "s"),
             item("Duplicate", #selector(NSDocument.duplicate(_:) as (NSDocument) -> (Any?) -> Void), "s", [.command, .shift]),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move To…", #selector(NSDocument.move(_:))),
-            submenuItem(menu("Export To", exportItems)),
-            submenuItem(menu("Share", shareItems)),
+            NSMenuItem(submenu: NSMenu("Export To", exportItems)),
+            NSMenuItem(submenu: NSMenu("Share", shareItems)),
             item("Browse All Versions…", #selector(NSDocument.browseVersions(_:))),
             .separator(),
             item("Page Setup…", #selector(NSDocument.runPageLayout(_:)), "p", [.command, .shift]),
             item("Print…", #selector(NSDocument.printDocument(_:)), "p"),
         ])
-        let editMenu = menu("Edit", [
+        let editMenu = NSMenu("Edit", [
             item("Undo", Selector(("undo:")), "z"),
             item("Redo", Selector(("redo:")), "z", [.command, .shift]),
             .separator(),
@@ -60,7 +60,7 @@ public enum MainMenu {
             item("Delete", #selector(NSText.delete(_:))),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
             .separator(),
-            submenuItem(menu("Find", [
+            NSMenuItem(submenu: NSMenu("Find", [
                 find("Find…", .showFindInterface, "f"),
                 find("Find and Replace…", .showReplaceInterface, "f", [.command, .option]),
                 find("Find Next", .nextMatch, "g"),
@@ -68,7 +68,7 @@ public enum MainMenu {
                 find("Use Selection for Find", .setSearchString, "e"),
                 item("Jump to Selection", #selector(NSTextView.centerSelectionInVisibleArea(_:)), "j"),
             ])),
-            submenuItem(menu("Spelling and Grammar", [
+            NSMenuItem(submenu: NSMenu("Spelling and Grammar", [
                 item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":"),
                 item("Check Document Now", #selector(NSText.checkSpelling(_:)), ";"),
                 .separator(),
@@ -76,7 +76,7 @@ public enum MainMenu {
                 item("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
                 item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))),
             ])),
-            submenuItem(menu("Substitutions", [
+            NSMenuItem(submenu: NSMenu("Substitutions", [
                 item("Show Substitutions", #selector(NSTextView.orderFrontSubstitutionsPanel(_:))),
                 .separator(),
                 item("Smart Copy/Paste", #selector(NSTextView.toggleSmartInsertDelete(_:))),
@@ -89,7 +89,7 @@ public enum MainMenu {
             .separator(),
             item("Link…", #selector(EditorViewController.editLink(_:)), "k"),
         ])
-        let viewMenu = menu("View", [
+        let viewMenu = NSMenu("View", [
             item("Show Outline", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .option]),
             item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]),
             item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
@@ -98,20 +98,20 @@ public enum MainMenu {
             item("Zoom In", #selector(EditorViewController.zoomIn(_:)), ">"),
             item("Zoom Out", #selector(EditorViewController.zoomOut(_:)), "<"),
             .separator(),
-            submenuItem(menu("Appearance", appearance.items())),
+            NSMenuItem(submenu: NSMenu("Appearance", appearance.items())),
             .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
-        let windowMenu = menu("Window", [
+        let windowMenu = NSMenu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),
             .separator(),
             item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
         ])
-        let helpMenu = menu("Help", developerItems.isEmpty ? [] : [submenuItem(menu("Developer Tools", developerItems))])
+        let helpMenu = NSMenu("Help", developerItems.isEmpty ? [] : [NSMenuItem(submenu: NSMenu("Developer Tools", developerItems))])
 
-        let voiceMenus = voiceItems.isEmpty ? [] : [menu("Voice", voiceItems)]
-        app.mainMenu = menu("Main", ([appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table()] + voiceMenus + [viewMenu, windowMenu, helpMenu]).map(submenuItem))
+        let voiceMenus = voiceItems.isEmpty ? [] : [NSMenu("Voice", voiceItems)]
+        app.mainMenu = NSMenu("Main", ([appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table()] + voiceMenus + [viewMenu, windowMenu, helpMenu]).map(NSMenuItem.init(submenu:)))
         app.servicesMenu = services
         app.windowsMenu = windowMenu
         app.helpMenu = helpMenu
@@ -122,18 +122,6 @@ public enum MainMenu {
     ) -> NSMenuItem {
         let item = item(title, #selector(NSTextView.performTextFinderAction(_:)), key, modifiers)
         item.tag = action.rawValue
-        return item
-    }
-
-    private static func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
-        let menu = NSMenu(title: title)
-        menu.items = items
-        return menu
-    }
-
-    private static func submenuItem(_ menu: NSMenu) -> NSMenuItem {
-        let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
-        item.submenu = menu
         return item
     }
 

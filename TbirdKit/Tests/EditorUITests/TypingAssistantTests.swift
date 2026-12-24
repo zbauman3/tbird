@@ -54,10 +54,10 @@ import Testing
 @MainActor
 @Test func aFixCanBeUndoneAndStaysUndone() throws {
     let name = "tbird-tests"
-    EditorTextView.settings = try #require(UserDefaults(suiteName: name))
+    EditorSettings.store = try #require(UserDefaults(suiteName: name))
     defer {
-        EditorTextView.settings.removePersistentDomain(forName: name)
-        EditorTextView.settings = .standard
+        EditorSettings.store.removePersistentDomain(forName: name)
+        EditorSettings.store = .standard
     }
     let undoManager = UndoManager()
     undoManager.groupsByEvent = false

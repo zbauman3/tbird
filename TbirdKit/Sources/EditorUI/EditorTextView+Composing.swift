@@ -1,0 +1,125 @@
+import AppKit
+import EditorCore
+
+/// Unfinished text: accents, Japanese input, inline suggestions, and words that are being spoken.
+extension EditorTextView {
+    /// Marks the part of unfinished text that is only an inline suggestion from the system.
+    static let completion = NSAttributedString.Key("NSTextCompletion")
+
+    /// Unfinished text, and what it stands in for.
+    ///
+    /// An inline suggestion temporarily replaces the start of the word, which is already in the
+    /// document, with the whole suggested word. So `range` can hold text, and `text` leaves out the
+    /// suggested letters, because nobody typed those.
+    struct Composition {
+        /// In the document, which does not change until the text is finished.
+        var range: Range<Int>
+        var text = ""
+        var isSuggestion = false
+        /// Speech that is not finished. Like a suggestion, it goes away as soon as anything else happens.
+        var isSpeech = false
+    }
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        guard !isUnmarking else {
+            return super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        }
+        let replacesText = replacementRange.location != NSNotFound
+        let marked = string as? NSAttributedString ?? NSAttributedString(string: string as? String ?? "")
+        // The system clears old suggestions as each letter is typed, even when there are none.
+        if !isComposing, marked.length == 0, !replacesText || replacementRange.length == 0 { return }
+
+        var current = composition ?? Composition(
+            range: replacesText ? replacementRange.location..<NSMaxRange(replacementRange) : session.selection
+        )
+        if marked.length == 0, current.isSuggestion { return unmarkText() }
+        current.text = ""
+        marked.enumerateAttribute(Self.completion, in: NSRange(location: 0, length: marked.length)) { value, range, _ in
+            if value == nil {
+                current.text += (marked.string as NSString).substring(with: range)
+            } else {
+                current.isSuggestion = true
+            }
+        }
+        composition = current
+        isComposing = true
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        if !hasMarkedText() {
+            isComposing = false
+            composition = nil
+            restoreText()
+        }
+    }
+
+    /// Shows words at the cursor while they are being spoken. They are not part of the document, so
+    /// they are not saved or undone. `nil` takes them away.
+    func showSpeech(_ text: String?) {
+        guard let text, !text.isEmpty else {
+            if composition?.isSpeech == true { unmarkText() }
+            return
+        }
+        // Someone may be typing an accent.
+        guard composition == nil || composition?.isSpeech == true else { return }
+        composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, isSpeech: true)
+        isComposing = true
+        super.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        // The system uses the color and the underline of normal composing, whatever the text has.
+        textStorage?.addAttributes([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0], range: markedRange())
+        scrollRangeToVisible(selectedRange())
+    }
+
+    /// Keys such as the arrows act on the document, and not on words that are not in it.
+    override func doCommand(by selector: Selector) {
+        showSpeech(nil)
+        super.doCommand(by: selector)
+    }
+
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        // Text that arrives beside a suggestion, such as an emoji, does not replace what was typed.
+        if !isUnmarking, composition?.isSuggestion == true { unmarkText() }
+        if isComposing, !isUnmarking {
+            finishComposing(with: (string as? NSAttributedString)?.string ?? string as? String ?? "")
+        } else {
+            whileTyping { super.insertText(string, replacementRange: replacementRange) }
+            // Only single typed characters. Longer text, such as a paste or dictation, is left alone.
+            if !isUnmarking, (string as? String ?? (string as? NSAttributedString)?.string)?.count == 1 {
+                apply(assistant.changes(afterTyping: textBeforeCursor))
+            }
+        }
+    }
+
+    override func unmarkText() {
+        guard let composition, !isUnmarking else { return super.unmarkText() }
+        finishComposing(with: composition.text)
+    }
+
+    /// Sends typed letters to the document before something else uses it.
+    func finishInput(for deadline: EditorSession.InputDeadline) {
+        guard let composition, !isUnmarking else { return }
+        // Saving happens on its own at any time, so it must not cut off an accent or Japanese input.
+        if deadline == .command || composition.isSuggestion { unmarkText() }
+    }
+
+    func finishComposing(with text: String) {
+        let range = composition?.range ?? session.selection
+        // The system inserts the unfinished text from inside this call. Let it, so that it stops
+        // treating the text as unfinished, and then put the document's own text back.
+        isUnmarking = true
+        super.unmarkText()
+        isUnmarking = false
+        isComposing = false
+        composition = nil
+        restoreText()
+
+        let old = (string as NSString).substring(with: NSRange(range))
+        guard text != old else { return }
+        if range == session.selection {
+            if !text.isEmpty { session.perform(.insertText(text)) }
+        } else if text.hasPrefix(old), session.selection == range.upperBound..<range.upperBound {
+            // Only the new letters are typing, so they join the same undo step.
+            session.perform(.insertText(String(text.dropFirst(old.count))))
+        } else {
+            session.perform(.replaceText(range, with: text))
+        }
+    }
+}

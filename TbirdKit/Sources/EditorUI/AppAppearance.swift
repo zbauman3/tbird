@@ -10,9 +10,9 @@ public enum AppAppearance: String, CaseIterable {
     static let setting = "Appearance"
 
     public static var current: AppAppearance {
-        get { EditorTextView.settings.string(forKey: setting).flatMap(AppAppearance.init) ?? .system }
+        get { EditorSettings.store.string(forKey: setting).flatMap(AppAppearance.init) ?? .system }
         set {
-            EditorTextView.settings.set(newValue.rawValue, forKey: setting)
+            EditorSettings.store.set(newValue.rawValue, forKey: setting)
             apply()
         }
     }

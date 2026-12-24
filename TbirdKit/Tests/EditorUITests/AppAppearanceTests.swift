@@ -5,11 +5,11 @@ import Testing
 @MainActor
 @Test func appearanceCanBeForcedOrFollowTheSystem() throws {
     let name = "tbird-appearance-tests"
-    let previous = EditorTextView.settings
-    EditorTextView.settings = try #require(UserDefaults(suiteName: name))
+    let previous = EditorSettings.store
+    EditorSettings.store = try #require(UserDefaults(suiteName: name))
     defer {
-        EditorTextView.settings.removePersistentDomain(forName: name)
-        EditorTextView.settings = previous
+        EditorSettings.store.removePersistentDomain(forName: name)
+        EditorSettings.store = previous
         NSApplication.shared.appearance = nil
     }
     #expect(AppAppearance.current == .system)

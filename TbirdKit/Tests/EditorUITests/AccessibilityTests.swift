@@ -49,10 +49,10 @@ private func editor() throws -> (EditorSession, EditorViewController, EditorText
 @MainActor
 @Test func zoomRewrapsTextAndStopsAtItsLimits() throws {
     let name = "tbird-zoom-tests"
-    EditorTextView.settings = try #require(UserDefaults(suiteName: name))
+    EditorSettings.store = try #require(UserDefaults(suiteName: name))
     defer {
-        EditorTextView.settings.removePersistentDomain(forName: name)
-        EditorTextView.settings = .standard
+        EditorSettings.store.removePersistentDomain(forName: name)
+        EditorSettings.store = .standard
     }
     let (_, controller, view) = try editor()
     let window = NSWindow(contentViewController: controller)
