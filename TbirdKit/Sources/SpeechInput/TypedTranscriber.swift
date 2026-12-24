@@ -1,7 +1,7 @@
 import Synchronization
 
 /// Delivers typed phrases as if they had been spoken, for development and tests.
-public final class TypedTranscriber: SpeechTranscriber {
+public final class TypedTranscriber: Transcriber {
     private let continuation = Mutex<AsyncThrowingStream<String, any Error>.Continuation?>(nil)
 
     public init() {}

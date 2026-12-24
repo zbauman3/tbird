@@ -7,11 +7,12 @@ import VoiceCommands
 public enum VoiceViews {
     public static let modeItemIdentifier = NSToolbarItem.Identifier("voice-mode")
 
-    public static func modeItem(for voice: VoiceSession) -> NSToolbarItem {
+    /// The microphone button and the mode switch. They share one toolbar item, so that the button also
+    /// shows up in toolbars that were customized before it existed.
+    public static func modeItem(for voice: VoiceSession, toggleMicrophone: @escaping () -> Void) -> NSToolbarItem {
         let item = NSToolbarItem(itemIdentifier: modeItemIdentifier)
-        item.view = NSHostingView(rootView: VoiceModePicker(voice: voice))
-        item.label = "Voice Mode"
-        item.toolTip = "Switch between writing and commands"
+        item.view = NSHostingView(rootView: VoiceControls(voice: voice, toggleMicrophone: toggleMicrophone))
+        item.label = "Voice"
         return item
     }
 
@@ -45,7 +46,7 @@ private final class VoiceBarController: NSSplitViewItemAccessoryViewController {
 
     private func followListening() {
         withObservationTracking {
-            isHidden = !voice.isListening
+            isHidden = !voice.isListening && !voice.hasFailed
         } onChange: { [weak self] in
             // This runs just before the change.
             Task { @MainActor in self?.followListening() }

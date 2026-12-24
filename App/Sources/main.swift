@@ -7,7 +7,8 @@ app.setActivationPolicy(.regular)
 _ = DocumentController()
 MainMenu.install(
     in: app, appName: "tbird", exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
-    clipboardItems: Formats.clipboardItems(), developerItems: DeveloperTools.shared.items()
+    clipboardItems: Formats.clipboardItems(), voiceItems: VoiceMenu.items(),
+    developerItems: DeveloperTools.shared.items()
 )
 AppAppearance.apply()
 app.run()

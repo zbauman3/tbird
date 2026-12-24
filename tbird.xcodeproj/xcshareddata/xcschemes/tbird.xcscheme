@@ -16,7 +16,10 @@
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="EditorUITests" BuildableName="EditorUITests" BlueprintName="EditorUITests" ReferencedContainer="container:TbirdKit"/>
          </TestableReference>
          <TestableReference skipped="NO">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="SpeechTests" BuildableName="SpeechTests" BlueprintName="SpeechTests" ReferencedContainer="container:TbirdKit"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="SpeechInputTests" BuildableName="SpeechInputTests" BlueprintName="SpeechInputTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="AppleSpeechTests" BuildableName="AppleSpeechTests" BlueprintName="AppleSpeechTests" ReferencedContainer="container:TbirdKit"/>
          </TestableReference>
          <TestableReference skipped="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="VoiceCommandsTests" BuildableName="VoiceCommandsTests" BlueprintName="VoiceCommandsTests" ReferencedContainer="container:TbirdKit"/>

@@ -1,7 +1,7 @@
 import SwiftUI
 import VoiceCommands
 
-/// Shows what voice is doing, below the document. It is there only while voice is listening.
+/// Shows what voice is doing, below the document. It is there while voice is listening, and after it failed.
 public struct VoiceBar: View {
     let voice: VoiceSession
 
@@ -22,7 +22,9 @@ public struct VoiceBar: View {
                 Text("Listening").foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
-            if let phrase = voice.lastPhrase {
+            if voice.hasFailed {
+                Button("Dismiss") { voice.dismissFailure() }.controlSize(.small)
+            } else if let phrase = voice.lastPhrase {
                 Text("“\(phrase)”")
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -32,11 +34,31 @@ public struct VoiceBar: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: voice.hasFailed ? .contain : .combine)
         .onChange(of: voice.log.last?.id) {
             guard let message = voice.feedback?.message else { return }
             AccessibilityNotification.Announcement(message).post()
         }
+    }
+}
+
+/// Turns the microphone on and off, and switches between writing and commands.
+struct VoiceControls: View {
+    let voice: VoiceSession
+    let toggleMicrophone: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: toggleMicrophone) {
+                Image(systemName: voice.isMicrophoneOn ? "mic.fill" : "mic")
+                    .foregroundStyle(voice.isMicrophoneOn ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                    .frame(width: 18)
+            }
+            .help(voice.isMicrophoneOn ? "Stop listening" : "Start listening")
+            .accessibilityLabel(voice.isMicrophoneOn ? "Stop Listening" : "Start Listening")
+            VoiceModePicker(voice: voice)
+        }
+        .fixedSize()
     }
 }
 

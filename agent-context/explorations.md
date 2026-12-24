@@ -96,6 +96,24 @@ Scores as in the app, where the keyword matcher answers phrases that use only li
 - **The numbers are a little too good.** We chose the limit of 0.8 and the topics of the last training phrases after seeing these results, and Claude wrote all the phrases.
 - **Still weak:** checklists ("tick it"), the clipboard in other words, "that word can go", and requests that tbird cannot do ("print this out").
 
+## Apple's speech recognizers
+
+- **Date:** 2026-12-24
+
+We played recordings of the system voice at normal speed: 11 commands with pauses, and a short letter. Real voices will do worse.
+
+| Recognizer | Commands | Writing |
+|---|---|---|
+| `SpeechTranscriber` | Missed "delete that" and the first word | Every word right, with punctuation, one sentence at a time |
+| `DictationTranscriber` | Ran two commands together, and heard "on" for "unbold" | Every word right, but the whole letter arrived at the end |
+| `DictationTranscriber`, with hints and a pause of 0.7 s | All 11 usable. "make it a heading" lost its "a" | Cut a sentence in two |
+
+- **Ending phrases ourselves only works with `DictationTranscriber`.** `SpeechTranscriber` loses most words when it is told to finish early.
+- **`fastResults` matters:** without it, `SpeechTranscriber` delivers a sentence 2 to 3 seconds after it was said. With it, about 1 second.
+- **Hints are not free:** each phrase adds about 8 ms before listening can start. With all 700 wordings of the command tree, that was over 5 seconds.
+- **Finishing after a long silence can add a "no"** that nobody said. tbird never does that while listening.
+- **It sometimes repeats the first word** ("select select last word"), so repeated words in commands are merged.
+
 ## Tables in the text view
 
 - **Date:** 2026-12-23

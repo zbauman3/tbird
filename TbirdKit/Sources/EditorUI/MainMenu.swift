@@ -13,7 +13,7 @@ public enum MainMenu {
     public static func install(
         in app: NSApplication, appName: String,
         exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
-        developerItems: [NSMenuItem] = []
+        voiceItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
         let services = NSMenu(title: "Services")
         let appMenu = menu(appName, [
@@ -109,7 +109,8 @@ public enum MainMenu {
         ])
         let helpMenu = menu("Help", developerItems.isEmpty ? [] : [submenuItem(menu("Developer Tools", developerItems))])
 
-        app.mainMenu = menu("Main", [appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table(), viewMenu, windowMenu, helpMenu].map(submenuItem))
+        let voiceMenus = voiceItems.isEmpty ? [] : [menu("Voice", voiceItems)]
+        app.mainMenu = menu("Main", ([appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table()] + voiceMenus + [viewMenu, windowMenu, helpMenu]).map(submenuItem))
         app.servicesMenu = services
         app.windowsMenu = windowMenu
         app.helpMenu = helpMenu

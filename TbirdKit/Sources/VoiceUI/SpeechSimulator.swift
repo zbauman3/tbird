@@ -1,5 +1,5 @@
 import AppKit
-import Speech
+import SpeechInput
 import SwiftUI
 import VoiceCommands
 

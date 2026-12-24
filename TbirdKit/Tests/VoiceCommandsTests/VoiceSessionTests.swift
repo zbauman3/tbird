@@ -152,4 +152,32 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five. six")
         #expect(voice.log.last?.testLine == "stop listening => none")
     }
+
+    @Test func microphoneJoinsAndItsProblemsAreShown() async throws {
+        struct Unplugged: LocalizedError { var errorDescription: String? { "Unplugged" } }
+        var typed: AsyncThrowingStream<String, any Error>.Continuation?, spoken: AsyncThrowingStream<String, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor, source: { AsyncThrowingStream { typed = $0 } }, microphone: { AsyncThrowingStream { spoken = $0 } })
+        var modes: [VoiceMode] = []
+        voice.modeChanged = { modes.append($0) }
+        func wait(until isDone: () -> Bool) async throws {
+            for _ in 0..<200 where !isDone() { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(isDone())
+        }
+        voice.startListening()
+        #expect(voice.isListening && !voice.isMicrophoneOn && spoken == nil)
+        voice.startListening(withMicrophone: true)
+        #expect(voice.isListening && voice.isMicrophoneOn)
+        typed?.yield("six")
+        try await wait { voice.log.count == 1 }
+        spoken?.yield("start commands")
+        try await wait { voice.mode == .command }
+        #expect(modes == [.command])
+        #expect(voice.isMicrophoneOn, "Ending the first round must not end the second")
+        spoken?.finish(throwing: Unplugged())
+        try await wait { voice.hasFailed }
+        #expect(!voice.isListening && !voice.isMicrophoneOn)
+        #expect(voice.feedback?.message == "Unplugged")
+        voice.startListening()
+        #expect(!voice.hasFailed)
+    }
 }

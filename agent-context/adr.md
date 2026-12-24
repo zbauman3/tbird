@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0020: Use the speech recognizers of macOS, a different one for each voice mode
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** tbird needs a first version of speech to text. Writing and commands are different kinds of speech: long sentences with punctuation, or a few words that have to work right away.
+
+**Decision:** Use Apple's recognizers, which run on the Mac. Writing uses `SpeechTranscriber`. Commands use `DictationTranscriber` with a list of words to expect, and a command ends after 0.7 seconds without new words. Both are kept ready, and sound that follows a phrase like "start commands" is played again to the other recognizer, so that nothing is lost. All of this is in the `AppleSpeech` module, behind the `Transcriber` protocol. The `Speech` module is now called `SpeechInput`, because its old name hid Apple's framework.
+
+**Consequences:** No model of our own to train or ship, and speech stays on the Mac. macOS may need to download its files for a language first. We cannot fix the recognizers, only give them hints and clean up after them. Measurements are in [explorations.md](explorations.md).
+
 ## ADR-0019: Run Laya inside the app with Core ML
 
 - **Date:** 2026-12-23

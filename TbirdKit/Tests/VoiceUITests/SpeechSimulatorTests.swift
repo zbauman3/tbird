@@ -1,5 +1,5 @@
 import EditorCore
-import Speech
+import SpeechInput
 import Testing
 @testable import VoiceCommands
 @testable import VoiceUI

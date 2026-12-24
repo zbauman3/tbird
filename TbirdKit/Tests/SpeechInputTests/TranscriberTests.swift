@@ -1,7 +1,7 @@
-import Speech
+import SpeechInput
 import Testing
 
-private struct FakeTranscriber: SpeechTranscriber {
+private struct FakeTranscriber: Transcriber {
     let phrases: [String]
 
     func transcribe() -> AsyncThrowingStream<String, any Error> {

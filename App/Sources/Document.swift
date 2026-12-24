@@ -1,7 +1,8 @@
 import AppKit
+import AppleSpeech
 import EditorCore
 import EditorUI
-import Speech
+import SpeechInput
 import UniformTypeIdentifiers
 import VoiceCommands
 import VoiceUI
@@ -11,10 +12,16 @@ import VoiceUI
 final class Document: NSDocument {
     private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
 
-    /// Where speech comes from. Until there is a microphone, that is Help > Developer Tools >
-    /// Simulate Speech.
+    /// Phrases typed in Help > Developer Tools > Simulate Speech.
     let transcriber = TypedTranscriber()
-    private(set) lazy var voice = VoiceSession(editor: session) { [transcriber] in transcriber.transcribe() }
+    /// The microphone. To use another speech-to-text engine, replace this.
+    private let speech = {
+        var settings = AppleTranscriber.Settings()
+        settings.commandHints = VoiceHints.commands
+        return AppleTranscriber(settings: settings)
+    }()
+    private(set) lazy var voice = VoiceSession(
+        editor: session, source: { [transcriber] in transcriber.transcribe() }, microphone: { [speech] in speech.transcribe() })
 
     private var toolbar: EditorToolbar?
     private var importedName: String?
@@ -33,9 +40,10 @@ final class Document: NSDocument {
             case .pastePlain: editor.paste(withFormatting: false)
             }
         }
+        voice.modeChanged = { [speech] mode in speech.style = mode == .command ? .commands : .text }
         voice.prepareReader = { try await VoiceModels.shared.reader() }
         let toolbar = EditorToolbar(editor: content.editor, extraItems: [
-            (VoiceViews.modeItemIdentifier, { [voice] in VoiceViews.modeItem(for: voice) }),
+            (VoiceViews.modeItemIdentifier, { [weak self, voice] in VoiceViews.modeItem(for: voice) { self?.toggleListening(nil) } }),
         ])
         self.toolbar = toolbar
         let window = NSWindow(contentViewController: content)
@@ -69,6 +77,19 @@ final class Document: NSDocument {
             importedName = name as String
             displayName = importedName
         }
+    }
+
+    /// Only one document hears the microphone. Otherwise, everything would be typed into all of them.
+    @objc func toggleListening(_ sender: Any?) {
+        guard !voice.isMicrophoneOn else { return voice.stopListening() }
+        for case let other as Document in NSDocumentController.shared.documents where other !== self && other.voice.isMicrophoneOn {
+            other.voice.stopListening()
+        }
+        voice.startListening(withMicrophone: true)
+    }
+
+    @objc func useVoiceMode(_ sender: NSMenuItem) {
+        if let mode = (sender.representedObject as? String).flatMap(VoiceMode.init) { voice.mode = mode }
     }
 
     override func close() {
@@ -132,9 +153,15 @@ final class Document: NSDocument {
 
     override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(copyInFormat(_:)): !session.selection.isEmpty
-        case #selector(pasteFromFormat(_:)): NSPasteboard.general.string(forType: .string) != nil
-        default: super.validateMenuItem(menuItem)
+        case #selector(copyInFormat(_:)): return !session.selection.isEmpty
+        case #selector(toggleListening(_:)):
+            menuItem.title = voice.isMicrophoneOn ? "Stop Listening" : "Start Listening"
+            return true
+        case #selector(useVoiceMode(_:)):
+            menuItem.state = menuItem.representedObject as? String == voice.mode.rawValue ? .on : .off
+            return true
+        case #selector(pasteFromFormat(_:)): return NSPasteboard.general.string(forType: .string) != nil
+        default: return super.validateMenuItem(menuItem)
         }
     }
 

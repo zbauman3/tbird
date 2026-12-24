@@ -6,7 +6,7 @@ How to change what voice understands, for whoever comes back to this later. The 
 
 | Step | Where |
 |---|---|
-| 1. A transcriber delivers a finished phrase | `Speech`: `SpeechTranscriber`. Typed phrases use `TypedTranscriber` |
+| 1. A transcriber delivers a finished phrase | `SpeechInput`: `Transcriber`. The microphone uses `AppleTranscriber` in `AppleSpeech`, and typed phrases use `TypedTranscriber` |
 | 2. Fixed phrases, such as "stop listening", are matched by plain code | `VoiceControl.swift` |
 | 3. In writing mode, the phrase is written. In command mode, it is read | `VoiceSession.swift` |
 | 4. The reader splits it into commands and walks the tree, asking one question per level | `CommandReader.swift` |
@@ -15,6 +15,12 @@ How to change what voice understands, for whoever comes back to this later. The 
 | 7. Each step runs if it applies. If not, the user is told why | `VoiceSession.swift`, `Refusals.swift` |
 
 Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
+
+## Speech to text
+
+- **How long a pause ends a command:** `commandPause` in `AppleTranscriber.Settings`. Shorter is quicker, but cuts off people who stop to think.
+- **Words that are often misheard:** add them to `VoiceHints.swift`. Each entry makes listening start about 8 ms later.
+- **Another engine:** write a type that follows `Transcriber`, and use it in `App/Sources/Document.swift`.
 
 ## Fixing a phrase that went wrong
 

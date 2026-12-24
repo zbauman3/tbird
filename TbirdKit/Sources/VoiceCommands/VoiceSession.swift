@@ -4,8 +4,8 @@ import Observation
 
 /// Voice for one document: it takes in phrases, and dictates or runs commands.
 ///
-/// This is the only way in for speech. A microphone and the developer tool for typing phrases both
-/// deliver phrases through the stream given to `startListening`, so they behave exactly alike.
+/// This is the only way in for speech. The microphone and the developer tool for typing phrases both
+/// deliver phrases through a `Source`, so they behave exactly alike.
 @MainActor @Observable
 public final class VoiceSession {
     public struct Feedback: Hashable, Sendable {
@@ -37,13 +37,21 @@ public final class VoiceSession {
         }
     }
 
-    /// Where phrases come from. It is called each time listening starts.
+    /// A place that phrases come from. It is called each time listening starts.
     public typealias Source = @MainActor () -> AsyncThrowingStream<String, any Error>
 
     public var mode: VoiceMode = .writing {
-        didSet { if mode != oldValue { pending = nil } }
+        didSet {
+            guard mode != oldValue else { return }
+            pending = nil
+            modeChanged(mode)
+        }
     }
+    /// Whether phrases are taken in, from anywhere.
     public private(set) var isListening = false
+    public private(set) var isMicrophoneOn = false
+    /// Listening stopped by itself, and `feedback` says why.
+    public private(set) var hasFailed = false
     public private(set) var feedback: Feedback?
     public private(set) var log: [LogEntry] = []
     /// The last thing heard.
@@ -56,38 +64,69 @@ public final class VoiceSession {
     /// Cut, copy, and paste belong to the text view. Returns `false` if it did nothing.
     @ObservationIgnored public var runClipboardAction: (ClipboardAction) -> Bool = { _ in false }
 
+    /// Called after every change of the mode, also by voice. Recognizing speech can depend on it.
+    @ObservationIgnored public var modeChanged: (VoiceMode) -> Void = { _ in }
+
     @ObservationIgnored private let editor: EditorSession
     @ObservationIgnored private let source: Source
+    @ObservationIgnored private let microphone: Source?
     @ObservationIgnored private var listening: Task<Void, Never>?
     /// Commands that wait for the user to say yes.
     @ObservationIgnored private var pending: [Reading]?
     @ObservationIgnored private var lastReadings: [Reading] = []
 
-    public init(editor: EditorSession, reader: CommandReader = CommandReader(), source: @escaping Source) {
+    /// `source` is always there while listening. `microphone` joins it when the user turns it on.
+    public init(editor: EditorSession, reader: CommandReader = CommandReader(), source: @escaping Source, microphone: Source? = nil) {
         self.editor = editor
         self.reader = reader
         self.source = source
+        self.microphone = microphone
     }
 
     // MARK: Listening
 
-    public func startListening() {
-        guard !isListening else { return }
+    /// Does nothing if it is listening already, except that the microphone can still join.
+    public func startListening(withMicrophone: Bool = false) {
+        guard !isListening || withMicrophone && !isMicrophoneOn else { return }
+        if isListening { stopListening() }
         isListening = true
+        isMicrophoneOn = withMicrophone && microphone != nil
+        hasFailed = false
         feedback = nil
-        let phrases = source()
+        let phrases = Self.merged([source()] + (isMicrophoneOn ? [microphone?()].compactMap { $0 } : []))
         if prepareReader != nil { Task { [weak self] in await self?.getReady() } }
         listening = Task { [weak self] in
             do {
                 for try await phrase in phrases {
-                    guard let self, self.isListening, !Task.isCancelled else { return }
+                    guard let self, !Task.isCancelled else { return }
                     await self.receive(phrase)
                 }
-                self?.finishListening()
+                if !Task.isCancelled { self?.finishListening() }
             } catch {
-                self?.feedback = Feedback(kind: .info, message: "Voice stopped: \(error.localizedDescription)")
-                self?.finishListening()
+                guard let self, !Task.isCancelled else { return }
+                self.finishListening()
+                self.feedback = Feedback(kind: .refused, message: error.localizedDescription)
+                self.hasFailed = true
             }
+        }
+    }
+
+    public func dismissFailure() { hasFailed = false }
+
+    /// Phrases from all streams, in the order they arrive. It ends when any of them does.
+    private static func merged(_ streams: [AsyncThrowingStream<String, any Error>]) -> AsyncThrowingStream<String, any Error> {
+        AsyncThrowingStream { continuation in
+            let tasks = streams.map { stream in
+                Task {
+                    do {
+                        for try await phrase in stream { continuation.yield(phrase) }
+                        continuation.finish()
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                }
+            }
+            continuation.onTermination = { _ in tasks.forEach { $0.cancel() } }
         }
     }
 
@@ -111,6 +150,7 @@ public final class VoiceSession {
     private func finishListening() {
         listening = nil
         isListening = false
+        isMicrophoneOn = false
         pending = nil
     }
 

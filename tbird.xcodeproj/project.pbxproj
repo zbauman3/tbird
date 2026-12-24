@@ -9,10 +9,11 @@
 		A1B1D0000000000000000031 /* EditorUI in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000021 /* EditorUI */; };
 		A1B1D0000000000000000033 /* MarkdownFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000023 /* MarkdownFormat */; };
 		A1B1D0000000000000000034 /* HTMLFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000024 /* HTMLFormat */; };
-		A1B1D0000000000000000035 /* Speech in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000025 /* Speech */; };
+		A1B1D0000000000000000035 /* SpeechInput in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000025 /* SpeechInput */; };
 		A1B1D0000000000000000036 /* VoiceCommands in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000026 /* VoiceCommands */; };
 		A1B1D0000000000000000037 /* VoiceUI in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000027 /* VoiceUI */; };
 		A1B1D0000000000000000038 /* LayaModel in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000028 /* LayaModel */; };
+		A1B1D0000000000000000039 /* AppleSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000029 /* AppleSpeech */; };
 		A1B1D0000000000000000045 /* VoiceModels in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000044 /* VoiceModels */; };
 		A1B1D0000000000000000032 /* WordFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000022 /* WordFormat */; };
 		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -63,10 +64,11 @@
 				A1B1D0000000000000000032 /* WordFormat in Frameworks */,
 				A1B1D0000000000000000033 /* MarkdownFormat in Frameworks */,
 				A1B1D0000000000000000034 /* HTMLFormat in Frameworks */,
-				A1B1D0000000000000000035 /* Speech in Frameworks */,
+				A1B1D0000000000000000035 /* SpeechInput in Frameworks */,
 				A1B1D0000000000000000036 /* VoiceCommands in Frameworks */,
 				A1B1D0000000000000000037 /* VoiceUI in Frameworks */,
 				A1B1D0000000000000000038 /* LayaModel in Frameworks */,
+				A1B1D0000000000000000039 /* AppleSpeech in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -100,10 +102,11 @@
 				A1B1D0000000000000000022 /* WordFormat */,
 				A1B1D0000000000000000023 /* MarkdownFormat */,
 				A1B1D0000000000000000024 /* HTMLFormat */,
-				A1B1D0000000000000000025 /* Speech */,
+				A1B1D0000000000000000025 /* SpeechInput */,
 				A1B1D0000000000000000026 /* VoiceCommands */,
 				A1B1D0000000000000000027 /* VoiceUI */,
 				A1B1D0000000000000000028 /* LayaModel */,
+				A1B1D0000000000000000029 /* AppleSpeech */,
 			);
 			productName = tbird;
 			productReference = A1B1D0000000000000000005;
@@ -173,6 +176,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_RESOURCE_ACCESS_PRINTING = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -192,6 +196,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_RESOURCE_ACCESS_PRINTING = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -245,9 +250,9 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = HTMLFormat;
 		};
-		A1B1D0000000000000000025 /* Speech */ = {
+		A1B1D0000000000000000025 /* SpeechInput */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = Speech;
+			productName = SpeechInput;
 		};
 		A1B1D0000000000000000026 /* VoiceCommands */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -260,6 +265,10 @@
 		A1B1D0000000000000000028 /* LayaModel */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LayaModel;
+		};
+		A1B1D0000000000000000029 /* AppleSpeech */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AppleSpeech;
 		};
 	};
 	rootObject = A1B1D0000000000000000001 /* Project object */;

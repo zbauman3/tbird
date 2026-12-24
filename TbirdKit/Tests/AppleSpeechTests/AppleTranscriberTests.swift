@@ -1,0 +1,85 @@
+import AVFoundation
+import Speech
+import Testing
+import VoiceCommands
+@testable import AppleSpeech
+
+/// Plays a recording at the speed of real speech, because pauses matter.
+private struct Recording: AudioSource {
+    let file: URL
+
+    func record() async throws -> AsyncThrowingStream<AVReadOnlyAudioPCMBuffer, any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                let audio = try AVAudioFile(forReading: file), start = ContinuousClock.now
+                var time = 0.0
+                while audio.framePosition < audio.length, !Task.isCancelled {
+                    let buffer = AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.processingFormat.sampleRate / 10))!
+                    try audio.read(into: buffer)
+                    continuation.yield(AVReadOnlyAudioPCMBuffer(copying: buffer))
+                    time += 0.1
+                    try await Task.sleep(until: start + .seconds(time), clock: .continuous)
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Has the system voice say something.
+    static func saying(_ text: String) throws -> URL {
+        let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".aiff")
+        let say = Process()
+        say.executableURL = URL(filePath: "/usr/bin/say")
+        say.arguments = ["-o", file.path, text]
+        try say.run()
+        say.waitUntilExit()
+        return file
+    }
+}
+
+/// Without its language files, macOS would have to download them first.
+private func canRecognizeSpeech() async -> Bool {
+    let installed = await (SpeechTranscriber.installedLocales, DictationTranscriber.installedLocales)
+    return [installed.0, installed.1].allSatisfy { $0.contains { $0.identifier(.bcp47) == "en-US" } }
+}
+
+private var settings: AppleTranscriber.Settings {
+    var settings = AppleTranscriber.Settings()
+    settings.commandHints = VoiceHints.commands
+    return settings
+}
+
+private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " } }
+
+@Test func repeatedWordsAreMerged() {
+    #expect(Recognizer.withoutRepeatedWords("Select select last word") == "Select last word")
+    #expect(Recognizer.withoutRepeatedWords("replace 2 2 with that") == "replace 2 2 with that")
+}
+
+@Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+func commandsArriveOneByOne() async throws {
+    let file = try Recording.saying("go to the end [[slnc 1500]] unbold [[slnc 4000]] italicize the previous sentence [[slnc 1500]] undo [[slnc 1500]] highlight in pink [[slnc 1500]]")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var phrases: [String] = []
+    for try await phrase in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
+        phrases.append(plain(phrase))
+        if phrases.count == 5 { break }
+    }
+    #expect(phrases == ["go to the end", "unbold", "italicize the previous sentence", "undo", "highlight in pink"])
+}
+
+@Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+func styleCanChangeWhileListening() async throws {
+    let file = try Recording.saying("We had a wonderful time at the lake. [[slnc 1800]] start commands [[slnc 1000]] select last word [[slnc 1500]] unbold [[slnc 1500]]")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let transcriber = AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings)
+    var phrases: [String] = []
+    for try await phrase in transcriber.transcribe() {
+        phrases.append(phrase)
+        if plain(phrase) == "start commands" { transcriber.style = .commands }
+        if phrases.count == 4 { break }
+    }
+    #expect(phrases.first == "We had a wonderful time at the lake.")
+    #expect(phrases.map(plain).dropFirst() == ["start commands", "select last word", "unbold"])
+}
