@@ -15,3 +15,15 @@ import Testing
     #expect(document.text == "First link\nSecond\nContact")
     #expect(document.paragraphs[0].paragraph.runs.last?.format.link == "https://example.com")
 }
+
+/// "rem" sizes depend on the page's base size, which copied text leaves out.
+@Test(arguments: [
+    // Nothing is guessed: without a stated size, it is the 16 pixels that browsers use.
+    ("<p style='font-size: 1.8rem'>Text</p>", 21.6),
+    ("<html><style>html { font-size: 62.5% } p { font-size: 1.2rem }</style><p>Text</p></html>", 9),
+    ("<html><style>html { font-size: 20px } p { font-size: 2rem }</style><p>Text</p></html>", 30),
+])
+func relativeSizesFollowThePage(html: String, size: Double) throws {
+    let run = try #require(HTMLFile.document(from: Data(html.utf8)).document.paragraphs.first?.paragraph.runs.first)
+    #expect(abs((run.format.fontSize ?? 0) - size) < 0.01)
+}

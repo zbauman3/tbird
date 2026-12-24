@@ -24,6 +24,8 @@ struct StyleSheet {
     /// Rules by what the element needs to have, so that most rules never have to be checked.
     private var rules: [String: [Rule]] = [:]
     private var count = 0
+    /// What "1rem" stands for, in points.
+    private var rootSize = CSS.browserFontSize
 
     init(_ css: String) {
         var rest = Self.withoutComments(css)[...]
@@ -84,6 +86,11 @@ struct StyleSheet {
 
     /// Everything the page says about how an element looks, including its own `style`.
     func declarations(for node: Node) -> Declarations {
+        matchingDeclarations(for: node).mapValues { $0.localizedCaseInsensitiveContains("rem") ? resolvingRootSizes($0) : $0 }
+    }
+
+    /// The same, exactly as written.
+    private func matchingDeclarations(for node: Node) -> Declarations {
         var found: [Rule] = []
         if !rules.isEmpty {
             let keys = [node.name, "*"] + node.classes.map { "." + $0 } + (node.attributes["id"].map { ["#" + $0] } ?? [])
@@ -93,6 +100,18 @@ struct StyleSheet {
         var result = found.reduce(into: Declarations()) { $0.merge($1.declarations) { $1 } }
         if let style = node.attributes["style"] { result.merge(Self.declarations(style)) { $1 } }
         return result
+    }
+
+    private func resolvingRootSizes(_ value: String) -> String {
+        value.replacing(/(\d*\.?\d+)rem\b/.ignoresCase()) { match in "\((Double(match.1) ?? 0) * rootSize)pt" }
+    }
+
+    /// Uses the size that a page states for its "rem" sizes. Copied text leaves it out, and then the
+    /// usual size of browsers counts. Guessing better from the text would go wrong on other sites.
+    mutating func findRootSize(in root: Node) {
+        guard root.name == "html", let points = CSS.points(declarations(for: root)["font-size"], em: CSS.browserFontSize), points > 0
+        else { return }
+        rootSize = points
     }
 
     private static func matches(_ selectors: [Selector], _ node: Node) -> Bool {
@@ -151,6 +170,9 @@ struct StyleSheet {
 
 /// Values in style rules.
 enum CSS {
+    /// What browsers use when a page does not say: 16 pixels, in points.
+    static let browserFontSize = 12.0
+
     /// A length in points. `em` is the current font size.
     static func points(_ text: String?, em: Double) -> Double? {
         guard let text = text?.lowercased().trimmingCharacters(in: .whitespaces) else { return nil }
@@ -161,7 +183,7 @@ enum CSS {
         case "px": return number * 0.75
         case "": return number == 0 ? 0 : nil
         case "em": return number * em
-        case "rem": return number * NamedStyle.normal.textFormat.fontSize!
+        case "rem": return number * browserFontSize
         case "%": return number / 100 * em
         case "in": return number * 72
         case "cm": return number * 72 / 2.54

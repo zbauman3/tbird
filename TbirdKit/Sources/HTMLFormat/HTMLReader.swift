@@ -50,7 +50,9 @@ struct HTMLReader {
             if node.name == "style" { css += node.text + "\n" }
             if node.name == "a", let name = Self.internalName(node.attributes["href"]) { names.insert(name) }
         }
-        sheet = StyleSheet(css)
+        var sheet = StyleSheet(css)
+        sheet.findRootSize(in: root)
+        self.sheet = sheet
         linkedNames = names
     }
 
