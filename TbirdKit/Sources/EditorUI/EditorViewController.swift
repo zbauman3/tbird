@@ -338,6 +338,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         let layoutManager = textView.layoutManager as? EditorLayoutManager
         layoutManager?.lastLineMarker = isLast && item.length == 0 ? attributes[.listMarker] as? MarkerBox : nil
         layoutManager?.lastLineFont = attributes[.font] as? NSFont
+        // Nothing else redraws an empty document when only its marker changes.
+        if session.document.length == 0 { textView.needsDisplay = true }
     }
 }
 

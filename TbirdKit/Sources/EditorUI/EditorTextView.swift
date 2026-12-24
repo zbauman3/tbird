@@ -63,6 +63,11 @@ final class EditorTextView: NSTextView {
         super.setFrameSize(newSize)
     }
 
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        if textStorage?.length == 0 { (layoutManager as? EditorLayoutManager)?.drawLastLineMarker(at: textContainerOrigin) }
+    }
+
     // MARK: Selection
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {

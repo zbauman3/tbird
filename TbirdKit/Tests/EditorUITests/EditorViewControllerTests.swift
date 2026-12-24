@@ -181,3 +181,52 @@ private let noRange = NSRange(location: NSNotFound, length: 0)
     session.perform(.moveToEdge(.forward, .document, extending: false))
     #expect(!controller.moveLine(.forward))
 }
+
+/// The marker of an empty last line is drawn in its own way, because there is no character to carry it.
+/// It must not move when text is added.
+@MainActor
+@Test(arguments: [
+    (EditorCommand.toggleList(.bulleted), nil), (.toggleList(.numbered), nil), (.toggleList(.checklist), nil),
+    (.toggleList(.bulleted), EditorCommand.formatParagraphs(.lineSpacing(2))), (.toggleList(.bulleted), .formatText(.fontSize(28))),
+])
+func markerStaysWhenTextIsAdded(list: EditorCommand, format: EditorCommand?) throws {
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let session = EditorSession(document: RichDocument(text: ""), undoManager: undoManager)
+    let controller = EditorViewController(session: session)
+    controllers.append(controller)
+    controller.view.frame = NSRect(x: 0, y: 0, width: 500, height: 400)
+    let window = NSWindow(contentViewController: controller)
+    window.isReleasedWhenClosed = false
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    /// Where something is drawn left of the text on the last line, in pixels.
+    func marker() throws -> NSRect {
+        let layoutManager = try #require(view.layoutManager as? EditorLayoutManager), container = try #require(view.textContainer)
+        layoutManager.ensureLayout(for: container)
+        let line = try #require(layoutManager.markerRect(forParagraphAt: session.selectedParagraphs[0].start)).offsetBy(dx: view.textContainerOrigin.x, dy: view.textContainerOrigin.y)
+        let image = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: image)
+        let scale = CGFloat(image.pixelsWide) / view.bounds.width
+        let background = try #require(image.colorAt(x: 1, y: 1))
+        var result = NSRect.null
+        for y in Int(line.minY * scale)..<min(Int(line.maxY * scale), image.pixelsHigh) {
+            for x in 0..<Int((line.maxX - 3) * scale) where image.colorAt(x: x, y: y) != background {
+                result = result.union(NSRect(x: x, y: y, width: 1, height: 1))
+            }
+        }
+        return result
+    }
+    session.perform(list)
+    if let format { session.perform(format) }
+    for line in 1...3 {
+        let empty = try marker()
+        session.perform(.insertText("milk"))
+        let filled = try marker()
+        #expect(!empty.isNull && empty == filled, "line \(line): \(empty) \(filled)")
+        // "New line" by voice shows the line break before it is in the document.
+        controller.showSpeech("\n")
+        view.display()
+        controller.showSpeech(nil)
+        view.insertNewline(nil)
+    }
+}

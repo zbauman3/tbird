@@ -26,9 +26,21 @@ final class EditorLayoutManager: NSLayoutManager {
                 position = NSMaxRange(paragraph)
             }
         }
-        if let lastLineMarker, extraLineFragmentTextContainer != nil, NSMaxRange(characters) == storage.length {
-            draw(lastLineMarker, before: extraLineFragmentUsedRect.offsetBy(dx: origin.x, dy: origin.y), font: lastLineFont)
-        }
+        if NSMaxRange(characters) == storage.length { drawLastLineMarker(at: origin) }
+    }
+
+    /// The view calls this itself for an empty document, which has no glyphs to draw.
+    func drawLastLineMarker(at origin: NSPoint) {
+        guard let lastLineMarker, let line = emptyLastLine else { return }
+        let baseline = lastLineFont.map { line.maxY - defaultLineHeight(for: $0) + defaultBaselineOffset(for: $0) + origin.y }
+        draw(lastLineMarker, before: line.offsetBy(dx: origin.x, dy: origin.y), baseline: baseline, font: lastLineFont)
+    }
+
+    /// Where text would start on an empty last line. Unlike the place of a character, the system's
+    /// rectangle leaves out the padding at the side.
+    private var emptyLastLine: NSRect? {
+        guard let container = extraLineFragmentTextContainer else { return nil }
+        return extraLineFragmentUsedRect.offsetBy(dx: container.lineFragmentPadding, dy: 0)
     }
 
     /// Where the text container is being drawn, which differs between the window and paper.
@@ -113,7 +125,7 @@ final class EditorLayoutManager: NSLayoutManager {
     /// The space a paragraph's checkbox takes, in text container coordinates.
     func markerRect(forParagraphAt location: Int) -> NSRect? {
         let line: NSRect? = if location == textStorage?.length {
-            extraLineFragmentTextContainer == nil ? nil : extraLineFragmentUsedRect
+            emptyLastLine
         } else {
             firstLine(ofParagraphAt: location)
         }
