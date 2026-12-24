@@ -60,6 +60,11 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
 - [x] Build the first version, with a list of test phrases
 - [ ] Add the Insert and Document branches
 - [x] Update the Laya training data: it took "last word" as the word before the cursor, but it is the last word of the sentence
+- [ ] Explore accepting a set of known formats for each command, between keywords and free language. Test the current model first, then decide:
+  - A format is an action and a target, such as "[delete / remove / erase] [the] [last / next / this] [two] [words / sentences]". Each action gets a handful of verbs, and extra words such as "um" and "can you" are ignored
+  - A phrase that fits a format runs right away. For any other phrase, the model only suggests the closest command, and the app asks "Did you mean…?". If nothing is close, it does nothing and says so
+  - The cost: people have to learn the formats, a misheard word can break a match, and the app asks more often. In the tests of 2026-12-24, 46 of the 62 loose phrases that the model got right ran without asking
+  - Base the formats on phrases from real use
 - [ ] Split commands better. "Paste just the words, no styling" and "whoops, undo" are read as two commands
 - [x] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
 - [x] How do we catch commands that are not in the tree? Phrases with words that the chosen command does not know are refused.
