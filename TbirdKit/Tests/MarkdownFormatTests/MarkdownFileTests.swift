@@ -72,6 +72,32 @@ import Testing
         #expect(copy.leftOut.isEmpty)
     }
 
+    /// Marks only work beside certain characters. Where they cannot, no stray stars may show up.
+    @Test func marksNeverBecomeText() {
+        var bold = TextFormat(), italic = TextFormat(), both = TextFormat(), link = TextFormat(), struck = TextFormat()
+        bold.bold = true
+        italic.italic = true
+        both.bold = true
+        both.italic = true
+        struck.strikethrough = true
+        link.link = "https://example.com"
+        link.bold = true
+        for formats in [[bold], [italic], [both], [link], [struck], [bold, italic], [both, italic], [struck, both], [link, italic, struck]] {
+            for words in ["Note:", "(b)", "word", "#", "👍"] {
+                let runs = [Run("a")] + formats.map { Run(words, $0) } + [Run("b")]
+                let copy = MarkdownFile.document(from: MarkdownWriter.text(for: RichDocument([.paragraph(Paragraph(runs))])))
+                #expect(copy.document.text == runs.map(\.text).joined())
+            }
+        }
+        #expect(MarkdownWriter.text(for: RichDocument([.paragraph(Paragraph([Run("Note:", bold), Run("text")]))])) == "**Note**:text\n")
+        #expect(MarkdownWriter.text(for: RichDocument([.paragraph(Paragraph([Run("see "), Run("this", link)]))])) == "see **[this](https://example.com)**\n")
+    }
+
+    @Test func emptyChecklistItemsKeepTheirBoxes() {
+        let document = RichDocument([true, false].map { .paragraph(Paragraph("", format: ParagraphFormat(list: ListItem(.checklist, isChecked: $0)))) })
+        #expect(MarkdownFile.document(from: MarkdownWriter.text(for: document)).document == document)
+    }
+
     @Test func spacesStayOutsideMarks() {
         var bold = TextFormat()
         bold.bold = true

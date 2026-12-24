@@ -70,9 +70,10 @@ enum MarkdownWriter {
 
     // MARK: Text
 
-    /// A look that Markdown writes as marks around the text, from the outside in.
+    /// A look that Markdown writes as marks around the text, from the outside in. Links come last,
+    /// because the system does not read other marks inside them.
     private enum Look: CaseIterable {
-        case link, struck, bold, italic
+        case bold, italic, struck, link
 
         /// The marks for a format, or `nil` if it does not have this look.
         func marks(for format: TextFormat) -> Marks? {
@@ -92,40 +93,79 @@ enum MarkdownWriter {
 
     /// `isBold` means the text is bold anyway, as in a heading, so it needs no marks.
     private static func text(_ runs: [Run], isBold: Bool) -> String {
-        wrapped(runs, in: Look.allCases.filter { $0 != .bold || !isBold })
+        var looks = Look.allCases.filter { $0 != .bold || !isBold }
+        while true {
+            let result = wrapped(runs, in: looks)
+            // Some looks that overlap in the middle of a word cannot be written. The text matters more.
+            if looks.isEmpty || reads(result, as: runs.map(\.text).joined()) { return result }
+            looks.remove(at: max(looks.count - 2, 0))
+        }
     }
 
-    /// Puts marks around neighbors that share a look, one kind of mark at a time.
-    private static func wrapped(_ runs: [Run], in looks: [Look]) -> String {
+    /// Whether some Markdown shows exactly this text, without any marks that did not work.
+    private static func reads(_ markdown: String, as text: String) -> Bool {
+        guard markdown != text else { return true }
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: markdown, options: options)).map { String($0.characters) == text } ?? true
+    }
+
+    /// Puts marks around neighbors that share a look, one kind of mark at a time. `previous` and
+    /// `next` are the characters beside these runs.
+    private static func wrapped(_ runs: [Run], in looks: [Look], after previous: Character? = nil, before next: Character? = nil) -> String {
         guard let look = looks.first else { return escaped(runs.map(\.text).joined()) }
         let others = Array(looks.dropFirst())
         var result = "", start = runs.startIndex
         while start < runs.endIndex {
             let marks = look.marks(for: runs[start].format)
             let end = runs[start...].firstIndex { look.marks(for: $0.format) != marks } ?? runs.endIndex
-            var group = Array(runs[start..<end])
+            let group = Array(runs[start..<end])
+            let previous = start > runs.startIndex ? edge(of: runs[start - 1], atStart: false) : previous
+            let next = end < runs.endIndex ? edge(of: runs[end], atStart: true) : next
             start = end
             guard let marks else {
-                result += wrapped(group, in: others)
+                result += wrapped(group, in: others, after: previous, before: next)
                 continue
             }
-            // Marks only work when they touch the text, so spaces go outside.
-            var before = "", after = ""
-            while let first = group.first {
-                before += first.text.prefix(while: \.isWhitespace)
-                group[0].text = String(first.text.drop(while: \.isWhitespace))
-                if group[0].text.isEmpty { group.removeFirst() } else { break }
-            }
-            while let last = group.last {
-                let kept = last.text.reversed().drop(while: \.isWhitespace).reversed()
-                after = last.text.suffix(last.text.count - kept.count) + after
-                group[group.count - 1].text = String(kept)
-                if kept.isEmpty { group.removeLast() } else { break }
-            }
-            let inside = wrapped(group, in: others)
-            result += before + (inside.isEmpty ? "" : marks.before + inside + marks.after) + after
+            let (before, inner, after) = look == .link ? trimmed(group, after: " ", before: " ") : trimmed(group, after: previous, before: next)
+            let inside = wrapped(inner, in: others, after: before.last ?? previous, before: after.first ?? next)
+            // Beside a letter, marks around a link or around other marks would show up as text. "***" is fine.
+            func clashes(_ neighbor: Character?, _ edge: Character?) -> Bool { isWord(neighbor) && !isWord(edge) && edge != marks.before.first }
+            let isReadable = look == .link || !clashes(before.last ?? previous, inside.first) && !clashes(after.first ?? next, inside.last)
+            result += escaped(before) + (inside.isEmpty ? "" : isReadable ? marks.before + inside + marks.after : inside) + escaped(after)
         }
         return result
+    }
+
+    /// Takes away what cannot be at the edges inside marks: spaces, and punctuation if there is a letter
+    /// on the other side. "a**(b)**" would show the stars, but "a(**b**)" works.
+    private static func trimmed(_ runs: [Run], after previous: Character?, before next: Character?) -> (before: String, runs: [Run], after: String) {
+        var runs = runs, before = "", after = ""
+        func isExtra(_ character: Character, _ neighbor: Character?, _ run: Run) -> Bool {
+            character.isWhitespace || isWord(neighbor) && !isWord(character) && Look.link.marks(for: run.format) == nil
+        }
+        while let first = runs.first {
+            guard let character = first.text.first else { runs.removeFirst(); continue }
+            guard isExtra(character, before.last ?? previous, first) else { break }
+            before.append(runs[0].text.removeFirst())
+        }
+        while let last = runs.last {
+            guard let character = last.text.last else { runs.removeLast(); continue }
+            guard isExtra(character, after.first ?? next, last) else { break }
+            after = String(runs[runs.count - 1].text.removeLast()) + after
+        }
+        return (before, runs, after)
+    }
+
+    /// What a run shows at one end. Links start and end with brackets.
+    private static func edge(of run: Run, atStart: Bool) -> Character? {
+        Look.link.marks(for: run.format) != nil ? (atStart ? "[" : ")") : atStart ? run.text.first : run.text.last
+    }
+
+    /// Letters, digits, and everything else that Markdown does not count as punctuation, such as emoji.
+    private static func isWord(_ character: Character?) -> Bool {
+        guard let character, !character.isWhitespace, let scalar = character.unicodeScalars.first else { return false }
+        if scalar.isASCII { return character.isLetter || character.isNumber }
+        return !character.isPunctuation
     }
 
     private static func escaped(_ text: String) -> String {

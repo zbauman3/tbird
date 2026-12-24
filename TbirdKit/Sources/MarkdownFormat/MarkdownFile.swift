@@ -114,9 +114,10 @@ struct MarkdownReader {
             } else {
                 format.list = ListItem(isNumbered ? .numbered : .bulleted)
                 let start = paragraphs[0].first?.text ?? ""
-                if let box = ["[ ] ", "[x] ", "[X] "].first(where: start.hasPrefix) {
-                    format.list = ListItem(.checklist, isChecked: box != "[ ] ")
-                    paragraphs[0][0].text.removeFirst(4)
+                // The space after the box is missing if there is no text.
+                if let box = ["[ ]", "[x]", "[X]"].first(where: { start.hasPrefix($0 + " ") || start == $0 && paragraphs[0].count == 1 }) {
+                    format.list = ListItem(.checklist, isChecked: box != "[ ]")
+                    paragraphs[0][0].text.removeFirst(min(4, start.count))
                 }
             }
         }
