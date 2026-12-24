@@ -1,0 +1,99 @@
+# A third set of loosely worded phrases, written on 2026-12-24 before training model 4 and never used to
+# choose what to train on. Compare new models by this one. The same rules apply: never train on these.
+
+# Navigate
+hop back a couple of words => navigate.step.back | word
+slide ahead two words => navigate.step.forward | word 2
+return to where the paragraph begins => navigate.edge.start | paragraph
+get me to the finish of this sentence => navigate.edge.end | sentence current
+over to the sentence before this one => navigate.unit | sentence previous
+find me the following heading => navigate.heading.next
+one cell further along => navigate.cell.next
+drop down two lines => navigate.line | down | line 2
+
+# Select
+have the final sentence selected please => select.unit | sentence last
+hold on to the next three words => select.unit | word next 3
+all the text, select it => select.unit | document
+I'd like this paragraph selected => select.unit | paragraph current
+also grab the sentence after => select.extend.unit | sentence next
+run the selection on to the end of the sentence => select.extend.end | sentence
+forget the selection => select.none
+
+# Change: text
+the last word is wrong, delete it => change.delete | word last
+bin the last three words => change.delete | word last 3
+I'm not happy with this paragraph, remove it => change.delete | paragraph current
+could you lose the next word => change.delete | word next
+put that on my clipboard => change.clipboard.copy
+stick what I copied in here => change.clipboard.paste
+paste the bare text => change.clipboard.plain
+
+# Change: looks
+can I have this in bold => change.style.bold
+thick black lettering isn't needed, unbold it => change.style.no-bold
+lean the last word over => change.style.italic | word last
+these words shouldn't be slanted => change.style.no-italic
+run a line underneath the next word => change.style.underline | word next
+I don't want this underlined => change.style.no-underline
+line through the last sentence please => change.style.strikethrough | sentence last
+uncross that text => change.style.no-strikethrough
+raise it up like a footnote number => change.style.superscript
+my eyes are bad, bigger letters => change.size.bigger
+take the size down a notch => change.size.smaller
+eighteen point for this please => change.size.points | 18
+the next word ought to be blue => change.color.blue | word next
+brown lettering please => change.color.brown
+drop the color, just the default => change.color.automatic
+use the pink marker on this => change.highlight.pink
+wipe off the highlighter => change.highlight.none
+bring the letters nearer to each other => change.letter-spacing.tight
+get rid of all this fancy formatting => change.clear
+make them all big letters, capitals => change.case.upper
+none of this should be capitalized => change.case.lower
+it's only text, not a link => change.unlink
+
+# Change: paragraphs
+call this the title => change.paragraph-style.title
+this one is a second level heading => change.paragraph-style.heading2
+it's not a heading, just text => change.paragraph-style.normal
+stick it in the center => change.alignment.center
+flush left please => change.alignment.left
+over against the right margin => change.alignment.right
+more air between the lines, double it => change.line-spacing.double
+shift this paragraph inward => change.indent.in | paragraph current
+less of an indent there => change.indent.out
+dots in front of each of these => change.list.bulleted
+one two three style list please => change.list.numbered
+drop the bullets => change.list.none
+this item is finished => change.check.on
+take that check mark away again => change.check.off
+
+# Change: tables
+a new row beneath this one => change.table.row-below
+put in a row over this one => change.table.row-above
+insert another column on the left => change.table.column-left
+wipe out this column => change.table.delete-column
+
+# History
+whoops, I didn't want that => history.undo
+can you reverse what I just did => history.undo
+go back to what it was => history.undo
+no, I did want it, redo that => history.redo
+
+# Not commands
+my brother is a bold driver => none
+the bread needs another hour => none
+she always gets the last word => none
+order more paper towels => none
+how do I get to the library => none
+we lined the chairs up on the left => none
+call the pharmacy back => none
+put the kettle on => none
+he copied my homework => none
+I really like the way this sounds => none
+make a note for tomorrow => none
+send it to the printer => none
+the table was set for six => none
+give me a second to think => none
+did you hear that noise => none

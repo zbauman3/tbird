@@ -1,0 +1,109 @@
+# A second set of loosely worded phrases, written on 2026-12-24 before looking at any mistakes, to see
+# whether natural.txt had become too familiar. The same rules apply: never train on these.
+
+# Navigate
+scoot back three words => navigate.step.back | word 3
+jump forward one sentence => navigate.step.forward | sentence 1
+put me at the end of the document => navigate.edge.end | document
+back up to the top of this paragraph => navigate.edge.start | paragraph current
+I'd like to go to the next paragraph => navigate.unit | paragraph next
+cursor at the very end please => navigate.edge.end
+move along to the next heading => navigate.heading.next
+the heading above this one => navigate.heading.previous
+go back one cell in the table => navigate.cell.previous
+
+# Select
+pick the last three words => select.unit | word last 3
+I want to select this whole sentence => select.unit | sentence current
+get me the previous paragraph selected => select.unit | paragraph previous
+have the next word selected => select.unit | word next
+choose all of it => select.unit | document
+take in the next two words as well => select.extend.unit | word next 2
+select from here to the end of the document => select.extend.end | document
+never mind the selection, clear it => select.none
+
+# Change: text
+can you take out the last sentence => change.delete | sentence last
+please remove the word before this => change.delete | word previous
+that paragraph needs to go => change.delete | paragraph
+nuke the next sentence => change.delete | sentence next
+erase what I selected => change.delete
+make a copy of the last paragraph => change.clipboard.copy | paragraph last
+cut this out so I can move it later => change.clipboard.cut
+put what I copied right here => change.clipboard.paste
+paste but don't bring the formatting => change.clipboard.plain
+
+# Change: looks
+this needs to be bold => change.style.bold
+bold the first word of the sentence would you => change.style.bold | word first of sentence
+stop making it bold => change.style.no-bold
+I want that in italics => change.style.italic
+no italics on this one => change.style.no-italic
+underline the previous word for me => change.style.underline | word previous
+that doesn't need an underline => change.style.no-underline
+scratch a line through this => change.style.strikethrough
+can the text be bigger => change.size.bigger
+this is hard to read, make it larger => change.size.bigger
+a little smaller please => change.size.smaller
+make the letters size twenty => change.size.points | 20
+turn this sentence purple => change.color.purple | sentence current
+write this in orange => change.color.orange
+the color should be the usual one => change.color.automatic
+highlight that last word in green => change.highlight.green | word last
+get rid of the yellow behind it => change.highlight.none
+spread the letters out some more => change.letter-spacing.loose
+wash away all the formatting => change.clear
+everything in capital letters => change.case.upper
+put it in small letters => change.case.lower
+capitalize each word here => change.case.title
+kill the link => change.unlink
+
+# Change: paragraphs
+make this the title => change.paragraph-style.title
+I want this to be a smaller heading => change.paragraph-style.heading2
+it should just be normal text => change.paragraph-style.normal
+center this paragraph for me => change.alignment.center | paragraph current
+shove it to the left side => change.alignment.left
+have it line up on the right => change.alignment.right
+space the lines out double => change.line-spacing.double
+back to single spacing please => change.line-spacing.single
+scoot this in a bit => change.indent.in
+pull it back toward the margin => change.indent.out
+turn these into bullet points => change.list.bulleted
+number these for me => change.list.numbered
+I need a to do list here => change.list.checklist
+take away the bullets => change.list.none
+mark that as done => change.check.on
+that one isn't finished, uncheck it => change.check.off
+
+# Change: tables
+add another row at the bottom of this one => change.table.row-below
+I want a column to the left of this => change.table.column-left
+get rid of this row => change.table.delete-row
+I don't need this table => change.table.delete-table
+
+# History
+oops, go back => history.undo
+no no, take that back => history.undo
+undo the last couple of things please => history.undo
+put it back the way I had it a second ago => history.undo
+wait, bring that change back => history.redo
+
+# Not commands
+I need to call my mother tomorrow => none
+the last sentence of the book made me cry => none
+can you play some music => none
+he cut the bread and passed it around => none
+set a timer for ten minutes => none
+it was a bold move by the company => none
+save this as a PDF => none
+translate this into Spanish => none
+yeah that's fine => none
+hang on a second => none
+she put the letters in a box => none
+what time is it => none
+insert a photo from last summer => none
+they painted the fence white => none
+close the window => none
+we were undone by the weather => none
+check the spelling of that word => none

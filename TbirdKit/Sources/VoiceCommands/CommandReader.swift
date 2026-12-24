@@ -246,7 +246,11 @@ public struct CommandReader: Sendable {
     /// Finds the count of the target, and returns the first other number.
     private func number(in words: Words, target: inout Target?) -> Double? {
         let texts = words.texts
-        var numbers = texts.indices.filter { Double(texts[$0]) != nil }
+        var numbers = texts.indices.filter { index in
+            // The "one" of "make this one bold" is not a number.
+            let isPronoun = index > 0 && texts[index] == "1" && tuning.wordsBeforePronounOne.contains(texts[index - 1])
+            return Double(texts[index]) != nil && !isPronoun
+        }
         if let unit = target?.unit.rawValue, let position = texts.firstIndex(where: { $0.hasPrefix(unit) || (unit == "character" && $0.hasPrefix("letter")) }),
            let index = numbers.last(where: { $0 < position && position - $0 <= 2 }), let count = Int(texts[index]) {
             target?.count = count

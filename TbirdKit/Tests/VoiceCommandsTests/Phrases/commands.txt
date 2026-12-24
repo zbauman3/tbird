@@ -118,6 +118,8 @@ copy this paragraph => change.clipboard.copy | paragraph current
 # Change: looks
 bold => change.style.bold
 bold that => change.style.bold
+make this one bold => change.style.bold
+no bold on that one => change.style.no-bold
 make it bold => change.style.bold
 make that bold please => change.style.bold
 unbold => change.style.no-bold

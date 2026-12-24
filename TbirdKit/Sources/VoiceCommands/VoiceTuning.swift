@@ -20,6 +20,8 @@ public struct VoiceTuning: Sendable {
         and then also of for in on at from with into as is are was here there one ones by than out up off down its thing things stuff part bit little some more really actually \
         way text selection selected again back times time once twice only s let lets get have do does did wrote said typed change mistake
         """).texts)
+    /// After these, "one" stands for a thing: "this one", "the usual one".
+    public var wordsBeforePronounOne = Set(Words("this that the which each other another usual normal last next previous first").texts)
 
     public init() {}
 }

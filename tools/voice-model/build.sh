@@ -29,7 +29,7 @@ echo "4. Scoring"
 for model in keywords "$output" "work/$name.layamodel"; do
     [ "$model" = keywords ] || [ -d "$model" ] || continue
     echo "== $model"
-    "$tool" score "$model" "$phrases/commands.txt" "$phrases/natural.txt" | grep right
+    "$tool" score "$model" "$phrases/commands.txt" "$phrases"/natural*.txt | grep right
 done
 
 if [ -d "$output" ]; then

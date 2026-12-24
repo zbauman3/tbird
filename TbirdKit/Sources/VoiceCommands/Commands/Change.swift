@@ -64,25 +64,25 @@ extension CommandTree {
     }
 
     /// Voice never toggles: saying "bold" twice leaves the text bold (ADR-0017).
-    private static func onOff(_ toggle: TextToggle, _ title: String, _ names: [String]) -> [CommandNode] {
+    private static func onOff(_ toggle: TextToggle, _ title: String, _ meaning: String, _ names: [String]) -> [CommandNode] {
         [
-            .change(toggle.rawValue, title, "\(title) text", names, .formatText(toggle.change(to: true))),
+            .change(toggle.rawValue, title, meaning, names, .formatText(toggle.change(to: true))),
             .change("no-\(toggle.rawValue)", "No \(title.lowercased())", "Turn off \(title.lowercased())", off(names), .formatText(toggle.change(to: false))),
         ]
     }
 
     private static let style = CommandNode.group(
-        "style", "Style", "Turn bold, italic, underline, and similar styles on or off",
-        onOff(.bold, "Bold", ["bold", "bolded"])
-            + onOff(.italic, "Italic", ["italic", "italics", "italicize", "italicized"])
-            + onOff(.underline, "Underline", ["underline", "underlined"])
-            + onOff(.strikethrough, "Strikethrough", ["strikethrough", "strike through", "strike out", "cross out", "cross … out", "crossed out"])
-            + onOff(.smallCaps, "Small caps", ["small caps", "small capitals"])
-            + onOff(.superscript, "Superscript", ["superscript"])
-            + onOff(.subscript, "Subscript", ["subscript"])
+        "style", "Style", "Bold, italic, underline, strikethrough, small caps, superscript, or subscript",
+        onOff(.bold, "Bold", "Bold text", ["bold", "bolded"])
+            + onOff(.italic, "Italic", "Italic, slanted text", ["italic", "italics", "italicize", "italicized"])
+            + onOff(.underline, "Underline", "A line under the text", ["underline", "underlined"])
+            + onOff(.strikethrough, "Strikethrough", "Strikethrough, a line through the text", ["strikethrough", "strike through", "strike out", "cross out", "cross … out", "crossed out"])
+            + onOff(.smallCaps, "Small caps", "Capitals the size of small letters", ["small caps", "small capitals"])
+            + onOff(.superscript, "Superscript", "Superscript, small and raised", ["superscript"])
+            + onOff(.subscript, "Subscript", "Subscript, small and lowered", ["subscript"])
     )
 
-    private static let weight = CommandNode.group("weight", "Weight", "Make the strokes of letters thinner or thicker", [
+    private static let weight = CommandNode.group("weight", "Weight", "Make letters light, medium, heavy, or another thickness", [
         weight(.thin, ["thin"]), weight(.light, ["light", "lighter"]), weight(nil, ["regular weight", "normal weight", "default weight"]),
         weight(.medium, ["medium", "medium weight"]), weight(.semibold, ["semibold", "semi bold"]),
         weight(.heavy, ["heavy", "heavier"]), weight(.black, ["black weight", "extra heavy", "heaviest"]),
@@ -211,7 +211,7 @@ extension CommandTree {
         paragraph("after", "Normal space after", "The usual space below", ["space after", "space below"], .spaceAfter(nil)),
     ])
 
-    private static let indent = CommandNode.group("indent", "Indent", "Move paragraphs in or out", [
+    private static let indent = CommandNode.group("indent", "Indent", "Indent paragraphs, or move them back out", [
         .action("in", "Indent", "Further from the left side", ["indent", "indented", "increase … indent", "more indent"], usesTarget: true) {
             $0.selectingTarget + [.run(.formatParagraphs(.indent(by: $0.times)))]
         },
@@ -220,14 +220,14 @@ extension CommandTree {
         },
     ])
 
-    private static let list = CommandNode.group("list", "List", "Turn paragraphs into a list, or back into text", [
+    private static let list = CommandNode.group("list", "List", "Lists with bullets, numbers, or check boxes", [
         paragraph("bulleted", "Bulleted list", "A list with dots", ["list", "bullet", "bullets", "bulleted", "bullet list", "bulleted list", "bullet point", "bullet points"], .list(.bulleted)),
         paragraph("numbered", "Numbered list", "A list with numbers", ["numbered", "numbered list", "number list", "ordered list"], .list(.numbered)),
         paragraph("checklist", "Checklist", "A list with boxes to check", ["checklist", "check list", "to do list", "todo list", "checkboxes", "check boxes"], .list(.checklist)),
         paragraph("none", "No list", "Ordinary paragraphs again", off(["list", "bullet", "bullets", "bullet points", "numbers", "checklist", "checkboxes"]) + ["not a list", "out of the list"], .list(nil)),
     ])
 
-    private static let check = CommandNode.group("check", "Check", "Check an item off in a checklist, or uncheck it", [
+    private static let check = CommandNode.group("check", "Check", "Mark a checklist item as done or not done", [
         paragraph("on", "Check off", "Finished", ["check", "check off", "check … off", "checked", "tick", "tick … off", "mark … done", "mark … complete", "mark … completed", "mark … finished"], .checked(true)),
         paragraph("off", "Uncheck", "Not finished", ["uncheck", "unchecked", "untick", "not done", "mark … not done", "mark … undone", "mark … incomplete", "mark … unfinished"], .checked(false)),
     ])

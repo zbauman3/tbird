@@ -39,12 +39,14 @@ Changing the phrases helps most. All of them are plain text.
 - **Things that are not commands:** add them to `phrases/other.txt`.
 - **New commands** are covered by their wordings in the tree without any work here. `build.sh` names the ones that have no paraphrases yet.
 
+Look at how the command tree describes the choices, too (the third text of each node in `VoiceCommands/Commands`). The model reads these descriptions, so they should name what people ask for. Better ones helped even without training. `command.change` is close to the length limit, and `voice-model` stops with `questionTooLong` when it is over.
+
 When a model gets a phrase wrong, add several *similar* phrases, not that phrase itself. Otherwise you cannot tell whether it learned anything.
 
 ### Reading the score
 
 - `commands.txt` has the listed wordings. Expect a high score.
-- `natural.txt` has loose wordings that are never trained on. **This is the number to compare models by.** Phrases that use only listed wordings do not reach the model, as in the app. Set `MODEL_ONLY=1` to send them, too.
+- `natural.txt`, `natural-2.txt`, and `natural-3.txt` have loose wordings that are never trained on. **These are the numbers to compare models by.** Decide what to train on by the mistakes in the first two. Only look at the total of the third, so that it stays a fair test. Phrases that use only listed wordings do not reach the model, as in the app. Set `MODEL_ONLY=1` to send them, too.
 - **✗ means wrong without asking.** These matter most, because the app acts on them. `·` means wrong, but the app did nothing or asked first.
 - `ASK_BELOW` in `laya/settings.py` decides when the app asks. Raise it for fewer ✗ and more questions. "Right, but asks first" counts the questions that were not needed.
 

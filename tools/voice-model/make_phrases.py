@@ -96,9 +96,9 @@ SLOTS = {
 }
 
 
-def fill(command, wording, unsupported=False):
-    """Makes one phrase and its code from a wording. `unsupported` picks a target that commands cannot find yet."""
-    code = ""
+def fill(command, wording, unsupported=False, code=""):
+    """Makes one phrase and its code from a wording. `unsupported` picks a target that commands cannot find yet.
+    `code` is the target of wordings that name it themselves."""
     if "@" in wording:
         wording, code = (part.strip() for part in wording.split("@"))
     for slot, kinds in SLOTS.items():
@@ -158,6 +158,7 @@ for line in (HERE / "phrases/paraphrases.txt").read_text().splitlines():
     if not line or line.startswith("#"):
         continue
     command, wordings = line.split(" => ")
+    command, _, target = command.partition(" | ")
     colors = COLORS if command.endswith(".COLOR") else HIGHLIGHTS if command.endswith(".HIGHLIGHT") else [None]
     for color in colors:
         path = command if color is None else command.rsplit(".", 1)[0] + "." + color
@@ -166,7 +167,7 @@ for line in (HERE / "phrases/paraphrases.txt").read_text().splitlines():
         options = [w.strip() for w in wordings.split(" | ")]
         for wording in options if color is None else rng.sample(options, 5):
             for _ in range(PER_WORDING if color is None and "{" in wording else 1):
-                phrase, code = fill(path, wording.replace("{c}", color or ""))
+                phrase, code = fill(path, wording.replace("{c}", color or ""), code=target)
                 add(phrase, code)
             # Acting on the wrong text is the worst mistake, and deleting it most of all.
             for _ in range((4 if path == "change.delete" else 1) if "{t}" in wording else 0):
