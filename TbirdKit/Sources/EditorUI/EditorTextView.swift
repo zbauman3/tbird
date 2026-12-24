@@ -432,6 +432,8 @@ final class EditorTextView: NSTextView {
         var range: Range<Int>
         var text = ""
         var isSuggestion = false
+        /// Speech that is not finished. Like a suggestion, it goes away as soon as anything else happens.
+        var isSpeech = false
     }
 
     private var composition: Composition?
@@ -465,6 +467,29 @@ final class EditorTextView: NSTextView {
             composition = nil
             restoreText()
         }
+    }
+
+    /// Shows words at the cursor while they are being spoken. They are not part of the document, so
+    /// they are not saved or undone. `nil` takes them away.
+    func showSpeech(_ text: String?) {
+        guard let text, !text.isEmpty else {
+            if composition?.isSpeech == true { unmarkText() }
+            return
+        }
+        // Someone may be typing an accent.
+        guard composition == nil || composition?.isSpeech == true else { return }
+        composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, isSpeech: true)
+        isComposing = true
+        super.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        // The system uses the color and the underline of normal composing, whatever the text has.
+        textStorage?.addAttributes([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0], range: markedRange())
+        scrollRangeToVisible(selectedRange())
+    }
+
+    /// Keys such as the arrows act on the document, and not on words that are not in it.
+    override func doCommand(by selector: Selector) {
+        showSpeech(nil)
+        super.doCommand(by: selector)
     }
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
@@ -519,6 +544,7 @@ final class EditorTextView: NSTextView {
     // MARK: Checkboxes
 
     override func mouseDown(with event: NSEvent) {
+        showSpeech(nil)
         let point = convert(event.locationInWindow, from: nil)
         if let edge = tableEdge(at: point) {
             resize(edge, from: event)

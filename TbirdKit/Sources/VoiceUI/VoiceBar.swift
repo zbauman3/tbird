@@ -24,6 +24,12 @@ public struct VoiceBar: View {
             Spacer(minLength: 12)
             if voice.hasFailed {
                 Button("Dismiss") { voice.dismissFailure() }.controlSize(.small)
+            } else if let words = voice.unfinishedWords {
+                Text(words + "…")
+                    .foregroundStyle(.secondary)
+                    .italic()
+                    .lineLimit(1)
+                    .truncationMode(.head)
             } else if let phrase = voice.lastPhrase {
                 Text("“\(phrase)”")
                     .foregroundStyle(.secondary)

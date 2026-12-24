@@ -40,6 +40,7 @@ final class Document: NSDocument {
             case .pastePlain: editor.paste(withFormatting: false)
             }
         }
+        voice.showUnfinishedText = { [weak editor = content.editor] in editor?.showSpeech($0) }
         voice.modeChanged = { [speech] mode in speech.style = mode == .command ? .commands : .text }
         voice.prepareReader = { try await VoiceModels.shared.reader() }
         let toolbar = EditorToolbar(editor: content.editor, extraItems: [

@@ -85,7 +85,7 @@ The microphone, the engine, knowing when a phrase has ended, and all of writing 
 - [x] Which speech-to-text engine should tbird use? Apple's recognizers on the Mac, for the first version (ADR-0020)
 - [ ] Try it with real voices, and tune the pause that ends a command. So far it was only tested with the system voice
 - [ ] Is Apple's option for atypical speech (`atypicalSpeech`) useful? Only the dictation recognizer has it
-- [ ] Show words while they are being spoken
+- [x] Show words while they are being spoken: gray at the cursor when writing, and in the status bar. They are not in the document until they are final
 - [ ] Spoken editing while writing, such as "new paragraph", "comma", and "scratch that"
 - [ ] Keep listening when the microphone changes, for example when headphones are plugged in. Now it stops and says so
 - [ ] Show progress when macOS has to download its speech files first

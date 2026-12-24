@@ -1,5 +1,6 @@
 import Decisions
 import EditorCore
+import SpeechInput
 import Foundation
 import Testing
 @testable import VoiceCommands
@@ -142,11 +143,11 @@ private struct BrokenModel: DecisionModel {
     }
 
     @Test func phrasesArriveThroughTheSource() async throws {
-        var send: AsyncThrowingStream<String, any Error>.Continuation?
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
         voice.startListening()
-        send?.yield("six")
-        send?.yield("stop listening")
+        send?.yield(.phrase("six"))
+        send?.yield(.phrase("stop listening"))
         for _ in 0..<200 where voice.isListening { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!voice.isListening)
         #expect(editor.document.text == "One two. Three four five. six")
@@ -155,7 +156,7 @@ private struct BrokenModel: DecisionModel {
 
     @Test func microphoneJoinsAndItsProblemsAreShown() async throws {
         struct Unplugged: LocalizedError { var errorDescription: String? { "Unplugged" } }
-        var typed: AsyncThrowingStream<String, any Error>.Continuation?, spoken: AsyncThrowingStream<String, any Error>.Continuation?
+        var typed: AsyncThrowingStream<SpokenWords, any Error>.Continuation?, spoken: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor, source: { AsyncThrowingStream { typed = $0 } }, microphone: { AsyncThrowingStream { spoken = $0 } })
         var modes: [VoiceMode] = []
         voice.modeChanged = { modes.append($0) }
@@ -167,9 +168,9 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.isListening && !voice.isMicrophoneOn && spoken == nil)
         voice.startListening(withMicrophone: true)
         #expect(voice.isListening && voice.isMicrophoneOn)
-        typed?.yield("six")
+        typed?.yield(.phrase("six"))
         try await wait { voice.log.count == 1 }
-        spoken?.yield("start commands")
+        spoken?.yield(.phrase("start commands"))
         try await wait { voice.mode == .command }
         #expect(modes == [.command])
         #expect(voice.isMicrophoneOn, "Ending the first round must not end the second")
@@ -179,5 +180,25 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.feedback?.message == "Unplugged")
         voice.startListening()
         #expect(!voice.hasFailed)
+    }
+
+    @Test func unfinishedWordsAreOnlyShown() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        var shown: [String?] = []
+        voice.showUnfinishedText = { shown.append($0) }
+        voice.startListening()
+        for words in ["six", "six seven"] { send?.yield(.unfinished(words)) }
+        send?.yield(.phrase("Six seven."))
+        send?.yield(.unfinished("start commands"))
+        send?.yield(.phrase("start commands"))
+        send?.yield(.unfinished("select last"))
+        for _ in 0..<200 where voice.unfinishedWords != "select last" { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(voice.unfinishedWords == "select last")
+        #expect(shown.prefix(3) == [" six", " six seven", nil], "With the space that the text will have")
+        #expect(shown.dropFirst(3).allSatisfy { $0 == nil }, "Commands are not text")
+        #expect(editor.document.text == "One two. Three four five. Six seven.")
+        voice.stopListening()
+        #expect(voice.unfinishedWords == nil)
     }
 }

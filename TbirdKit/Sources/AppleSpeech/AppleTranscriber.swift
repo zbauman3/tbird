@@ -46,7 +46,7 @@ public final class AppleTranscriber: Transcriber {
         set { currentStyle.withLock { $0 = newValue } }
     }
 
-    public func transcribe() -> AsyncThrowingStream<String, any Error> {
+    public func transcribe() -> AsyncThrowingStream<SpokenWords, any Error> {
         AsyncThrowingStream { continuation in
             let work = Task {
                 do {
@@ -60,7 +60,7 @@ public final class AppleTranscriber: Transcriber {
         }
     }
 
-    private func run(_ phrases: AsyncThrowingStream<String, any Error>.Continuation) async throws {
+    private func run(_ phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation) async throws {
         let settings = settings
         // Loading a recognizer takes a moment, so there is always one ready for each style. Otherwise
         // the first words would pile up, and separate commands would run together.
@@ -111,14 +111,14 @@ final class Recognizer: @unchecked Sendable {
     private var recent: [(chunk: AVReadOnlyAudioPCMBuffer, start: Double)] = []
     private var time = 0.0
 
-    init(style: AppleTranscriber.Style, settings: AppleTranscriber.Settings, phrases: AsyncThrowingStream<String, any Error>.Continuation) async throws {
+    init(style: AppleTranscriber.Style, settings: AppleTranscriber.Settings, phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation) async throws {
         self.style = style
         let module: any SpeechModule
         let heard: AsyncThrowingStream<Heard, any Error>
         switch style {
         case .text:
             guard let locale = await Self.locale(SpeechTranscriber.supportedLocale) else { throw AppleTranscriber.Problem.languageNotSupported }
-            let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.fastResults], attributeOptions: [])
+            let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
             module = transcriber
             heard = Self.stream(transcriber.results) { Heard(text: String($0.text.characters), isFinal: $0.isFinal, end: $0.range.end.seconds) }
         case .commands:
@@ -192,22 +192,25 @@ final class Recognizer: @unchecked Sendable {
     }
 
     private static func deliver(
-        _ heard: AsyncThrowingStream<Heard, any Error>, to phrases: AsyncThrowingStream<String, any Error>.Continuation,
+        _ heard: AsyncThrowingStream<Heard, any Error>, to phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation,
         in style: AppleTranscriber.Style, endingAfter pause: Duration?, _ analyzer: SpeechAnalyzer, _ lastPhraseEnd: LastPhraseEnd
     ) async throws {
         var latest = "", ending: Task<Void, Never>?
         defer { ending?.cancel() }
         for try await item in heard {
+            let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let phrase = style == .commands ? withoutRepeatedWords(text) : text
             if item.isFinal {
                 ending?.cancel()
                 latest = ""
                 lastPhraseEnd.seconds.withLock { $0 = item.end }
-                let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let phrase = style == .commands ? withoutRepeatedWords(text) : text
                 // Sometimes a period arrives by itself.
-                if !Task.isCancelled, phrase.contains(where: { $0.isLetter || $0.isNumber }) { phrases.yield(phrase) }
-            } else if let pause, item.text != latest {
+                let hasWords = phrase.contains { $0.isLetter || $0.isNumber }
+                if !Task.isCancelled { phrases.yield(hasWords ? .phrase(phrase) : .unfinished("")) }
+            } else if item.text != latest {
                 latest = item.text
+                if !Task.isCancelled { phrases.yield(.unfinished(phrase)) }
+                guard let pause else { continue }
                 ending?.cancel()
                 ending = Task {
                     try? await Task.sleep(for: pause)

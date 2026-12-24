@@ -24,6 +24,10 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         }
     }
 
+    /// Shows words at the cursor while they are being spoken, or takes them away with `nil`. The
+    /// document does not change.
+    public func showSpeech(_ text: String?) { textView.showSpeech(text) }
+
     // The clipboard, for controls outside the text view. Each returns `false` if there is nothing to do.
 
     public func copySelection() -> Bool {

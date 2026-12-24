@@ -1,5 +1,6 @@
 import AVFoundation
 import Speech
+import SpeechInput
 import Testing
 import VoiceCommands
 @testable import AppleSpeech
@@ -62,7 +63,8 @@ func commandsArriveOneByOne() async throws {
     let file = try Recording.saying("go to the end [[slnc 1500]] unbold [[slnc 4000]] italicize the previous sentence [[slnc 1500]] undo [[slnc 1500]] highlight in pink [[slnc 1500]]")
     defer { try? FileManager.default.removeItem(at: file) }
     var phrases: [String] = []
-    for try await phrase in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
+    for try await words in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
+        guard case .phrase(let phrase) = words else { continue }
         phrases.append(plain(phrase))
         if phrases.count == 5 { break }
     }
@@ -75,11 +77,17 @@ func styleCanChangeWhileListening() async throws {
     defer { try? FileManager.default.removeItem(at: file) }
     let transcriber = AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings)
     var phrases: [String] = []
-    for try await phrase in transcriber.transcribe() {
+    var unfinished: [String] = []
+    for try await words in transcriber.transcribe() {
+        guard case .phrase(let phrase) = words else {
+            if case .unfinished(let text) = words, phrases.isEmpty { unfinished.append(text) }
+            continue
+        }
         phrases.append(phrase)
         if plain(phrase) == "start commands" { transcriber.style = .commands }
         if phrases.count == 4 { break }
     }
+    #expect(unfinished.contains("We had a wonderful"), "Words show up before the sentence ends")
     #expect(phrases.first == "We had a wonderful time at the lake.")
     #expect(phrases.map(plain).dropFirst() == ["start commands", "select last word", "unbold"])
 }

@@ -1,6 +1,7 @@
 import EditorCore
 import Foundation
 import Observation
+import SpeechInput
 
 /// Voice for one document: it takes in phrases, and dictates or runs commands.
 ///
@@ -38,12 +39,13 @@ public final class VoiceSession {
     }
 
     /// A place that phrases come from. It is called each time listening starts.
-    public typealias Source = @MainActor () -> AsyncThrowingStream<String, any Error>
+    public typealias Source = @MainActor () -> AsyncThrowingStream<SpokenWords, any Error>
 
     public var mode: VoiceMode = .writing {
         didSet {
             guard mode != oldValue else { return }
             pending = nil
+            show(unfinished: "")
             modeChanged(mode)
         }
     }
@@ -56,6 +58,8 @@ public final class VoiceSession {
     public private(set) var log: [LogEntry] = []
     /// The last thing heard.
     public private(set) var lastPhrase: String?
+    /// What is being said right now. It can still change.
+    public private(set) var unfinishedWords: String?
 
     @ObservationIgnored public var reader: CommandReader
     /// Provides the reader to use, if it can change or takes time to load. Called when listening
@@ -64,6 +68,8 @@ public final class VoiceSession {
     /// Cut, copy, and paste belong to the text view. Returns `false` if it did nothing.
     @ObservationIgnored public var runClipboardAction: (ClipboardAction) -> Bool = { _ in false }
 
+    /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`.
+    @ObservationIgnored public var showUnfinishedText: (String?) -> Void = { _ in }
     /// Called after every change of the mode, also by voice. Recognizing speech can depend on it.
     @ObservationIgnored public var modeChanged: (VoiceMode) -> Void = { _ in }
 
@@ -97,9 +103,12 @@ public final class VoiceSession {
         if prepareReader != nil { Task { [weak self] in await self?.getReady() } }
         listening = Task { [weak self] in
             do {
-                for try await phrase in phrases {
+                for try await words in phrases {
                     guard let self, !Task.isCancelled else { return }
-                    await self.receive(phrase)
+                    switch words {
+                    case .unfinished(let words): self.show(unfinished: words)
+                    case .phrase(let phrase): await self.receive(phrase)
+                    }
                 }
                 if !Task.isCancelled { self?.finishListening() }
             } catch {
@@ -114,7 +123,7 @@ public final class VoiceSession {
     public func dismissFailure() { hasFailed = false }
 
     /// Phrases from all streams, in the order they arrive. It ends when any of them does.
-    private static func merged(_ streams: [AsyncThrowingStream<String, any Error>]) -> AsyncThrowingStream<String, any Error> {
+    private static func merged(_ streams: [AsyncThrowingStream<SpokenWords, any Error>]) -> AsyncThrowingStream<SpokenWords, any Error> {
         AsyncThrowingStream { continuation in
             let tasks = streams.map { stream in
                 Task {
@@ -152,13 +161,23 @@ public final class VoiceSession {
         isListening = false
         isMicrophoneOn = false
         pending = nil
+        show(unfinished: "")
     }
 
     // MARK: Phrases
 
+    private func show(unfinished words: String) {
+        guard unfinishedWords ?? "" != words else { return }
+        unfinishedWords = words.isEmpty ? nil : words
+        // "Start commands" is not going to be text.
+        let isText = !words.isEmpty && mode == .writing && VoiceControl.matching(words, in: mode, isAsking: false) == nil
+        showUnfinishedText(isText ? spaced(words) : nil)
+    }
+
     /// Handles one finished phrase. Phrases have to come one after the other.
     func receive(_ phrase: String) async {
         let phrase = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        show(unfinished: "")
         guard !phrase.isEmpty else { return }
         lastPhrase = phrase
         let spokenIn = mode
@@ -209,14 +228,18 @@ public final class VoiceSession {
         }
     }
 
-    /// Adds text at the cursor, with a space before it where one is missing.
-    private func dictate(_ phrase: String) {
+    /// Adds a space before a phrase if it needs one at the cursor.
+    private func spaced(_ phrase: String) -> String {
         let before = editor.document.text(before: editor.selection.lowerBound)
         let needsSpace = before.map { !$0.isWhitespace && !"([{“‘\"".contains($0) } ?? false
         let isPunctuation = phrase.first.map { ".,;:!?)]}”’".contains($0) } ?? false
+        return (needsSpace && !isPunctuation ? " " : "") + phrase
+    }
+
+    private func dictate(_ phrase: String) {
         // Each phrase is its own step when undoing.
         editor.endTyping()
-        editor.perform(.insertText((needsSpace && !isPunctuation ? " " : "") + phrase))
+        editor.perform(.insertText(spaced(phrase)))
         editor.endTyping()
     }
 

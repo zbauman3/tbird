@@ -61,7 +61,11 @@ public final class SpeechSimulator {
     @MainActor @Observable
     final class Model {
         private(set) var target: Target?
-        var text = ""
+        /// Words show up while they are typed, as they do while someone speaks.
+        var text = "" {
+            didSet { if text != oldValue, !text.isEmpty || !isSending { target?.transcriber.start(saying: text) } }
+        }
+        @ObservationIgnored private var isSending = false
         @ObservationIgnored private let findTarget: @MainActor () -> Target?
 
         init(findTarget: @escaping @MainActor () -> Target?) { self.findTarget = findTarget }
@@ -72,7 +76,9 @@ public final class SpeechSimulator {
             let phrase = text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !phrase.isEmpty, let target, target.voice.isListening else { return NSSound.beep() }
             target.transcriber.say(phrase)
+            isSending = true
             text = ""
+            isSending = false
         }
 
         /// The log as lines for `Tests/VoiceCommandsTests/Phrases/commands.txt`.
