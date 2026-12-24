@@ -22,10 +22,10 @@ struct AboutPanelTests {
     }
 
     @Test func listsDetailsBelowTheBuild() {
-        var model = "Laya"
+        let model = NSMutableString(string: "Laya")
         let panel = AboutPanel(build: BuildRecord(commit: "a35b82e")) { ["Voice model: \(model)"] }
         #expect(panel.lines == ["Build a35b82e", "Voice model: Laya"])
-        model = "Keywords Only"
+        model.setString("Keywords Only")
         #expect(panel.lines.last == "Voice model: Keywords Only")
         #expect(AboutPanel(build: nil).lines.isEmpty)
     }
