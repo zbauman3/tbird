@@ -2,11 +2,13 @@
 
 A reference list of what Google Docs can do, to help decide what tbird's editor should include. Researched on 2026-12-23 from Google's help pages and release notes.
 
-**Status:** draft for review. The "tbird" column is a suggestion, not a decision:
+**Decided on 2026-12-23** (ADR-0008 to ADR-0010 in [adr.md](adr.md)): continuous scrolling only, no collaboration or comments, and Word files handled only at import and export. Tables, images, and reading aloud wait until later.
+
+**Status:** draft for review. The "tbird" column includes those decisions. Everything else in it is a suggestion:
 
 - **Core:** needed to write, format, and save an ordinary document
 - **Later:** useful, but the editor works without it
-- **Skip:** depends on Google's services, or is mainly for teams
+- **Skip:** not planned, because it needs pages, collaboration, or Google's services
 
 Features marked † come from general knowledge and were not confirmed in the sources.
 
@@ -66,8 +68,8 @@ Features marked † come from general knowledge and were not confirmed in the so
 | First-line and hanging indents | Exact values | Later |
 | Move paragraph up or down | | Later |
 | Borders and shading | Lines around a paragraph, background color, padding | Later |
-| Keep with next, keep lines together | Controls how text splits across pages | Later |
-| Prevent single lines | Stops one line being left alone on a page | Later |
+| Keep with next, keep lines together | Controls how text splits across pages | Skip |
+| Prevent single lines | Stops one line being left alone on a page | Skip |
 | Text direction † | Left to right, or right to left | Later |
 
 ## 3. Lists
@@ -115,24 +117,24 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | Feature | Details | tbird |
 |---|---|---|
 | Pageless format | Continuous scrolling, with narrow, medium, or wide text | Core |
-| Pages format | Shows page edges and breaks | Core |
-| Page size, margins, orientation | | Core |
-| Page break | Also "page break before" as a paragraph setting | Core |
-| Page color | | Later |
-| Section breaks | Next page or continuous | Later |
-| Mixed portrait and landscape | By selection or section | Later |
-| Columns | Up to 3, with column breaks | Later |
-| Watermark | Text or image, repeated on every page | Later |
-| Line numbers | Whole document or one section, with restart options | Later |
-| Save as default page setup | | Later |
+| Pages format | Shows page edges and breaks | Skip |
+| Page size, margins, orientation | | Skip |
+| Page break | Also "page break before" as a paragraph setting | Skip |
+| Page color | | Skip |
+| Section breaks | Next page or continuous | Skip |
+| Mixed portrait and landscape | By selection or section | Skip |
+| Columns | Up to 3, with column breaks | Skip |
+| Watermark | Text or image, repeated on every page | Skip |
+| Line numbers | Whole document or one section, with restart options | Skip |
+| Save as default page setup | | Skip |
 
 ## 7. Headers, footers, and references
 
 | Feature | Details | tbird |
 |---|---|---|
-| Headers and footers | | Later |
-| Different first page, or odd and even pages | Also different by section | Later |
-| Page numbers and page count | Can start on a chosen page or section | Later |
+| Headers and footers | | Skip |
+| Different first page, or odd and even pages | Also different by section | Skip |
+| Page numbers and page count | Can start on a chosen page or section | Skip |
 | Footnotes | | Later |
 | Captions | Numbered labels, such as "Figure 1", that renumber themselves. Added in November 2026 | Later |
 | Cross-references and table of captions | Links to captions that update themselves. Added in November 2026 | Later |
@@ -154,15 +156,15 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 
 | Feature | Details | tbird |
 |---|---|---|
-| Insert a table | Up to 20 by 20 when inserted | Core |
-| Add and delete rows and columns | | Core |
-| Resize rows and columns | Also make them all the same size | Core |
+| Insert a table | Up to 20 by 20 when inserted | Later |
+| Add and delete rows and columns | | Later |
+| Resize rows and columns | Also make them all the same size | Later |
 | Merge, unmerge, and split cells | | Later |
 | Cell color, borders, padding, alignment | | Later |
 | Move rows and columns | By dragging | Later |
 | Sort rows | Ascending or descending | Later |
-| Pinned header row | Repeats at the top of each page | Later |
-| Stop rows splitting across pages | | Later |
+| Pinned header row | Repeats at the top of each page | Skip |
+| Stop rows splitting across pages | | Skip |
 | Table position | Left, center, right, or with text wrapped around it | Later |
 | Table linked to a spreadsheet | From Google Sheets | Skip |
 
@@ -170,9 +172,9 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 
 | Feature | Details | tbird |
 |---|---|---|
-| Insert an image | From a file, by dragging, or by pasting | Core |
-| Resize an image | | Core |
-| Alt text | A description for screen readers | Core |
+| Insert an image | From a file, by dragging, or by pasting | Later |
+| Resize an image | | Later |
+| Alt text | A description for screen readers | Later |
 | Text wrapping | In line, wrap, break, behind, or in front | Later |
 | Crop, rotate, replace | | Later |
 | Color, brightness, contrast, transparency | | Later |
@@ -223,7 +225,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | New, open, rename, move, duplicate | | Core |
 | Print | | Core |
 | Export to PDF | | Core |
-| Import and export Word | .docx, with tracked changes kept as suggestions | Core |
+| Import and export Word | .docx. Google keeps tracked changes as suggestions, which tbird will not have | Core |
 | Export to plain text | .txt | Core |
 | Import † and export rich text | .rtf | Core |
 | Import and export Markdown | .md files can also be edited directly, since October 2026 | Later |
@@ -241,9 +243,9 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 |---|---|---|
 | Version history | See and restore earlier versions, and see what changed | Core |
 | Named versions | Up to 40 per document | Later |
-| Comments | Attached to text or images. Reply, resolve, reopen, search | Later |
-| Suggesting mode | Edits show as proposals to accept or reject | Later |
-| Accept or reject all | With a preview | Later |
+| Comments | Attached to text or images. Reply, resolve, reopen, search | Skip |
+| Suggesting mode | Edits show as proposals to accept or reject | Skip |
+| Accept or reject all | With a preview | Skip |
 | Emoji reactions | | Skip |
 | Assign tasks in comments | Work or school accounts | Skip |
 
@@ -274,9 +276,9 @@ Google Docs has voice typing with a published list of commands. This is the clos
 | Lists | Create, or add an item | Core |
 | Move around | To the start or end of something, to the next or previous one, or by a number | Core |
 | Jump to things | Next heading, link, list, image, table, footnote, misspelling, or formatting change | Later |
-| Insert | Link, comment, bookmark, equation, footnote, header, footer, line, page break, table of contents | Later |
+| Insert | Link, bookmark, equation, footnote, line, table of contents. Google also covers comments, headers, footers, and page breaks | Later |
 | Tables | Create by size, add and remove rows and columns, leave the table | Later |
-| Columns | 1 to 3, with column breaks | Later |
+| Columns | 1 to 3, with column breaks | Skip |
 | Scroll | Up and down | Core |
 | Stop and resume | "Resume" jumps back to the end and keeps typing | Core |
 | Help | Shows the list of commands | Core |

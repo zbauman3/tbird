@@ -17,6 +17,39 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0010: No collaboration features
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** tbird is for one person writing on their own Mac.
+
+**Decision:** Leave out all collaboration, including shared editing, comments, and suggested edits.
+
+**Consequences:** Documents and the editor stay much simpler. Comments and tracked changes in imported Word files have no equivalent in tbird.
+
+## ADR-0009: Isolate Word support to import and export
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Word files need to be traded with other people, but Word's format is large and should not shape the rest of the app.
+
+**Decision:** Keep all Word (.docx) logic in its own module, used only during import and export. Import converts a Word file into tbird's own document model, and export converts it back. Nothing else in the app knows about Word.
+
+**Consequences:** The editor and file format can be designed without Word in mind, and Word support can be tested and replaced on its own. Anything tbird cannot represent may be lost between import and export, so we need to decide how to handle that. See the [backlog](backlog.md).
+
+## ADR-0008: Use continuous scrolling only, without pages
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Google Docs offers both a paged and a continuous format. Page layout adds a lot of complexity and is not needed.
+
+**Decision:** tbird shows documents as one continuous scroll. It has no page view, and no features that depend on pages, such as headers, footers, page numbers, and columns.
+
+**Consequences:** The editor is much simpler. Printing and PDF export still need to split text into pages, but only at that moment.
+
 ## ADR-0007: Make edit mode modal, with commands built from small steps
 
 - **Date:** 2026-12-23
