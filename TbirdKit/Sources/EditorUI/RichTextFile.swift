@@ -34,6 +34,11 @@ public enum RichTextFile {
             for key in [NSAttributedString.Key.foregroundColor, .backgroundColor] {
                 if let color = (attributes[key] as? NSColor)?.usingColorSpace(.sRGB) { text.addAttribute(key, value: color, range: range) }
             }
+            // The system font cannot leave the Mac. Its stand-in has no semibold, and would look too light.
+            if let font = attributes[.font] as? NSFont, font.familyName?.hasPrefix(".") == true, weight(of: font) == .semibold,
+               let bold = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(.bold), size: font.pointSize) {
+                text.addAttribute(.font, value: bold, range: range)
+            }
             if let offset = attributes[.baselineOffset] as? CGFloat, let font = attributes[.font] as? NSFont {
                 text.removeAttribute(.baselineOffset, range: range)
                 text.addAttribute(.superscript, value: offset > 0 ? 1 : -1, range: range)
@@ -164,7 +169,11 @@ public enum RichTextFile {
         var format = TextFormat()
         if let font = attributes[.font] as? NSFont {
             let traits = font.fontDescriptor.symbolicTraits
-            if traits.contains(.bold) { format.bold = true }
+            format.fontWeight = weight(of: font)
+            if format.fontWeight == .bold || format.fontWeight == nil && traits.contains(.bold) {
+                format.fontWeight = nil
+                format.bold = true
+            }
             if traits.contains(.italic) { format.italic = true }
             // System fonts have private names that start with a period.
             if let family = font.familyName, !family.hasPrefix(".") { format.fontName = family }
@@ -183,6 +192,21 @@ public enum RichTextFile {
         }
         format.highlight = color(attributes[.backgroundColor]).flatMap { $0 == DocumentColor(red: 1, green: 1, blue: 1) ? nil : $0 }
         return format
+    }
+
+    /// `nil` for regular text.
+    private static func weight(of font: NSFont) -> FontWeight? {
+        let traits = font.fontDescriptor.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any]
+        return switch traits?[.weight] as? Double ?? 0 {
+        case ..<(-0.5): .thin
+        case ..<(-0.2): .light
+        case ..<0.15: nil
+        case ..<0.27: .medium
+        case ..<0.35: .semibold
+        case ..<0.5: .bold
+        case ..<0.6: .heavy
+        default: .black
+        }
     }
 
     private static func cellFormat(_ block: NSTextTableBlock) -> CellFormat {

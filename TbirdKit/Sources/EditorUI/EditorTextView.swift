@@ -45,6 +45,7 @@ final class EditorTextView: NSTextView {
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         textContainerInset = NSSize(width: 24, height: 24)
         loadWritingSettings()
+        registerForDraggedTypes(acceptableDragTypes)
     }
 
     /// Keeps the storage alive, because a layout manager does not own it.
@@ -310,7 +311,11 @@ final class EditorTextView: NSTextView {
         if !copyPlainText(to: .general) { NSSound.beep() }
     }
 
-    /// Pastes plain text. "Paste and Match Style" is the system's `pasteAsPlainText(_:)`.
+    /// "Paste and Match Style". The system's version stays off, because of how this view edits.
+    override func pasteAsPlainText(_ sender: Any?) {
+        if !pastePlainText(from: .general, matchingDestination: true) { NSSound.beep() }
+    }
+
     @objc func pasteWithoutFormatting(_ sender: Any?) {
         if !pastePlainText(from: .general, matchingDestination: false) { NSSound.beep() }
     }
@@ -318,10 +323,16 @@ final class EditorTextView: NSTextView {
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
         case #selector(copyWithoutFormatting(_:)): !session.selection.isEmpty
-        case #selector(pasteWithoutFormatting(_:)): NSPasteboard.general.availableType(from: [.string]) != nil
+        case #selector(pasteWithoutFormatting(_:)), #selector(pasteAsPlainText(_:)):
+            NSPasteboard.general.availableType(from: [.string]) != nil
         default: super.validateUserInterfaceItem(item)
         }
     }
+
+    /// The system does not offer this view as a place to drop text by itself.
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { readablePasteboardTypes }
+
+    override func updateDragTypeRegistration() { registerForDraggedTypes(acceptableDragTypes) }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard sender.draggingSource as? NSTextView === self, sender.draggingSourceOperationMask.contains(.move) else {

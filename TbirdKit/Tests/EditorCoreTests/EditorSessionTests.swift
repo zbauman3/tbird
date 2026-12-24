@@ -451,3 +451,33 @@ private struct SeededGenerator: RandomNumberGenerator {
         return state ^ (state >> 31)
     }
 }
+
+/// Text copied from part of a heading looks the same wherever it is pasted.
+@MainActor @Test func pastingKeepsTheLookOfTheStyle() {
+    let heading = Paragraph("Big news", format: ParagraphFormat(style: .heading1))
+    let copied = RichDocument([.paragraph(heading)]).content(in: 0..<3)
+
+    let empty = EditorSession(document: RichDocument([.paragraph(Paragraph()), .paragraph(Paragraph("x"))]))
+    empty.perform(.insertContent(copied))
+    #expect(empty.document.paragraphs[0].paragraph == Paragraph("Big", format: ParagraphFormat(style: .heading1)))
+
+    let body = EditorSession(document: RichDocument(text: "one two"))
+    body.perform(.select(4..<4))
+    body.perform(.insertContent(copied))
+    let runs = body.document.paragraphs[0].paragraph.runs
+    #expect(body.document.paragraphs[0].paragraph.format.style == .normal)
+    #expect(runs.map(\.text) == ["one ", "Big", "two"])
+    #expect(runs[1].format.bold == true && runs[1].format.fontSize == 24)
+
+    let list = ParagraphFormat(list: ListItem(.bulleted))
+    let item = EditorSession(document: RichDocument([.paragraph(Paragraph("", format: list))]))
+    item.perform(.insertContent(copied))
+    #expect(item.document.paragraphs[0].paragraph.format == list)
+    #expect(item.document.paragraphs[0].paragraph.runs[0].format.bold == true)
+
+    let moved = EditorSession(document: RichDocument([.paragraph(heading), .paragraph(Paragraph("end"))]))
+    moved.perform(.select(0..<3))
+    moved.perform(.moveSelection(to: 12))
+    #expect(moved.document.text == " news\nendBig")
+    #expect(moved.document.paragraphs[1].paragraph.runs.last?.format.bold == true)
+}

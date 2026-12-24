@@ -154,4 +154,9 @@ private let noRange = NSRange(location: NSNotFound, length: 0)
     session.perform(.selectAll)
     menu.update()
     #expect(copies.allSatisfy { $0.isEnabled })
+    // Every way to paste is available whenever there is text to paste.
+    let canPaste = NSPasteboard.general.availableType(from: [.string]) != nil
+    let pastes = menu.items.filter { $0.accessibilityLabel()?.hasPrefix("Paste With") == true }
+    #expect(pastes.count == 3)
+    #expect(pastes.allSatisfy { $0.isEnabled == canPaste })
 }

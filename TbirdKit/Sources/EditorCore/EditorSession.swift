@@ -346,7 +346,7 @@ public final class EditorSession {
         case .insertParagraph: insertParagraph()
         case .insertContent(let content):
             commit(named: command.title) { document, cursor in
-                cursor = Range(at: document.replace(selection, with: content.blocks))
+                cursor = Range(at: document.replace(selection, withFormatted: content.blocks))
             }
         case .insertPlainText(let text, let matchingDestination):
             let content = matchingDestination ? paragraphsMatchingSelection(from: text) : RichDocument.paragraphs(from: text)
@@ -374,14 +374,14 @@ public final class EditorSession {
             commit(named: command.title) { document, cursor in
                 if target > selection.upperBound {
                     let before = document.length
-                    let end = document.replace(target..<target, with: content)
+                    let end = document.replace(target..<target, withFormatted: content)
                     let inserted = document.length
                     document.replace(selection, with: [])
                     let removed = inserted - document.length
                     cursor = (end - (inserted - before) - removed)..<(end - removed)
                 } else {
                     document.replace(selection, with: [])
-                    cursor = target..<document.replace(target..<target, with: content)
+                    cursor = target..<document.replace(target..<target, withFormatted: content)
                 }
             }
         case .replaceAll(let query, let text):

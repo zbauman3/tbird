@@ -115,3 +115,21 @@ private func sample() -> RichDocument {
     #expect(view.readSelection(from: pasteboard))
     #expect(session.document.text == "plain")
 }
+
+@MainActor
+@Test func richTextKeepsFontWeights() throws {
+    func copied(_ weight: FontWeight, _ font: String?) throws -> TextFormat? {
+        var format = TextFormat()
+        format.fontWeight = weight
+        format.fontName = font
+        let data = try #require(RichTextFile.data(for: RichDocument([.paragraph(Paragraph([Run("a", format)]))])))
+        return try RichTextFile.converter.read?(data).document.paragraphs[0].paragraph.runs[0].format
+    }
+    #expect(try copied(.light, nil)?.fontWeight == .light)
+    #expect(try copied(.medium, nil)?.fontWeight == .medium)
+    #expect(try copied(.semibold, nil)?.bold == true)
+    #expect(try copied(.medium, "Avenir Next")?.fontWeight == .medium)
+    #expect(try copied(.semibold, "Avenir Next")?.fontWeight == .semibold)
+    #expect(try copied(.bold, "Avenir Next")?.bold == true)
+    #expect(try copied(.regular, "Avenir Next")?.fontWeight == nil)
+}

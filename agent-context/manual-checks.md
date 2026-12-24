@@ -9,7 +9,7 @@ Things a person needs to try in the running app, because automated tests and bac
 
 ## Editing
 
-- [ ] **Dragging text:** select some text, hold the mouse on it for a moment, then drag it elsewhere in the document. It moves, and one Undo puts it back.
+- [ ] **Dragging text:** select some text, hold the mouse on it for a moment, then drag it elsewhere in the document. It moves, and one Undo puts it back. Reported broken and fixed on 2026-12-23, so it needs another try.
 - [ ] **Copy and paste menu:** the clipboard button at the start of the second row opens, and each choice works, including when pasting into and from other apps.
 - [ ] **Pasting from the web:** copy from a Google Doc in Chrome and Safari, and from an ordinary website, then paste into tbird. Headings, lists, links, and tables arrive, and the text is readable in light and dark mode.
 - [ ] **Pasting into Google Docs:** copy formatted text, a list, and a table from tbird, and paste them into a Google Doc.

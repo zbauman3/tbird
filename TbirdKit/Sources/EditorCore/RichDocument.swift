@@ -201,6 +201,33 @@ public struct RichDocument: Hashable, Sendable {
         return range.lowerBound + (content.isEmpty ? 0 : Self.length(of: content))
     }
 
+    /// Replaces a range with content that keeps its look, as when pasting or moving text.
+    ///
+    /// Text that joins a paragraph with another style brings the look of its old style along. An
+    /// empty paragraph takes on the style of a single pasted paragraph, unless it is in a list.
+    @discardableResult
+    mutating func replace(_ range: Range<Int>, withFormatted content: [Block]) -> Int {
+        let range = clamped(range), all = paragraphs
+        let first = all.last { $0.start <= range.lowerBound }!
+        let last = all.last { $0.start <= range.upperBound }!
+        guard case .paragraph(let pasted) = content.first else { return replace(range, with: content) }
+        let old = first.paragraph.format
+        let isEmpty = range.lowerBound == first.start && range.upperBound == last.end
+        if content.count == 1, isEmpty, old.list == nil, pasted.format.style != old.style || pasted.format.list != nil {
+            let end = replace(range, with: content)
+            updateParagraph(at: first.location) { paragraph in
+                paragraph.format = pasted.format
+                paragraph.format.anchor = old.anchor
+            }
+            return end
+        }
+        var content = content
+        if content.count == 1 || range.lowerBound > first.start {
+            content[0] = .paragraph(pasted.withLook(for: old.style))
+        }
+        return replace(range, with: content)
+    }
+
     private static func shareContainer(_ a: ParagraphLocation, _ b: ParagraphLocation) -> Bool {
         switch (a, b) {
         case (.body, .body): true

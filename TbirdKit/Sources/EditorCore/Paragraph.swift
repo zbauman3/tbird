@@ -45,6 +45,21 @@ public struct Paragraph: Codable, Hashable, Sendable {
         return result
     }
 
+    /// The same text for use in a paragraph with another style, with the look that came from this
+    /// paragraph's style set directly.
+    func withLook(for style: NamedStyle) -> Paragraph {
+        guard style != format.style else { return self }
+        let base = format.style.textFormat
+        return Paragraph(runs.map { run in
+            var run = run
+            run.format.bold = run.format.bold ?? base.bold
+            run.format.italic = run.format.italic ?? base.italic
+            run.format.fontSize = run.format.fontSize ?? base.fontSize
+            run.format.color = run.format.color ?? base.color
+            return run
+        }, format: format)
+    }
+
     /// Changes the runs inside a range.
     mutating func transform(_ range: Range<Int>, _ change: (inout Run) -> Void) {
         let middle = runs(in: range).map { run in
