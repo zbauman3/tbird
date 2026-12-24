@@ -142,6 +142,32 @@ import Testing
         #expect(imported.leftOut.map(\.name) == ["Links to other files or headings"])
     }
 
+    /// Items pass their look on to the lists inside them, so those have to say when theirs differs.
+    @Test func nestedListsKeepTheirOwnLook() {
+        func item(_ text: String, _ kind: ListKind, _ indent: Int, _ change: (inout ParagraphFormat) -> Void = { _ in }) -> Block {
+            var format = ParagraphFormat(indent: indent, list: ListItem(kind))
+            change(&format)
+            return .paragraph(Paragraph(text, format: format))
+        }
+        let document = RichDocument([
+            item(" one  two", .bulleted, 0) { $0.alignment = .right; $0.lineSpacing = 2 },
+            item("inner", .numbered, 1), item("other", .checklist, 1), item("last", .bulleted, 0),
+            .paragraph(Paragraph("between")),
+            item("deep", .bulleted, 2), item("less", .numbered, 1), item("  x", .numbered, 2), item("", .numbered, 2),
+        ])
+        #expect(HTMLFile.document(from: Data(HTMLWriter.page(for: document).utf8)).document == document)
+    }
+
+    @Test func readsShortFontsAndSkipsHiddenCells() {
+        let imported = read("""
+        <style>p.p1 { margin: 0; font: italic bold 24.0px/2 'Helvetica Neue', Arial }</style>
+        <p class="p1">one</p><table><tr><td style="display: none">hidden</td><td>two</td></tr></table>
+        """)
+        #expect(imported.document.text == "one\ntwo\n")
+        let format = paragraphs(imported.document)[0].runs[0].format
+        #expect(format.bold == true && format.italic == true && format.fontSize == 18 && format.fontName == "Helvetica Neue")
+    }
+
     @Test func readsMessyPages() {
         #expect(read("just text").document.text == "just text")
         #expect(read("").document == RichDocument())

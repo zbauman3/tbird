@@ -134,6 +134,7 @@ struct StyleSheet {
                 result[name] = value
                 // These short forms set the same things as the long ones, so the last one counts.
                 if name == "background" { result["background-color"] = value }
+                if name == "font" { result.merge(font(value)) { $1 } }
                 for box in ["margin", "padding"] where name == box {
                     let sides = value.split(whereSeparator: \.isWhitespace).map(String.init)
                     result[box + "-top"] = sides[0]
@@ -164,6 +165,25 @@ struct StyleSheet {
             part.append(character)
         }
         finish()
+        return result
+    }
+}
+
+extension StyleSheet {
+    /// The parts of the short form "italic bold 12px/1.5 Helvetica, Arial", which apps such as TextEdit write.
+    private static func font(_ value: String) -> Declarations {
+        let words = value.split(separator: " ")
+        // The size comes before the names. Weights look like sizes, but have no unit.
+        guard let index = words.firstIndex(where: { $0.first?.isNumber == true && Double($0) == nil || $0.hasSuffix("large") || $0.hasSuffix("small") || $0 == "medium" }),
+              index + 1 < words.count else { return [:] }
+        let size = words[index].split(separator: "/", maxSplits: 1).map(String.init)
+        var result = ["font-size": size[0], "font-family": words[(index + 1)...].joined(separator: " "), "font-weight": "normal", "font-style": "normal"]
+        if size.count > 1 { result["line-height"] = size[1] }
+        for word in words[..<index] {
+            if word == "italic" || word == "oblique" { result["font-style"] = String(word) }
+            if word.hasPrefix("bold") || word == "lighter" || Double(word) != nil { result["font-weight"] = String(word) }
+            if word == "small-caps" { result["font-variant"] = String(word) }
+        }
         return result
     }
 }

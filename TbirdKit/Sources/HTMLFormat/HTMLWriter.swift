@@ -69,54 +69,70 @@ enum HTMLWriter {
         return (result + lists.closed(to: 0)).trimmingCharacters(in: .newlines)
     }
 
-    /// The lists that are open. Every open list has an open item, except ones opened only to reach
-    /// a deeper level.
+    /// The lists that are open. Every open list has an open item.
     private struct Lists {
-        var open: [(kind: ListKind, hasItem: Bool)] = []
+        var open: [(kind: ListKind, format: ParagraphFormat)] = []
 
         mutating func closed(to count: Int) -> String {
             var result = ""
-            while open.count > count {
-                let list = open.removeLast()
-                result += (list.hasItem ? "</li>" : "") + (list.kind == .numbered ? "</ol>\n" : "</ul>\n")
-            }
+            while open.count > count { result += "</li>" + (open.removeLast().kind == .numbered ? "</ol>\n" : "</ul>\n") }
             return result
         }
 
-        /// Everything needed before an item.
-        mutating func start(_ kind: ListKind, level: Int) -> String {
+        /// Everything needed before the tag of an item.
+        mutating func start(_ kind: ListKind, _ format: ParagraphFormat) -> String {
+            let level = format.indent
             var result = closed(to: level + 1)
             if open.count == level + 1, open[level].kind != kind { result += closed(to: level) }
             if open.count == level + 1 {
-                if open[level].hasItem { result += "</li>\n" }
+                open.removeLast()
+                result += "</li>\n"
             } else {
-                while open.count <= level {
-                    open.append((kind, false))
-                    switch kind {
-                    case .bulleted: result += "<ul>\n"
-                    case .numbered: result += "<ol>\n"
-                    case .checklist: result += "<ul style=\"list-style-type: none\">\n"
-                    }
+                while open.count < level {
+                    // A list has to be inside an item. This one only leads to a deeper level.
+                    result += Self.tag(kind) + "<li style=\"list-style-type: none\">"
+                    open.append((kind, ParagraphFormat()))
                 }
+                result += Self.tag(kind)
             }
-            open[level].hasItem = true
+            open.append((kind, format))
             return result
+        }
+
+        private static func tag(_ kind: ListKind) -> String {
+            switch kind {
+            case .bulleted: "<ul>\n"
+            case .numbered: "<ol>\n"
+            case .checklist: "<ul style=\"list-style-type: none\">\n"
+            }
         }
     }
 
     private static func add(_ paragraph: Paragraph, isInTable: Bool, to result: inout String, _ lists: inout Lists) {
         let format = paragraph.format, isPlain = format.style == .normal
-        let content = text(paragraph)
+        var content = text(paragraph)
         var style: [String] = []
-        if let alignment = format.alignment { style.append("text-align: " + (alignment == .justified ? "justify" : alignment.rawValue)) }
-        if let spacing = format.lineSpacing { style.append("line-height: \(number(spacing * normalLineHeight))") }
+        let start = format.list.map { lists.start($0.kind, format) }
+        // Items pass these on to the lists inside them.
+        let outer = format.list == nil ? [] : lists.open.dropLast().map(\.format)
+        if let alignment = format.alignment {
+            style.append("text-align: " + (alignment == .justified ? "justify" : alignment.rawValue))
+        } else if outer.contains(where: { $0.alignment != nil }) {
+            style.append("text-align: start")
+        }
+        if let spacing = format.lineSpacing ?? (outer.contains { $0.lineSpacing != nil } ? ParagraphFormat.defaultLineSpacing : nil) {
+            style.append("line-height: \(number(spacing * normalLineHeight))")
+        }
         // The style sheet gives the usual space, except where headings are in lists or cells.
         let isUsual = !isInTable && (format.list == nil || isPlain)
         let usual: (before: Double, after: Double) = isInTable ? (0, 0) : (0, 2)
         if let space = format.spaceBefore ?? (isUsual ? nil : usual.before) { style.append("margin-top: \(number(space))pt") }
         if let space = format.spaceAfter ?? (isUsual ? nil : usual.after) { style.append("margin-bottom: \(number(space))pt") }
         if format.style == .title || format.style == .subtitle { style += look(of: format.style) }
-        if needsSpaces(paragraph.text) { style.append("white-space: pre-wrap") }
+        if needsSpaces(paragraph.text) {
+            // On an item, this would also show the line breaks between the tags of the lists inside it.
+            if format.list == nil { style.append("white-space: pre-wrap") } else { content = "<span style=\"white-space: pre-wrap\">\(content)</span>" }
+        }
         let id = format.anchor.map { " id=\"\(escaped($0))\"" } ?? ""
         let tag = switch format.style {
         case .normal: "p"
@@ -125,12 +141,12 @@ enum HTMLWriter {
         }
         let end = "</\(tag.prefix { $0 != " " })>"
 
-        guard let list = format.list else {
+        guard let list = format.list, let start else {
             if format.indent > 0 { style.append("margin-left: \(number(Double(format.indent) * indentPoints))pt") }
             result += lists.closed(to: 0) + "<\(tag)\(id)\(attribute(style))>\(content.isEmpty ? "<br>" : content)\(end)\n"
             return
         }
-        result += lists.start(list.kind, level: format.indent)
+        result += start
         let marker = list.markerColor.map { ["--marker-color: \($0.css)"] } ?? []
         let box = list.kind == .checklist ? "<input type=\"checkbox\" disabled\(list.isChecked ? " checked" : "")>" : ""
         if isPlain {

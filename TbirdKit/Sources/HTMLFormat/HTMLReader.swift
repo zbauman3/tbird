@@ -422,8 +422,9 @@ struct HTMLReader {
                     let style = sheet.declarations(for: child)
                     if style["display"] == "none" { continue }
                     let inner = self.context(for: child, style, isBlock: true, in: context)
-                    let cells = child.elements.filter { $0.name == "td" || $0.name == "th" }.map { cell in
+                    let cells = child.elements.filter { $0.name == "td" || $0.name == "th" }.compactMap { cell -> (Node, Context, StyleSheet.Declarations)? in
                         let style = sheet.declarations(for: cell)
+                        if style["display"] == "none" || cell.attributes["hidden"] != nil { return nil }
                         return (cell, self.context(for: cell, style, isBlock: true, in: inner), style)
                     }
                     let height = CSS.points(style["height"], em: inner.fontSize) ?? 0
