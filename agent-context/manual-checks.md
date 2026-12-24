@@ -1,0 +1,25 @@
+# Manual checks
+
+Things a person needs to try in the running app, because automated tests and background checks could not cover them. Check an item off once it works. If it doesn't, add a short note under it saying what happened.
+
+## Documents
+
+- [ ] **Version history:** File > Browse All Versions opens, shows older versions, and can restore one. It did not open while tbird was in the background.
+- [ ] **Sharing:** each choice in File > Share opens the system's share menu, and the shared file opens correctly.
+
+## Editing
+
+- [ ] **Dragging text:** select some text, hold the mouse on it for a moment, then drag it elsewhere in the document. It moves, and one Undo puts it back.
+- [ ] **Copy as Markdown:** select formatted text, choose Edit > Copy as Markdown, and paste it into a plain text app.
+- [ ] **Paste from Markdown:** copy some Markdown, then choose Edit > Paste from Markdown. If something can't be kept, a list appears first.
+- [ ] **Spelling suggestions:** right-click a misspelled word and choose a suggestion.
+
+## Appearance and windows
+
+- [ ] **Alerts in light mode:** with the Mac in dark mode, choose View > Appearance > Light, then Edit > Word Count. The alert should look light. It was dark gray in screenshots, probably only because of how they capture see-through backgrounds.
+- [ ] **Full screen:** View > Enter Full Screen works, and the toolbar and outline still behave.
+
+## Accessibility
+
+- [ ] **Outline with the keyboard:** click a heading in the outline, then use the up and down arrow keys to move between headings. Return moves to the text.
+- [ ] **VoiceOver:** turn it on and spend a few minutes in a document. It should read list markers and whether items are checked, offer an action to check an item off, and list headings in the rotor.

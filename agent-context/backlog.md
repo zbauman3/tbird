@@ -31,7 +31,7 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 10. [x] **Other formats.** Markdown files, paste, and copy. Also rich text, plain text, PDF, print, and sharing.
 11. [x] **Final checks.** VoiceOver, zoom, full screen, keyboard access, and menu search across the whole app. Each stage should also handle these as it goes.
 
-**Still to check by hand:** the File > Browse All Versions screen, full screen, dragging text within a document, Copy as Markdown and Paste from Markdown, the Share menu, spelling suggestions in the right-click menu, and a real session with VoiceOver on.
+**Still to check by hand:** see [manual-checks.md](manual-checks.md).
 
 Voice work starts after all of these stages. Until then, build every feature so voice can use it later: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
 
