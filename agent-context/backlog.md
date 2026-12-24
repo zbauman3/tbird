@@ -16,7 +16,6 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 - [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
 - [ ] Which Google Docs features belong in the first version of the editor? Review the suggestions in [google-docs-features.md](google-docs-features.md).
-- [ ] What should happen when an imported Word file has something tbird does not support, such as tables, images, comments, or headers? Exporting it again could silently lose that content.
 - [ ] Which file format should documents use? The scaffold saves plain text for now.
 
 ## In-progress research and ideas

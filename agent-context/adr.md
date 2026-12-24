@@ -37,7 +37,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Decision:** Keep all Word (.docx) logic in its own module, used only during import and export. Import converts a Word file into tbird's own document model, and export converts it back. Nothing else in the app knows about Word.
 
-**Consequences:** The editor and file format can be designed without Word in mind, and Word support can be tested and replaced on its own. Anything tbird cannot represent may be lost between import and export, so we need to decide how to handle that. See the [backlog](backlog.md).
+**Consequences:** The editor and file format can be designed without Word in mind, and Word support can be tested and replaced on its own. The import screen lists anything in the file that tbird does not support, so the user knows before editing. That content is not kept, so it will be missing from later exports.
 
 ## ADR-0008: Use continuous scrolling only, without pages
 
