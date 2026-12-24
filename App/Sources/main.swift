@@ -3,5 +3,7 @@ import EditorUI
 
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-MainMenu.install(in: app, appName: "tbird")
+// The first controller created becomes the shared one.
+_ = DocumentController()
+MainMenu.install(in: app, appName: "tbird", exportItems: Formats.exportMenuItems())
 app.run()

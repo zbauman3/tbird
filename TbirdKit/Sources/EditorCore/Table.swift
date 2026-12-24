@@ -68,12 +68,13 @@ public struct Table: Codable, Hashable, Sendable {
     }
 
     /// Builds a table from cells, adding empty cells to short rows.
-    public init(cells: [[Cell]], columnWidths: [Double]? = nil) {
+    public init(cells: [[Cell]], columnWidths: [Double]? = nil, rowHeights: [Double] = []) {
         self.init(rows: cells.count, columns: cells.map(\.count).max() ?? 1)
         for (row, values) in cells.enumerated() {
             for (column, cell) in values.enumerated() { rows[row][column] = cell }
         }
         if let columnWidths { setColumnWidths(columnWidths) }
+        for (row, height) in rowHeights.enumerated() { setRowHeight(height, row: row) }
     }
 
     mutating func setColumnWidths(_ widths: [Double]) {

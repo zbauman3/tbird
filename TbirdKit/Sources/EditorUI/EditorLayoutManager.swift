@@ -19,7 +19,9 @@ final class EditorLayoutManager: NSLayoutManager {
                 let paragraph = text.paragraphRange(for: NSRange(location: position, length: 0))
                 if paragraph.location >= characters.location, let line = firstLine(ofParagraphAt: paragraph.location) {
                     let font = storage.attribute(.font, at: paragraph.location, effectiveRange: nil) as? NSFont
-                    draw(box, before: line.offsetBy(dx: origin.x, dy: origin.y), font: font)
+                    let glyph = glyphIndexForCharacter(at: paragraph.location)
+                    let baseline = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + self.location(forGlyphAt: glyph).y
+                    draw(box, before: line.offsetBy(dx: origin.x, dy: origin.y), baseline: baseline + origin.y, font: font)
                 }
                 position = NSMaxRange(paragraph)
             }
@@ -51,7 +53,7 @@ final class EditorLayoutManager: NSLayoutManager {
         return NSRect(x: x, y: used.minY, width: max(used.maxX - x, 0), height: used.height)
     }
 
-    private func draw(_ box: MarkerBox, before line: NSRect, font: NSFont?) {
+    private func draw(_ box: MarkerBox, before line: NSRect, baseline: CGFloat? = nil, font: NSFont?) {
         let size = font?.pointSize ?? 14
         if case .checkbox(let isChecked) = box.marker {
             let side = size * 1.05
@@ -79,6 +81,8 @@ final class EditorLayoutManager: NSLayoutManager {
             .font: NSFont.systemFont(ofSize: size), .foregroundColor: box.color,
         ])
         let bounds = text.size()
-        text.draw(at: NSPoint(x: line.minX - bounds.width - 8, y: line.maxY - bounds.height))
+        // Line the marker up with the text beside it, even when they use different fonts.
+        let top = baseline.map { $0 - NSFont.systemFont(ofSize: size).ascender } ?? line.maxY - bounds.height
+        text.draw(at: NSPoint(x: line.minX - bounds.width - 8, y: top))
     }
 }

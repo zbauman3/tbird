@@ -116,10 +116,8 @@ extension Table {
         let container = try decoder.container(keyedBy: Key.self)
         self.init(
             cells: try container.decode([[Cell]].self, forKey: .rows),
-            columnWidths: try container.decode([Double].self, forKey: .columnWidths)
+            columnWidths: try container.decode([Double].self, forKey: .columnWidths),
+            rowHeights: try container.decode([Double].self, forKey: .rowHeights)
         )
-        for (row, height) in try container.decode([Double].self, forKey: .rowHeights).enumerated() {
-            setRowHeight(height, row: row)
-        }
     }
 }

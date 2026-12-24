@@ -6,7 +6,9 @@ public enum MainMenu {
     private static let recentDocuments = RecentDocumentsMenu()
 
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
-    public static func install(in app: NSApplication, appName: String) {
+    ///
+    /// `exportItems` fill the File > Export To menu.
+    public static func install(in app: NSApplication, appName: String, exportItems: [NSMenuItem] = []) {
         let services = NSMenu(title: "Services")
         let appMenu = menu(appName, [
             item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
@@ -31,6 +33,7 @@ public enum MainMenu {
             item("Duplicate", #selector(NSDocument.duplicate(_:) as (NSDocument) -> (Any?) -> Void), "s", [.command, .shift]),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move To…", #selector(NSDocument.move(_:))),
+            submenuItem(menu("Export To", exportItems)),
             item("Browse All Versions…", #selector(NSDocument.browseVersions(_:))),
         ])
         let editMenu = menu("Edit", [

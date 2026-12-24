@@ -29,6 +29,23 @@ extension NSColor {
         self.init(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
     }
 
+    /// A text color that can always be read. In dark mode, dark colors are lightened until they
+    /// stand out. The document keeps the original color.
+    static func legible(_ color: DocumentColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { return NSColor(color) }
+            func luminance(_ parts: [Double]) -> Double {
+                let linear = parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+                return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+            }
+            // The window's dark background is about 12% white.
+            let background = luminance([0.12, 0.12, 0.12])
+            var parts = [color.red, color.green, color.blue]
+            while (luminance(parts) + 0.05) / (background + 0.05) < 4.5 { parts = parts.map { $0 + (1 - $0) * 0.05 } }
+            return NSColor(DocumentColor(red: parts[0], green: parts[1], blue: parts[2]))
+        }
+    }
+
     /// Black or white, whichever is easier to read on a background.
     static func readable(on background: DocumentColor) -> NSColor {
         let brightness = 0.299 * background.red + 0.587 * background.green + 0.114 * background.blue
@@ -162,7 +179,7 @@ struct DocumentRenderer {
         if let cell { style.textBlocks = [cell] }
         var attributes: [NSAttributedString.Key: Any] = [.paragraphStyle: style]
         if let marker {
-            let color = format.list?.markerColor.map { NSColor($0) } ?? .textColor
+            let color = format.list?.markerColor.map { NSColor.legible($0) } ?? .textColor
             attributes[.listMarker] = MarkerBox(marker, color: color)
         }
         return attributes
@@ -189,9 +206,13 @@ struct DocumentRenderer {
         if let highlight = format.highlight {
             attributes[.backgroundColor] = NSColor(highlight)
         }
-        // Highlights and cell colors stay the same in dark mode, so the text on them must too.
-        if format.color == nil, let background = format.highlight ?? cellBackground {
-            attributes[.foregroundColor] = NSColor.readable(on: background).withAlphaComponent(isFinished ? 0.6 : 1)
+        if let background = format.highlight ?? cellBackground {
+            // Highlights and cell colors stay the same in dark mode, so the text on them must too.
+            if format.color == nil {
+                attributes[.foregroundColor] = NSColor.readable(on: background).withAlphaComponent(isFinished ? 0.6 : 1)
+            }
+        } else if !isFinished, let color = format.color {
+            attributes[.foregroundColor] = NSColor.legible(color)
         }
         if let spacing = format.letterSpacing { attributes[.kern] = spacing }
         if let link = format.link { attributes[.link] = URL(string: link) ?? link }
