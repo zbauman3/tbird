@@ -1,0 +1,6 @@
+This voice model for tbird was made from Laya by Convai Innovations
+(https://huggingface.co/convaiinnovations/laya), which is licensed under the Apache License, Version 2.0.
+See LICENSE.
+
+Changes: the weights were trained further on phrases for tbird's voice commands, and the network was
+converted to Core ML.

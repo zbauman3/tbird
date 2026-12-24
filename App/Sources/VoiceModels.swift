@@ -24,7 +24,8 @@ final class VoiceModels {
     private init() {
         let folder = Bundle.main.url(forResource: "VoiceModels", withExtension: nil)
         let files = folder.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
-        all = files.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap(Self.trained)
+        // "Laya 10" comes before "Laya 9".
+        all = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedDescending }.compactMap(Self.trained)
             + [Model(id: "keywords", title: "Keywords Only") { CommandReader() }]
     }
 
@@ -44,7 +45,7 @@ final class VoiceModels {
         }
     }
 
-    /// The model in use: the chosen one, or the first trained one.
+    /// The model in use: the chosen one, or the newest trained one.
     var chosen: Model {
         let id = UserDefaults.standard.string(forKey: Self.setting)
         return all.first { $0.id == id } ?? all[0]

@@ -43,7 +43,9 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
 Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/voice-model/README.md) trains, scores, and replaces models.
 
 - [ ] Retrain with phrases from real use
-- [ ] Where should the trained model be kept, so that a fresh clone or another Mac can get it without training?
+- [ ] Publish the trained model as a GitHub release, so that a fresh clone or another Mac can get it without training. `publish.sh` and `fetch.sh` in `tools/voice-model` are ready. The owner has to agree first, because the repository and so the model are public. Then record it as an ADR
+  - A release file may have up to 2 GiB, without a limit on downloads, and does not touch git. The packed model has 742 MB
+  - Git LFS was the other option. It keeps a pointer in git, but the free 10 GiB of storage and 10 GiB of downloads a month would be used up after about 13 models or downloads
 
 #### 4. Speech to text
 

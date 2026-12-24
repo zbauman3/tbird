@@ -14,7 +14,16 @@ tools/voice-model/build.sh
 
 The first one is only needed once and gets about 3 GB. The second one trains (about 3 hours on a 16 GB M1 Pro, so let it run overnight), converts, scores the new model next to the one in use, and puts it into `App/VoiceModels`. Then build the app. The model it replaced is kept in `work/previous`.
 
-To try a model beside the current one, give it a name: `build.sh "Laya 2"`. Both then show up in Help > Developer Tools > Voice Model.
+To try a model beside the current one, give it a name: `build.sh "Laya 5"`. Both then show up in Help > Developer Tools > Voice Model, and the highest number is used unless another one was chosen. Give every model that others will use its own number, because the About window shows the name.
+
+## Keep a model on GitHub
+
+Models are too large for git, so each one is a file in its own GitHub release, and `release.txt` says which one belongs to this version of the source.
+
+- **Get it,** for example after a fresh clone: `tools/voice-model/fetch.sh`. It checks the checksum before it changes anything.
+- **Publish a new one:** `tools/voice-model/publish.sh "Laya 5"`, then commit `release.txt`. The repository is public, so the model will be, too. Never publish a model that was trained on private phrases.
+- `pack.sh` only makes the file and prints its checksum. It adds the license of Laya, which has to go along.
+
 
 ## How it fits together
 
