@@ -341,6 +341,13 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "a cat, a cat")
     }
 
+    @Test func replacingAllKeepsTheCursorInPlace() {
+        let s = session("a cat, a cat end", 13..<13)
+        s.perform(.replaceAll(FindQuery("cat"), with: "horse"))
+        #expect(s.document.text == "a horse, a horse end")
+        #expect(s.selection == 17..<17)
+    }
+
     @Test func editsAndRemovesTheLinkAroundTheCursor() {
         let s = session("see site now", 4..<8)
         s.perform(.setLink("example.com"))

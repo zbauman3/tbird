@@ -402,12 +402,20 @@ public final class EditorSession {
         case .replaceAll(let query, let text):
             let matches = document.matches(for: query)
             commit(named: command.title) { document, cursor in
+                // The cursor stays at the same place in the text.
+                var position = selection.lowerBound
                 for range in matches.reversed() {
+                    let before = document.length
                     let format = document.paragraphs(touching: range)[0].paragraph.format
                     let content = RichDocument.paragraphs(from: text, format: format, textFormat: document.textFormat(at: range.lowerBound))
                     document.replace(range, with: text.isEmpty ? [] : content.map { .paragraph($0) })
+                    if range.upperBound <= selection.lowerBound {
+                        position += document.length - before
+                    } else if range.lowerBound < selection.lowerBound {
+                        position = range.lowerBound
+                    }
                 }
-                cursor = Range(at: min(selection.lowerBound, document.length))
+                cursor = Range(at: min(position, document.length))
             }
         case .setLink(let address): setLink(address.flatMap(LinkAddress.completed))
         case .addLink(let address, let range):
