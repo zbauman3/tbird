@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0025: One phrase is one step to undo, and stopping stops everything
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** A review of the code found that "make it bold and italicize it" took two "undo"s, although dictated phrases took one. It also found that a command could still run after the user had stopped or paused voice, because the model was still reading it.
+
+**Decision:** Everything one phrase does is one undo step, in both modes. `EditorSession.performAsOneStep` does this, and it makes no step if nothing changed. Stopping, pausing, or changing the mode also drops a command that is still being understood.
+
+**Consequences:** "Undo" takes back the last thing said, which is easy to predict. "Undo" and "redo" cannot run inside such a step, so a phrase that uses them runs without one.
+
 ## ADR-0024: Voice pauses, and only a button turns the microphone off
 
 - **Date:** 2026-12-24

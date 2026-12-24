@@ -8,7 +8,7 @@ How to change what voice understands, for whoever comes back to this later. The 
 |---|---|
 | 1. A transcriber delivers a finished phrase | `SpeechInput`: `Transcriber`. The microphone uses `AppleTranscriber` in `AppleSpeech`, and typed phrases use `TypedTranscriber` |
 | 2. Fixed phrases, such as "pause listening", are matched by plain code | `VoiceControl.swift` |
-| 3. In dictation mode, marks such as "comma" are found, and the phrase is written. In command mode, it is read: first as marks, and then as commands | `SpokenText`: `MarkList`. `VoiceSession.swift` |
+| 3. In dictation mode, marks such as "comma" are found, and the phrase is written. In command mode, it is read: first as marks, and then as commands | `SpokenText`: `MarkList`. `DictationWriter.swift` writes |
 | 4. The reader splits it into commands and walks the tree, asking one question per level | `CommandReader.swift` |
 | 5. A model answers each question with one choice, or none, and how sure it is | `Decisions`: `DecisionModel`. `LayaModel` if there is a trained one, or `KeywordModel` |
 | 6. The chosen action returns steps, without looking at the document | `Commands/*.swift` |
@@ -21,7 +21,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 - **How long a pause ends a command:** `commandPause` in `AppleTranscriber.Settings`. Shorter is quicker, but cuts off people who stop to think.
 - **What counts as a pause between two dictated phrases:** `textGap`. It decides how much "scratch that" takes back.
 - **Phrases that switch modes:** `ModePhrases.swift`. Phrases that undo while dictating: `VoiceControl.swift`. They must be phrases that nobody writes by themselves, and recognizers must hear them right: test new ones with several voices. They also end sooner (`quickPause`).
-- **How a phrase joins the text before it:** `place` in `VoiceSession.swift`, and `written` in `SpokenText.swift`.
+- **How a phrase joins the text before it:** `place` in `DictationWriter.swift`, and `written` in `SpokenText.swift`.
 - **Words that are often misheard:** add them to `VoiceHints.swift`. Each entry makes listening start about 8 ms later. If a whole command still arrives as something else, such as "a line right", add it to `misheardCommands` there.
 - **Which wording to suggest:** the one that recognizers hear best. "Scratch that" is better than "undo", and "remove bold" and "remove italics" are better than "unbold" and "unitalicize". Messages and help should use those.
 - **Another engine:** write a type that follows `Transcriber`, and use it in `App/Sources/Document.swift`.

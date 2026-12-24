@@ -136,7 +136,7 @@ Turning something on or off is always explicit, never a toggle. "Bold" makes tex
 
 | Choice | Examples | Editor command |
 |---|---|---|
-| Undo | "scratch that", "undo", "undo the last 3 things" | `undo`, repeated. **Feedback** when there is nothing to undo |
+| Undo | "scratch that", "undo", "undo the last 3 things" | `undo`, repeated. Everything one phrase did is one step, so "make it bold and italicize it" takes one "undo". **Feedback** when there is nothing to undo |
 | Redo | "redo", "put it back" | `redo`, repeated. **Feedback** when there is nothing to redo |
 
 ## Always available
