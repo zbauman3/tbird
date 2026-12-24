@@ -38,7 +38,7 @@ Voice work has started: see [Voice system](#voice-system). Keep building every f
 
 ### Voice system
 
-Voice input has a writing mode and a command mode (ADR-0005). Command mode uses a fine-tuned Laya model (ADR-0006) to walk a decision tree (ADR-0007): select first, then act on the selection. The model only picks the action, and code decides whether it applies (ADR-0017). For example, "Select the previous sentence. Delete." becomes:
+Voice input has a dictation mode and a command mode (ADR-0005, ADR-0023). Command mode uses a fine-tuned Laya model (ADR-0006) to walk a decision tree (ADR-0007): select first, then act on the selection. The model only picks the action, and code decides whether it applies (ADR-0017). For example, "Select the previous sentence. Delete." becomes:
 
 1. Selection: the sentence before the cursor
 2. Delete
@@ -80,7 +80,7 @@ Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/v
 
 #### 4. Speech to text
 
-The microphone, the engine, knowing when a phrase has ended, and all of writing mode. This is the biggest unknown, because every Laya test so far used typed text.
+The microphone, the engine, knowing when a phrase has ended, and all of dictation mode. This is the biggest unknown, because every Laya test so far used typed text.
 
 - [x] Which speech-to-text engine should tbird use? Apple's recognizers on the Mac, for the first version (ADR-0020)
 - [ ] Try it with real voices, and tune the pause that ends a command. So far it was only tested with the system voice

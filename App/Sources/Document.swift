@@ -18,7 +18,7 @@ final class Document: NSDocument {
     private let speech = {
         var settings = AppleTranscriber.Settings()
         settings.commandHints = VoiceHints.commands
-        settings.textHints = VoiceHints.writing
+        settings.textHints = VoiceHints.dictation
         settings.quickPhrases = VoiceControl.quickPhrases
         return AppleTranscriber(settings: settings)
     }()

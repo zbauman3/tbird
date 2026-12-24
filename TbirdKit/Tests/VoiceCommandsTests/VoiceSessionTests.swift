@@ -61,7 +61,7 @@ private struct BrokenModel: DecisionModel {
     @Test func actsLikeTheKeyboardWithNothingSelected() async {
         await say("delete")
         #expect(editor.document.text == "One two. Three four five")
-        await say("bold", "start writing", "and six")
+        await say("bold", "dictation mode", "and six")
         #expect(editor.document.text == "One two. Three four five and six")
         #expect(editor.isOn(.bold))
     }
@@ -116,12 +116,12 @@ private struct BrokenModel: DecisionModel {
         await say("delete")
         #expect(editor.document.length == 25)
         #expect(voice.feedback?.message.hasPrefix("Commands are not working") == true)
-        await say("start writing")
-        #expect(voice.mode == .writing, "Controls do not need the model")
+        await say("dictation mode")
+        #expect(voice.mode == .dictation, "Controls do not need the model")
     }
 
     @Test func writingModeOnlyWrites() async {
-        await say("start writing", "delete the last word", "cancel", ", ok")
+        await say("dictation mode", "delete the last word", "cancel", ", ok")
         #expect(editor.document.text == "One two. Three four five. Delete the last word cancel, ok")
         await say("start commands", "undo")
         #expect(editor.document.text == "One two. Three four five. Delete the last word cancel")
@@ -208,12 +208,12 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three five.")
         await say("undo")
         #expect(editor.document.text == "One two. Three four five.")
-        await say("redo", "start writing", "or more", "than")
+        await say("redo", "dictation mode", "or more", "than")
         #expect(editor.document.text == "One two. Three or more than five.")
     }
 
     @Test func marksWorkInBothModes() async {
-        await say("start writing", "dear Sam comma, new paragraph, thanks", "exclamation point")
+        await say("dictation mode", "dear Sam comma, new paragraph, thanks", "exclamation point")
         #expect(editor.document.text == "One two. Three four five. Dear Sam,\n\nThanks!")
         await say("start commands", "undo", "undo")
         #expect(editor.document.text == "One two. Three four five.", "Each phrase is one step")
@@ -232,16 +232,57 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five.")
         #expect(editor.selection == 4..<4)
         editor.perform(.select(25..<25))
-        await say("space", "open quote", "start writing", "well", "hyphen", "known", "close quote")
+        await say("space", "open quote", "dictation mode", "well", "hyphen", "known", "close quote")
         #expect(editor.document.text == "One two. Three four five. “Well-known”")
     }
 
     @Test func newLineContinuesAList() async {
         editor.perform(.toggleList(.bulleted))
-        await say("new line", "start writing", "milk new line eggs")
+        await say("new line", "dictation mode", "milk new line eggs")
         let paragraphs = editor.document.paragraphs.map(\.paragraph)
         #expect(paragraphs.map(\.text) == ["One two. Three four five.", "Milk", "Eggs"])
         #expect(paragraphs.allSatisfy { $0.format.list?.kind == .bulleted })
+    }
+
+    @Test(arguments: [
+        "Dictation mode.", "switch to dictation", "switch to the dictation mode please", "switch the dictation", "start dictating", "dictate", "dictation", "start writing", "writing mode",
+        "write mode", "right mode", "Ride mode", "riding mode", "go to write mode", "text mode", "speech mode", "back to dictation",
+    ])
+    func manyPhrasesStartDictation(phrase: String) async {
+        await say(phrase)
+        #expect(voice.mode == .dictation)
+        #expect(editor.document.paragraphs[0].paragraph.format == RichDocument(text: "a").paragraphs[0].paragraph.format)
+    }
+
+    @Test(arguments: ["command mode", "Start commands.", "switch to command mode", "back to commands", "editing mode", "command mode, please"])
+    func manyPhrasesStartCommands(phrase: String) async {
+        voice.mode = .dictation
+        await say(phrase)
+        #expect(voice.mode == .command)
+        #expect(editor.document.text == "One two. Three four five.")
+    }
+
+    /// The model must not see these. It took them for "align right".
+    @Test func unclearPhrasesAreNotGuessedAt() async {
+        struct RightModel: DecisionModel {
+            let name = "Right"
+            func decide(_ question: Question, about text: String) -> Decision { Decision(["change", "alignment", "right"].first { id in question.choices.contains { $0.id == id } }, confidence: 1) }
+        }
+        var tuning = VoiceTuning()
+        tuning.knowsOnlyListedWords = false
+        voice.reader = CommandReader(model: RightModel(), tuning: tuning)
+        let before = editor.document
+        for phrase in ["sleep mode", "mode", "switch to sleep mode", "right", "Write.", "right, right"] {
+            await say(phrase)
+            #expect(voice.feedback?.kind == .refused, "\(phrase)")
+            #expect(editor.document == before && voice.mode == .command, "\(phrase)")
+        }
+        await say("go to dark mode")
+        #expect(voice.log.last?.readings.isEmpty == false, "It can be text to look for")
+    }
+
+    @Test func wordsForModesCanBeDictated() async {
+        #expect(await write("dictation", "right mode", "I like command mode", "dictate") == "Dictation right mode I like command mode dictate")
     }
 
     // MARK: Writing
@@ -249,7 +290,7 @@ private struct BrokenModel: DecisionModel {
     private func write(_ phrases: String...) async -> String {
         editor.perform(.selectAll)
         editor.perform(.delete(.backward, .character))
-        voice.mode = .writing
+        voice.mode = .dictation
         for phrase in phrases { await voice.receive(phrase) }
         return editor.document.text
     }
@@ -268,7 +309,7 @@ private struct BrokenModel: DecisionModel {
 
     /// The recognizer goes on from "start commands" or "scratch that" with punctuation for it.
     @Test func punctuationForSomethingElseIsLeftOut() async {
-        #expect(await write("I went home", "start commands", "start writing", ". we ate") == "I went home we ate")
+        #expect(await write("I went home", "start commands", "dictation mode", ". we ate") == "I went home we ate")
         #expect(await write(". Hello") == "Hello")
     }
 
@@ -277,7 +318,7 @@ private struct BrokenModel: DecisionModel {
         #expect(await write("we ate", "then we left", "comma", "undo undo") == "We ate")
         #expect(await write("we ate", "then we left", "undo that", "redo that") == "We ate then we left")
         #expect(await write("scratch that itch", "I had to undo it all") == "Scratch that itch I had to undo it all")
-        #expect(voice.mode == .writing)
+        #expect(voice.mode == .dictation)
     }
 
     @Test func punctuationThatComesLaterJoinsThePhrase() async throws {

@@ -131,6 +131,7 @@ public struct CommandReader: Sendable {
         if let text = marks.request(in: phrase) { return [Reading(marks: text, phrase: phrase)] }
         var result: [Reading] = []
         for part in tree.split(phrase) {
+            let part = VoiceHints.misheardCommands[Words(part).texts.joined(separator: " ")] ?? part
             if let listed = try await listedReading(of: part) { result.append(listed) } else { result.append(try await readOne(part)) }
         }
         return result

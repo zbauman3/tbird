@@ -3,7 +3,7 @@ import Decisions
 /// What the user is doing by voice.
 public enum VoiceMode: String, Hashable, Sendable, CaseIterable {
     /// Speech becomes text in the document.
-    case writing
+    case dictation
     /// Speech is an instruction.
     case command
 }
@@ -11,7 +11,7 @@ public enum VoiceMode: String, Hashable, Sendable, CaseIterable {
 /// Phrases that control voice itself. Plain code matches them, so they work every time, whatever
 /// the model does. Only a whole phrase counts, never a part of one.
 public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
-    case yes, no, cancel, again, help, startWriting, startCommands, stopListening, undo, redo
+    case yes, no, cancel, again, help, startDictation, startCommands, stopListening, undo, redo
 
     var phrases: [String] {
         switch self {
@@ -20,8 +20,8 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
         case .cancel: ["cancel", "never mind", "nevermind", "forget it"]
         case .again: ["again", "do that again", "repeat that", "repeat", "one more time"]
         case .help: ["what can i say", "help", "show commands"]
-        case .startWriting: ["start writing", "writing mode", "switch to writing", "write mode", "start dictation", "start dictating"]
-        case .startCommands: ["start commands", "start command", "command mode", "switch to commands", "edit mode"]
+        case .startDictation: ModePhrases.dictation
+        case .startCommands: ModePhrases.command
         case .stopListening: ["stop listening", "microphone off", "turn off the microphone"]
         // Recognizers often mishear "undo", but these cannot be anything else.
         case .undo: ["undo", "undo that", "undo it", "scratch that", "scratch it", "un do", "on do", "undue"]
@@ -29,29 +29,47 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
         }
     }
 
-    /// In writing mode, everything else is text for the document. So these have to be phrases that
+    /// In dictation mode, everything else is text for the document. So these have to be phrases that
     /// nobody writes by themselves, with a pause on both sides.
-    private static let whileWriting: Set<VoiceControl> = [.startWriting, .startCommands, .stopListening, .undo, .redo]
+    private static let whileDictating: Set<VoiceControl> = [.startDictation, .startCommands, .stopListening, .undo, .redo]
     /// In command mode, these are ordinary commands.
-    private static let onlyWhileWriting: Set<VoiceControl> = [.undo, .redo]
+    private static let onlyWhileDictating: Set<VoiceControl> = [.undo, .redo]
 
     /// Phrases to act on as soon as they are said, without waiting for a longer pause.
-    public static let quickPhrases = whileWriting.flatMap(\.phrases)
+    public static let quickPhrases = whileDictating.flatMap(\.phrases)
+        // "Start commands" would have to wait for "mode", which hardly anybody adds.
+        .filter { !$0.hasSuffix(" commands mode") }
 
     static func matching(_ phrase: String, in mode: VoiceMode, isAsking: Bool) -> VoiceControl? {
         let words = Words(phrase).texts
+        // "Switch to the dictation mode, please"
+        let politeWords: Set = mode == .command ? ["please", "the", "now"] : ["please"]
+        let plainWords = words.filter { !politeWords.contains($0) }
         return allCases.first { control in
             if control == .yes || control == .no { guard isAsking else { return false } }
-            guard mode == .command ? !onlyWhileWriting.contains(control) : whileWriting.contains(control) else { return false }
-            return control.count(in: words) > 0
+            guard mode == .command ? !onlyWhileDictating.contains(control) : whileDictating.contains(control) else { return false }
+            if control == .startDictation, mode == .command, fromCommands.contains(plainWords) { return true }
+            return control.count(in: control == .startDictation || control == .startCommands ? plainWords : words) > 0
         }
+    }
+
+    private static let wordsOfPhrases = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.phrases.map { Words($0).texts }) })
+    private static let fromCommands = Set(ModePhrases.dictationFromCommands.map { Words($0).texts })
+
+    /// What to say instead of a phrase that is too unclear to act on, in command mode. A model would
+    /// guess, and take "right" from a misheard "write mode" for "align right".
+    static func correction(for phrase: String) -> String? {
+        let words = Words(phrase).texts
+        if ModePhrases.isUnknown(words) { return "Say “dictation mode” or “command mode”." }
+        if !words.isEmpty, words.allSatisfy(["right", "write", "rite", "ride"].contains) { return "Say “align right” or “dictation mode”." }
+        return nil
     }
 
     /// How many times a phrase says this, and nothing else. "Undo, undo" is 2. Only some can be repeated.
     func count(in words: [String]) -> Int {
-        phrases.lazy.map { phrase in
-            let own = Words(phrase).texts, count = words.count / own.count
-            guard count > 0, count == 1 || Self.onlyWhileWriting.contains(self) else { return 0 }
+        Self.wordsOfPhrases[self, default: []].lazy.map { own in
+            let count = words.count / own.count
+            guard count > 0, count == 1 || Self.onlyWhileDictating.contains(self) else { return 0 }
             return Array(repeatElement(own, count: count).joined()) == words ? count : 0
         }.first { $0 > 0 } ?? 0
     }

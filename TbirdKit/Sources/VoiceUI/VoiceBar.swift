@@ -89,14 +89,14 @@ public struct VoiceModePicker: View {
 extension VoiceMode {
     var title: String {
         switch self {
-        case .writing: "Writing"
+        case .dictation: "Dictation"
         case .command: "Commands"
         }
     }
 
     var symbol: String {
         switch self {
-        case .writing: "pencil.line"
+        case .dictation: "pencil.line"
         case .command: "wand.and.sparkles"
         }
     }

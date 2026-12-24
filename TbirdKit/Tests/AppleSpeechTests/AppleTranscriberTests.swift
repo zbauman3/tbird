@@ -48,7 +48,7 @@ private func canRecognizeSpeech() async -> Bool {
 private var settings: AppleTranscriber.Settings {
     var settings = AppleTranscriber.Settings()
     settings.commandHints = VoiceHints.commands
-    settings.textHints = VoiceHints.writing
+    settings.textHints = VoiceHints.dictation
     settings.quickPhrases = VoiceControl.quickPhrases
     return settings
 }

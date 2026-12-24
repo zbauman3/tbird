@@ -7,7 +7,7 @@ enum VoiceMenu {
     static func items() -> [NSMenuItem] {
         let listen = NSMenuItem(title: "Start Listening", action: #selector(Document.toggleListening(_:)), keyEquivalent: "l")
         listen.keyEquivalentModifierMask = [.command, .option]
-        return [listen, .separator(), mode("Writing", .writing), mode("Commands", .command)]
+        return [listen, .separator(), mode("Dictation", .dictation), mode("Commands", .command)]
     }
 
     private static func mode(_ title: String, _ mode: VoiceMode) -> NSMenuItem {

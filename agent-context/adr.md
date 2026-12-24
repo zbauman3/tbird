@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0023: Call the modes dictation mode and command mode
+
+- **Date:** 2026-12-24
+- **Status:** Accepted. Replaces the names in ADR-0005, and "writing mode" in later records
+
+**Context:** "Write mode" sometimes aligned text to the right. Recognizers hear "write" as "right" or "ride", and the model then picked the closest command. "Speech mode" often became "sleep mode". "Dictation mode" was right for all six test voices, and macOS uses the word, too.
+
+**Decision:** The names are "dictation mode" and "command mode", in the app and in the code. All other ways to say them still work, including misheard ones, but are not suggested. Plain code also catches other short phrases that end in "mode", and "right" by itself, so that the model never guesses at them.
+
+**Consequences:** No command can be called "… mode", or just "right". The model did not have to be trained again.
+
 ## ADR-0022: Use the dictation recognizer for writing, too
 
 - **Date:** 2026-12-24

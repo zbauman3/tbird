@@ -114,6 +114,12 @@ We played recordings of the system voice at normal speed: 11 commands with pause
 - **Finishing after a long silence can add a "no"** that nobody said. tbird never does that while listening.
 - **It sometimes repeats the first word** ("select select last word"), so repeated words in commands are merged.
 
+### Names for dictation mode
+
+- **Date:** 2026-12-24
+
+Six system voices, in command mode. "Dictation mode" was heard right by all six, and so were "text mode", "typing mode", and "start writing". "Speech mode" became "sleep mode" or "speed mode" for three. "Write mode" was right for two at most, and became "ride mode", "write vote", "write those", or "write a word". "Right align" was never right: it became "write a line" or "ride a line". "Align right" was better, but also became "a line right" and "the line ride".
+
 ### Which recognizer to write with
 
 - **Date:** 2026-12-24

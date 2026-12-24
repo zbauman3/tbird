@@ -43,11 +43,11 @@ public final class VoiceSession {
     /// A place that phrases come from. It is called each time listening starts.
     public typealias Source = @MainActor () -> AsyncThrowingStream<SpokenWords, any Error>
 
-    public var mode: VoiceMode = .writing {
+    public var mode: VoiceMode = .dictation {
         didSet {
             guard mode != oldValue else { return }
             pending = nil
-            if oldValue == .writing { keepUnfinishedWords() }
+            if oldValue == .dictation { keepUnfinishedWords() }
             lastWritten = nil
             show(unfinished: "")
             modeChanged(mode)
@@ -167,7 +167,7 @@ public final class VoiceSession {
         isListening = false
         isMicrophoneOn = false
         pending = nil
-        if mode == .writing { keepUnfinishedWords() }
+        if mode == .dictation { keepUnfinishedWords() }
         show(unfinished: "")
     }
 
@@ -177,13 +177,13 @@ public final class VoiceSession {
         guard unfinishedWords ?? "" != words else { return }
         unfinishedWords = words.isEmpty ? nil : words
         // "Start commands" is not going to be text.
-        let isText = !words.isEmpty && mode == .writing && VoiceControl.matching(words, in: mode, isAsking: false) == nil
+        let isText = !words.isEmpty && mode == .dictation && VoiceControl.matching(words, in: mode, isAsking: false) == nil
         showUnfinishedText(isText ? place(reader.marks.text(from: words)).text : nil)
     }
 
     /// Writes what is on screen but not final yet, so that it does not get lost when speech stops.
     private func keepUnfinishedWords() {
-        guard let words = unfinishedWords, VoiceControl.matching(words, in: .writing, isAsking: false) == nil else { return }
+        guard let words = unfinishedWords, VoiceControl.matching(words, in: .dictation, isAsking: false) == nil else { return }
         show(unfinished: "")
         write(reader.marks.text(from: words))
     }
@@ -201,9 +201,12 @@ public final class VoiceSession {
         if let control = VoiceControl.matching(phrase, in: mode, isAsking: pending != nil) {
             lastWritten = nil
             result = run(control, count: control.count(in: Words(phrase).texts))
-        } else if mode == .writing {
+        } else if mode == .dictation {
             write(reader.marks.text(from: phrase))
             result = Feedback(kind: .done, message: "Wrote “\(phrase.replacing("\n", with: "↵"))”")
+        } else if let correction = VoiceControl.correction(for: phrase) {
+            pending = nil
+            result = Feedback(kind: .refused, message: correction)
         } else {
             pending = nil
             do {
@@ -231,13 +234,13 @@ public final class VoiceSession {
             if lastReadings.isEmpty { return Feedback(kind: .refused, message: "There is nothing to repeat.") }
             return decide(on: lastReadings)
         case .help:
-            return Feedback(kind: .info, message: "Try “go to the end”, “select last word”, “bold”, “delete that”, or “undo”. Say “start writing” to dictate.")
-        case .startWriting:
-            mode = .writing
-            return Feedback(kind: .info, message: "Writing. Say “start commands” to edit.")
+            return Feedback(kind: .info, message: "Try “go to the end”, “select last word”, “bold”, “delete that”, or “undo”. Say “dictation mode” to write.")
+        case .startDictation:
+            mode = .dictation
+            return Feedback(kind: .info, message: "Dictation. Say “command mode” to edit.")
         case .startCommands:
             mode = .command
-            return Feedback(kind: .info, message: "Commands. Say “start writing” to dictate.")
+            return Feedback(kind: .info, message: "Commands. Say “dictation mode” to write.")
         case .undo, .redo:
             let command = control == .undo ? EditorCommand.undo : .redo
             var done = 0
@@ -323,7 +326,7 @@ public final class VoiceSession {
 
     /// Adds punctuation to the end of the last phrase, as if it had been there from the start.
     private func receive(ending punctuation: String) {
-        guard let last = lastWritten, mode == .writing, case .continued(false) = context, case .words(let words) = last.text.parts.last else { return }
+        guard let last = lastWritten, mode == .dictation, case .continued(false) = context, case .words(let words) = last.text.parts.last else { return }
         // Undoing has to take back both at once.
         editor.perform(.undo)
         write(SpokenText(last.text.parts.dropLast() + [.words(words + punctuation.trimmingCharacters(in: .whitespacesAndNewlines))]), in: last.context)

@@ -14,7 +14,7 @@ Phrases that only ask for [punctuation or white space](#punctuation-and-white-sp
 
 ## Punctuation and white space
 
-These work in both modes, from one list. In writing mode they can be anywhere in what is said. In command mode the whole phrase has to be marks: "comma", "period, new line", "add a question mark".
+These work in both modes, from one list. In dictation mode they can be anywhere in what is said. In command mode the whole phrase has to be marks: "comma", "period, new line", "add a question mark".
 
 | Kind | Marks |
 |---|---|
@@ -30,16 +30,27 @@ These work in both modes, from one list. In writing mode they can be anywhere in
 - **"Cap" and "all caps"** before a word work while writing. Apple's recognizer does that by itself.
 - **Undo** takes back a whole phrase.
 
-## While writing
+## While dictating
 
-These work without leaving writing mode. They count only by themselves, with a short pause before and after, so "I like command mode" is text.
+These work without leaving dictation mode. They count only by themselves, with a short pause before and after, so "I like command mode" is text.
 
 | Say | What happens |
 |---|---|
 | "scratch that", "undo", "undo that" | Undoes the last step, usually the last phrase. Say it again to go further back. "Undo, undo" is two steps |
 | "redo that", "redo" | Brings it back |
-| "command mode", "start commands", "edit mode", "switch to commands" | Command mode. To go back: "writing mode", "start writing", "switch to writing" |
+| "command mode" | [Command mode](#switching-modes) |
 | "stop listening" | Turns voice off |
+
+## Switching modes
+
+The names are "dictation mode" and "command mode". Only these are suggested, but many others work, too:
+
+- **With an opening:** "switch to", "go to", "back to", "start", "enter", and so on
+- **Other names:** "writing", "write", "text", "typing", or "speech" for dictation, and "edit" or "editing" for commands
+- **Without "mode":** "start dictating", "switch to writing", "start commands". In command mode, "dictate" and "dictation" are enough
+- **Misheard, only in command mode:** "right mode", "ride mode", "riding mode"
+
+In command mode, other short phrases that end in "mode", and "right" or "write" by themselves, do nothing and get **feedback**. They never reach the model, because it takes them for "align right".
 
 ## Top level
 
@@ -128,9 +139,9 @@ Matched by plain code, so they work every time.
 | "cancel", "never mind" | Drops the question |
 | "again" | Repeats the last command |
 | "what can I say?" | Shows some examples |
-| "start writing", "start commands" | Switches the mode |
+| "dictation mode", "command mode" | [Switches the mode](#switching-modes) |
 | "stop listening" | Stops listening |
 
-In writing mode, only the phrases in [While writing](#while-writing) and marks are special. Everything else is written.
+In dictation mode, only the phrases in [While dictating](#while-dictating) and marks are special. Everything else is written.
 
 One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs.
