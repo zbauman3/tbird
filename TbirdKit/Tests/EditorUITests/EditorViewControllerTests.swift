@@ -290,3 +290,10 @@ func markerStaysWhenTextIsAdded(list: EditorCommand, format: EditorCommand?) thr
     session.perform(.undo)
     #expect(session.document == RichDocument(text: "word"))
 }
+
+/// Otherwise, colored text is laid out again with every key.
+@Test func sameColorsAreEqual() {
+    let color = DocumentColor(red: 0.5, green: 0, blue: 0)
+    #expect(NSColor.legible(color) == NSColor.legible(color))
+    #expect(NSColor.legible(color) != NSColor.legible(DocumentColor(red: 0, green: 0, blue: 0.5)))
+}

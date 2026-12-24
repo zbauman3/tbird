@@ -68,6 +68,10 @@ private func editor() throws -> (EditorSession, EditorViewController, EditorText
     #expect(controller.zoom == 0.5)
     controller.zoomToActualSize(nil)
     #expect(controller.zoom == 1)
+    let scrollView = try #require(controller.view as? NSScrollView)
+    scrollView.magnification = 1.5
+    NotificationCenter.default.post(name: NSScrollView.didEndLiveMagnifyNotification, object: scrollView)
+    #expect(EditorSettings.store.double(forKey: "Zoom") == 1.5, "Pinching counts, too")
 }
 
 @MainActor

@@ -65,6 +65,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         scrollView.maxMagnification = Self.zoomLevels.last!
         textView.frame = NSRect(origin: .zero, size: scrollView.contentSize)
         scrollView.documentView = textView
+        NotificationCenter.default.addObserver(self, selector: #selector(rememberZoom), name: NSScrollView.didEndLiveMagnifyNotification, object: scrollView)
         view = scrollView
     }
 
@@ -84,9 +85,12 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         set {
             (view as? NSScrollView)?.magnification = newValue
             textView.scrollRangeToVisible(textView.selectedRange())
-            EditorSettings.store.set(Double(newValue), forKey: Self.zoomSetting)
+            rememberZoom()
         }
     }
+
+    /// Also called after pinching on a trackpad.
+    @objc private func rememberZoom() { EditorSettings.store.set(Double(zoom), forKey: Self.zoomSetting) }
 
     @objc func zoomIn(_ sender: Any?) { zoom = Self.zoomLevels.first { $0 > zoom + 0.01 } ?? zoom }
     @objc func zoomOut(_ sender: Any?) { zoom = Self.zoomLevels.last { $0 < zoom - 0.01 } ?? zoom }

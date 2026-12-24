@@ -32,7 +32,8 @@ extension NSColor {
     /// A text color that can always be read. In dark mode, dark colors are lightened until they
     /// stand out. The document keeps the original color.
     static func legible(_ color: DocumentColor) -> NSColor {
-        NSColor(name: nil) { appearance in
+        // With the same name, two of these are equal. Otherwise, colored text would be laid out again with every key.
+        NSColor(name: "legible \(color.red) \(color.green) \(color.blue)") { appearance in
             guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua else { return NSColor(color) }
             func luminance(_ parts: [Double]) -> Double {
                 let linear = parts.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
