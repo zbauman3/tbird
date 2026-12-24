@@ -2,7 +2,7 @@
 
 A reference list of what Google Docs can do, to help decide what tbird's editor should include. Researched on 2026-12-23 from Google's help pages and release notes.
 
-**Decided on 2026-12-23** (ADR-0008 to ADR-0010 in [adr.md](adr.md)): continuous scrolling only, no collaboration or comments, and Word files handled only at import and export. Basic tables are included. Images and reading aloud wait until later.
+**Decided on 2026-12-23** (ADR-0008 to ADR-0010 in [adr.md](adr.md)): continuous scrolling only, no collaboration or comments, and Word files handled only at import and export. Basic tables, and one header and footer per document, are included. Images and reading aloud wait until later.
 
 **Status:** draft for review. The "tbird" column includes those decisions. Everything else in it is a suggestion:
 
@@ -132,7 +132,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 
 | Feature | Details | tbird |
 |---|---|---|
-| Headers and footers | | Skip |
+| Headers and footers | In tbird, one of each per document, repeated on every page only in print, PDF, and Word | Core |
 | Different first page, or odd and even pages | Also different by section | Skip |
 | Page numbers and page count | Can start on a chosen page or section | Skip |
 | Footnotes | | Later |
@@ -276,7 +276,8 @@ Google Docs has voice typing with a published list of commands. This is the clos
 | Lists | Create, or add an item | Core |
 | Move around | To the start or end of something, to the next or previous one, or by a number | Core |
 | Jump to things | Next heading, link, list, image, table, footnote, misspelling, or formatting change | Later |
-| Insert | Link, bookmark, equation, footnote, line, table of contents. Google also covers comments, headers, footers, and page breaks | Later |
+| Insert a header or footer | | Core |
+| Insert other things | Link, bookmark, equation, footnote, line, table of contents. Google also covers comments and page breaks | Later |
 | Tables | Create by size, add and remove rows and columns, leave the table | Core |
 | Columns | 1 to 3, with column breaks | Skip |
 | Scroll | Up and down | Core |

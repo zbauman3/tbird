@@ -46,7 +46,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Context:** Google Docs offers both a paged and a continuous format. Page layout adds a lot of complexity and is not needed.
 
-**Decision:** tbird shows documents as one continuous scroll. It has no page view, and no features that depend on pages, such as headers, footers, page numbers, and columns.
+**Decision:** tbird shows documents as one continuous scroll. It has no page view, and no features that depend on seeing pages, such as columns and page breaks. The exception is one header and one footer per document. They are edited at the top and bottom of the document, and repeat on each page only when printed or exported to PDF or Word.
 
 **Consequences:** The editor is much simpler. Printing and PDF export still need to split text into pages, but only at that moment.
 
