@@ -290,42 +290,101 @@ final class EditorTextView: NSTextView {
 
     // MARK: Composing
 
+    /// Marks the part of unfinished text that is only an inline suggestion from the system.
+    private static let completion = NSAttributedString.Key("NSTextCompletion")
+
+    /// Unfinished text, and what it stands in for.
+    ///
+    /// An inline suggestion temporarily replaces the start of the word, which is already in the
+    /// document, with the whole suggested word. So `range` can hold text, and `text` leaves out the
+    /// suggested letters, because nobody typed those.
+    private struct Composition {
+        /// In the document, which does not change until the text is finished.
+        var range: Range<Int>
+        var text = ""
+        var isSuggestion = false
+    }
+
+    private var composition: Composition?
+
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        guard !isUnmarking else {
+            return super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        }
+        let replacesText = replacementRange.location != NSNotFound
+        let marked = string as? NSAttributedString ?? NSAttributedString(string: string as? String ?? "")
+        // The system clears old suggestions as each letter is typed, even when there are none.
+        if !isComposing, marked.length == 0, !replacesText || replacementRange.length == 0 { return }
+
+        var current = composition ?? Composition(
+            range: replacesText ? replacementRange.location..<NSMaxRange(replacementRange) : session.selection
+        )
+        if marked.length == 0, current.isSuggestion { return unmarkText() }
+        current.text = ""
+        marked.enumerateAttribute(Self.completion, in: NSRange(location: 0, length: marked.length)) { value, range, _ in
+            if value == nil {
+                current.text += (marked.string as NSString).substring(with: range)
+            } else {
+                current.isSuggestion = true
+            }
+        }
+        composition = current
         isComposing = true
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
-        if !hasMarkedText(), !isUnmarking {
+        if !hasMarkedText() {
             isComposing = false
+            composition = nil
             restoreText()
         }
     }
 
     override func insertText(_ string: Any, replacementRange: NSRange) {
+        // Text that arrives beside a suggestion, such as an emoji, does not replace what was typed.
+        if !isUnmarking, composition?.isSuggestion == true { unmarkText() }
         if isComposing, !isUnmarking {
             finishComposing(with: (string as? NSAttributedString)?.string ?? string as? String ?? "")
         } else {
             super.insertText(string, replacementRange: replacementRange)
             // Only single typed characters. Longer text, such as a paste or dictation, is left alone.
-            if (string as? String ?? (string as? NSAttributedString)?.string)?.count == 1 {
+            if !isUnmarking, (string as? String ?? (string as? NSAttributedString)?.string)?.count == 1 {
                 apply(assistant.changes(afterTyping: textBeforeCursor))
             }
         }
     }
 
     override func unmarkText() {
-        guard isComposing, !isUnmarking else { return super.unmarkText() }
-        let marked = markedRange()
-        finishComposing(with: marked.length > 0 ? (self.string as NSString).substring(with: marked) : "")
+        guard let composition, !isUnmarking else { return super.unmarkText() }
+        finishComposing(with: composition.text)
+    }
+
+    /// Sends typed letters to the document before something else uses it.
+    func finishInput(for deadline: EditorSession.InputDeadline) {
+        guard let composition, !isUnmarking else { return }
+        // Saving happens on its own at any time, so it must not cut off an accent or Japanese input.
+        if deadline == .command || composition.isSuggestion { unmarkText() }
     }
 
     private func finishComposing(with text: String) {
+        let range = composition?.range ?? session.selection
         // The system inserts the unfinished text from inside this call. Let it, so that it stops
         // treating the text as unfinished, and then put the document's own text back.
         isUnmarking = true
         super.unmarkText()
         isUnmarking = false
         isComposing = false
+        composition = nil
         restoreText()
-        if !text.isEmpty { session.perform(.insertText(text)) }
+
+        let old = (string as NSString).substring(with: NSRange(range))
+        guard text != old else { return }
+        if range == session.selection {
+            if !text.isEmpty { session.perform(.insertText(text)) }
+        } else if text.hasPrefix(old), session.selection == range.upperBound..<range.upperBound {
+            // Only the new letters are typing, so they join the same undo step.
+            session.perform(.insertText(String(text.dropFirst(old.count))))
+        } else {
+            session.perform(.replaceText(range, with: text))
+        }
     }
 
     // MARK: Checkboxes

@@ -10,6 +10,17 @@ public final class EditorSession {
         case contentChanged, selectionChanged
     }
 
+    /// Why text that is still being entered has to be put into the document now.
+    public enum InputDeadline {
+        /// A command is about to run, so everything has to be finished.
+        case command
+        /// The document is about to be read. Text that is truly unfinished can stay unfinished.
+        case saving
+    }
+
+    /// Asks the text view for letters it has not sent yet. Set by the text view.
+    public var finishInput: ((InputDeadline) -> Void)?
+
     public private(set) var document: RichDocument
     public private(set) var selection: Range<Int> = 0..<0
     /// The format for the next typed text, when it differs from the text around the cursor.
@@ -43,6 +54,7 @@ public final class EditorSession {
 
     /// Makes the next typing a separate undo step. Call this when the document is saved.
     public func endTyping() {
+        finishInput?(.saving)
         isTyping = false
     }
 
@@ -144,6 +156,7 @@ public final class EditorSession {
     /// Runs a command. Returns `false` if it does not apply right now.
     @discardableResult
     public func perform(_ command: EditorCommand) -> Bool {
+        finishInput?(.command)
         guard canPerform(command) else { return false }
         switch command {
         case .undo:

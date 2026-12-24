@@ -12,6 +12,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         self.session = session
         textView = EditorTextView(session: session)
         super.init(nibName: nil, bundle: nil)
+        session.finishInput = { [weak textView] in textView?.finishInput(for: $0) }
         textView.restoreText = { [weak self] in self?.showDocument(checkingEverything: true) }
         showDocument(checkingEverything: true)
         session.observe { [weak self] event in
@@ -169,6 +170,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
     @objc func showWordCount(_ sender: Any?) {
         guard let window = view.window else { return }
+        session.endTyping()
         func summary(_ title: String, _ text: String) -> String {
             let count = TextStatistics(text)
             return """
