@@ -115,6 +115,8 @@ public final class EditorSession {
         case .delete(let direction, let unit):
             return !selection.isEmpty || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
         case .changeCase: return !selection.isEmpty
+        case .moveSelection(let target):
+            return !selection.isEmpty && (target < selection.lowerBound || target > selection.upperBound)
         case .toggleChecked: return selectedParagraphs.contains { $0.paragraph.format.list?.kind == .checklist }
         case .insertTable: return !selectedParagraphs.contains { $0.location.isInTable }
         case .insertTableRow, .insertTableColumn, .deleteTableRows, .deleteTableColumns, .deleteTable,
@@ -252,6 +254,21 @@ public final class EditorSession {
                 }
             }
         case .delete(let direction, let unit): delete(direction, unit)
+        case .moveSelection(let target):
+            let content = document.content(in: selection).blocks
+            commit(named: command.title) { document, cursor in
+                if target > selection.upperBound {
+                    let before = document.length
+                    let end = document.replace(target..<target, with: content)
+                    let inserted = document.length
+                    document.replace(selection, with: [])
+                    let removed = inserted - document.length
+                    cursor = (end - (inserted - before) - removed)..<(end - removed)
+                } else {
+                    document.replace(selection, with: [])
+                    cursor = target..<document.replace(target..<target, with: content)
+                }
+            }
         case .changeCase(let letterCase):
             commit(named: command.title) { document, cursor in
                 let before = document.length

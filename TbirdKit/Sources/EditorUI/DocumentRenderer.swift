@@ -28,6 +28,12 @@ extension NSColor {
     convenience init(_ color: DocumentColor) {
         self.init(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
     }
+
+    /// Black or white, whichever is easier to read on a background.
+    static func readable(on background: DocumentColor) -> NSColor {
+        let brightness = 0.299 * background.red + 0.587 * background.green + 0.114 * background.blue
+        return brightness > 0.5 ? .black : .white
+    }
 }
 
 /// Turns a document into styled text for the text view.
@@ -63,7 +69,7 @@ struct DocumentRenderer {
     func render(_ rendered: RenderedBlock) -> NSAttributedString {
         switch rendered.block {
         case .paragraph(let paragraph):
-            return render(paragraph, marker: rendered.markers[0], cell: nil, endsWithBreak: !rendered.isLast)
+            return render(paragraph, marker: rendered.markers[0], cell: nil, background: nil, endsWithBreak: !rendered.isLast)
         case .table(let table):
             let result = NSMutableAttributedString()
             let textTable = NSTextTable()
@@ -80,7 +86,10 @@ struct DocumentRenderer {
                         block.setValue(table.rowHeights[row], type: .absoluteValueType, for: .minimumHeight)
                     }
                     for paragraph in cell.paragraphs {
-                        result.append(render(paragraph, marker: rendered.markers[index], cell: block, endsWithBreak: true))
+                        result.append(render(
+                            paragraph, marker: rendered.markers[index], cell: block,
+                            background: cell.format.background, endsWithBreak: true
+                        ))
                         index += 1
                     }
                 }
@@ -104,16 +113,16 @@ struct DocumentRenderer {
     }
 
     private func render(
-        _ paragraph: Paragraph, marker: ListMarker?, cell: NSTextTableBlock?, endsWithBreak: Bool
+        _ paragraph: Paragraph, marker: ListMarker?, cell: NSTextTableBlock?, background: DocumentColor?, endsWithBreak: Bool
     ) -> NSAttributedString {
         let result = NSMutableAttributedString()
         for run in paragraph.runs {
-            result.append(NSAttributedString(string: run.text, attributes: textAttributes(run.format, in: paragraph.format)))
+            result.append(NSAttributedString(string: run.text, attributes: textAttributes(run.format, in: paragraph.format, on: background)))
         }
         if endsWithBreak {
             var format = paragraph.runs.last?.format ?? TextFormat()
             format.link = nil
-            result.append(NSAttributedString(string: "\n", attributes: textAttributes(format, in: paragraph.format)))
+            result.append(NSAttributedString(string: "\n", attributes: textAttributes(format, in: paragraph.format, on: background)))
         }
         let whole = NSRange(location: 0, length: result.length)
         result.addAttributes(paragraphAttributes(paragraph.format, marker: marker, cell: cell), range: whole)
@@ -122,9 +131,9 @@ struct DocumentRenderer {
 
     /// Every attribute for text typed at the cursor.
     func typingAttributes(
-        _ format: TextFormat, in paragraph: ParagraphFormat, marker: ListMarker?
+        _ format: TextFormat, in paragraph: ParagraphFormat, cell: CellFormat?, marker: ListMarker?
     ) -> [NSAttributedString.Key: Any] {
-        textAttributes(format, in: paragraph)
+        textAttributes(format, in: paragraph, on: cell?.background)
             .merging(paragraphAttributes(paragraph, marker: marker, cell: nil)) { _, new in new }
     }
 
@@ -158,7 +167,9 @@ struct DocumentRenderer {
         return attributes
     }
 
-    private func textAttributes(_ direct: TextFormat, in paragraph: ParagraphFormat) -> [NSAttributedString.Key: Any] {
+    private func textAttributes(
+        _ direct: TextFormat, in paragraph: ParagraphFormat, on cellBackground: DocumentColor?
+    ) -> [NSAttributedString.Key: Any] {
         let format = direct.filled(from: paragraph.style.textFormat)
         let size = CGFloat(format.fontSize ?? 14)
         let script = format.script ?? .normal
@@ -176,8 +187,10 @@ struct DocumentRenderer {
         if format.strikethrough == true || isFinished { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         if let highlight = format.highlight {
             attributes[.backgroundColor] = NSColor(highlight)
-            // Highlights keep their color in dark mode, so the text on them must stay dark.
-            if format.color == nil { attributes[.foregroundColor] = NSColor.black }
+        }
+        // Highlights and cell colors stay the same in dark mode, so the text on them must too.
+        if format.color == nil, let background = format.highlight ?? cellBackground {
+            attributes[.foregroundColor] = NSColor.readable(on: background).withAlphaComponent(isFinished ? 0.6 : 1)
         }
         if let spacing = format.letterSpacing { attributes[.kern] = spacing }
         if let link = format.link { attributes[.link] = URL(string: link) ?? link }

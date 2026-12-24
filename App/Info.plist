@@ -6,17 +6,38 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Plain Text</string>
+			<string>tbird Document</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
-			<string>Alternate</string>
+			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
-				<string>public.plain-text</string>
+				<string>com.zbauman3.tbird.document</string>
 			</array>
 			<key>NSDocumentClass</key>
 			<string>Document</string>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.zbauman3.tbird.document</string>
+			<key>UTTypeDescription</key>
+			<string>tbird Document</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.content</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tbird</string>
+				</array>
+			</dict>
 		</dict>
 	</array>
 	<key>NSPrincipalClass</key>

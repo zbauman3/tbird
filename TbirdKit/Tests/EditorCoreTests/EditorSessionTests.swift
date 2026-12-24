@@ -81,6 +81,32 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.selection == 9..<9)
     }
 
+    @Test func movingTextIsOneUndoStep() {
+        let s = session("one two three", 0..<4)
+        s.perform(.moveSelection(to: 8))
+        #expect(s.document.text == "two one three")
+        #expect(s.selectedText == "one ")
+        s.perform(.moveSelection(to: 0))
+        #expect(s.document.text == "one two three")
+        #expect(s.selection == 0..<4)
+        s.perform(.undo)
+        #expect(s.document.text == "two one three")
+    }
+
+    @Test func copiedContentKeepsFormattingAndTables() {
+        let s = session("one\ntwo", 1..<3)
+        s.perform(.toggle(.bold))
+        s.perform(.select(3..<3))
+        s.perform(.insertTable(rows: 1, columns: 2))
+        s.perform(.selectAll)
+        let copy = s.document.content(in: s.selection)
+        #expect(copy.table(at: 1) != nil)
+        let other = session("x")
+        other.perform(.insertContent(copy))
+        #expect(other.document.text == "x" + copy.text)
+        #expect(other.document.paragraphs[0].paragraph.runs.last?.format.bold == true)
+    }
+
     @Test func outOfRangeSelectionIsClamped() {
         let s = session("abc")
         s.perform(.select(2..<99))

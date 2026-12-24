@@ -4,14 +4,15 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ## Future work
 
-- [ ] Scaffold the app
+- [x] Scaffold the app
   - [x] Xcode project with a thin app target
   - [x] Local Swift package with the four modules and their test targets
   - [x] Minimal document window with a text view
   - [x] Confirm that the app builds, launches, and passes tests
-  - [ ] Check the document window by eye: text shows, typing works, and files save and open
+  - [x] Check the document window by eye: text shows, typing works, and files save and open
   - [x] Remove the "Hello, world!" text from new documents
 - [ ] Run a local MCP server in the app, so AI tools on the Mac can work with tbird. This is for later. It should use the same `EditorCore` commands as menus, shortcuts, and voice.
+- [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 
 ### Editor build plan
 
@@ -19,7 +20,7 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 
 1. [x] **Table prototype.** Use the system tables on TextKit 1 (ADR-0015).
 2. [x] **Document model and commands.** Paragraphs, text styles, lists, and tables in `EditorCore`, with selection and undo. Typing, menus, and shortcuts all go through commands.
-3. [ ] **File format.** Save, open, autosave, version history, rename, move, and duplicate.
+3. [x] **File format.** Save, open, autosave, version history, rename, move, and duplicate.
 4. [ ] **Text formatting.** All of it, with the toolbar and Format menu.
 5. [ ] **Paragraphs and lists.** Styles, alignment, spacing, indents, and every kind of list.
 6. [ ] **Tables.** Insert, resize, add and delete rows and columns, and cell styling.
@@ -28,6 +29,8 @@ Approved on 2026-12-23. It covers every Core feature in [google-docs-features.md
 9. [ ] **Word.** Import and export in its own module, with the screen that lists unsupported content. Markdown reuses that screen.
 10. [ ] **Other formats.** Markdown files, paste, and copy. Also rich text, plain text, PDF, print, and sharing.
 11. [ ] **Final checks.** VoiceOver, zoom, full screen, keyboard access, and menu search across the whole app. Each stage should also handle these as it goes.
+
+**Still to check by hand:** the File > Browse All Versions screen, and dragging text within a document.
 
 Voice work starts after all of these stages. Until then, build every feature so voice can use it later: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
 

@@ -89,3 +89,18 @@ private let noRange = NSRange(location: NSNotFound, length: 0)
     print("KEYSTROKE", each)
     #expect(each < .milliseconds(100))
 }
+
+@MainActor
+@Test func copyAndPasteKeepFormatting() throws {
+    let (session, view) = try editor("one two")
+    session.perform(.select(0..<3))
+    session.perform(.toggle(.bold))
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    #expect(view.writeSelection(to: pasteboard, types: view.writablePasteboardTypes))
+    #expect(pasteboard.string(forType: .string) == "one")
+    session.perform(.select(7..<7))
+    #expect(view.readSelection(from: pasteboard))
+    #expect(session.document.text == "one twoone")
+    #expect(session.document.paragraphs[0].paragraph.runs.last?.format.bold == true)
+}

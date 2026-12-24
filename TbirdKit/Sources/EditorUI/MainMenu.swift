@@ -3,6 +3,8 @@ import AppKit
 /// Builds the app's menu bar.
 @MainActor
 public enum MainMenu {
+    private static let recentDocuments = RecentDocumentsMenu()
+
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     public static func install(in app: NSApplication, appName: String) {
         let services = NSMenu(title: "Services")
@@ -17,15 +19,19 @@ public enum MainMenu {
             .separator(),
             item("Quit \(appName)", #selector(NSApplication.terminate(_:)), "q"),
         ])
+        let recentMenu = NSMenu(title: "Open Recent")
+        recentMenu.delegate = recentDocuments
         let fileMenu = menu("File", [
             item("New", #selector(NSDocumentController.newDocument(_:)), "n"),
             item("Open…", #selector(NSDocumentController.openDocument(_:)), "o"),
+            submenuItem(recentMenu),
             .separator(),
             item("Close", #selector(NSWindow.performClose(_:)), "w"),
             item("Save…", #selector(NSDocument.save(_:) as (NSDocument) -> (Any?) -> Void), "s"),
             item("Duplicate", #selector(NSDocument.duplicate(_:) as (NSDocument) -> (Any?) -> Void), "s", [.command, .shift]),
             item("Rename…", #selector(NSDocument.rename(_:))),
             item("Move To…", #selector(NSDocument.move(_:))),
+            item("Browse All Versions…", #selector(NSDocument.browseVersions(_:))),
         ])
         let editMenu = menu("Edit", [
             item("Undo", Selector(("undo:")), "z"),
@@ -34,6 +40,7 @@ public enum MainMenu {
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
             item("Delete", #selector(NSText.delete(_:))),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
         ])

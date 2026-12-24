@@ -2,7 +2,7 @@ import AppKit
 import EditorCore
 import EditorUI
 
-/// A tbird document. Saves plain text until the file format is added.
+/// A tbird document. `DocumentFile` defines the file format.
 @objc(Document)
 final class Document: NSDocument {
     private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
@@ -18,16 +18,14 @@ final class Document: NSDocument {
 
     override func data(ofType typeName: String) throws -> Data {
         session.endTyping()
-        return Data(session.document.text.utf8)
+        return try DocumentFile.data(for: session.document)
     }
 
     override func read(from data: Data, ofType typeName: String) throws {
-        guard let text = String(data: data, encoding: .utf8) else {
-            throw CocoaError(.fileReadInapplicableStringEncoding)
-        }
+        let document = try DocumentFile.document(from: data)
         // AppKit calls this on the main thread because concurrent reading is off by default.
         MainActor.assumeIsolated {
-            session.replaceDocument(RichDocument(text: text))
+            session.replaceDocument(document)
         }
     }
 }

@@ -31,6 +31,8 @@ public enum EditorCommand: Hashable, Sendable {
     case delete(Direction, TextUnit)
     /// Replaces text outside the selection, for spelling fixes and find and replace.
     case replaceText(Range<Int>, with: String)
+    /// Moves the selected content to another position, and keeps it selected.
+    case moveSelection(to: Int)
     case changeCase(LetterCase)
     case undo
     case redo
@@ -67,6 +69,7 @@ extension EditorCommand {
         case .insertContent: "Paste"
         case .delete: "Delete"
         case .replaceText: "Replace"
+        case .moveSelection: "Move Text"
         case .changeCase: "Change Case"
         case .undo: "Undo"
         case .redo: "Redo"

@@ -105,6 +105,44 @@ final class EditorTextView: NSTextView {
             && (paragraphs.count > 1 || session.selection.lowerBound == paragraphs[0].start)
     }
 
+    // MARK: Clipboard and dragging
+
+    private static let contentType = NSPasteboard.PasteboardType("com.zbauman3.tbird.content")
+
+    override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        [Self.contentType, .rtf, .string]
+    }
+
+    override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+        [Self.contentType, .string]
+    }
+
+    override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        if type == .string { return pasteboard.setString(session.selectedText, forType: .string) }
+        guard type == Self.contentType else { return super.writeSelection(to: pasteboard, type: type) }
+        guard let data = try? DocumentFile.data(for: session.document.content(in: session.selection)) else { return false }
+        return pasteboard.setData(data, forType: type)
+    }
+
+    override func readSelection(from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
+        if type == Self.contentType {
+            guard let data = pasteboard.data(forType: type), let content = try? DocumentFile.document(from: data) else { return false }
+            return session.perform(.insertContent(content))
+        }
+        guard let text = pasteboard.string(forType: .string) else { return false }
+        return session.perform(.insertText(text))
+    }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        guard sender.draggingSource as? NSTextView === self, sender.draggingSourceOperationMask.contains(.move) else {
+            return super.performDragOperation(sender)
+        }
+        // Moving text inside one document is a single step, so one undo puts it back.
+        let target = characterIndexForInsertion(at: convert(sender.draggingLocation, from: nil))
+        session.perform(.moveSelection(to: target))
+        return true
+    }
+
     // MARK: Composing
 
     override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
