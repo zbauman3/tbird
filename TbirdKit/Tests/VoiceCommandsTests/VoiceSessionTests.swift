@@ -287,6 +287,16 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five. “Well-known”")
     }
 
+    @Test func marksDoNotReplaceTheSelectionInCommandMode() async {
+        await say("select the last word", "new line")
+        #expect(editor.document.text == "One two. Three four five\n.")
+        await say("undo")
+        #expect(editor.document.text == "One two. Three four five.")
+        #expect(editor.selectedText == "five")
+        await say("dictation mode", "six")
+        #expect(editor.document.text == "One two. Three four six.", "Dictation replaces it, as typing does")
+    }
+
     @Test func newLineContinuesAList() async {
         editor.perform(.toggleList(.bulleted))
         await say("new line", "dictation mode", "milk new line eggs")

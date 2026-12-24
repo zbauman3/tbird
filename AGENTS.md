@@ -119,6 +119,7 @@ Planning documents live in `agent-context/`. Read the relevant ones before start
 - [features.md](agent-context/features.md): features and ideas that have not been explored yet.
 - [google-docs-features.md](agent-context/google-docs-features.md): the features tbird supports, chosen from what Google Docs offers. Check it to see what is in scope.
 - [backlog.md](agent-context/backlog.md): future work, open decisions, and research in progress.
+- [bugs-and-fixes.md](agent-context/bugs-and-fixes.md): known bugs. Take an item out once it is fixed.
 - [voice-commands.md](agent-context/voice-commands.md): what can be said in command mode, and the editor commands it leads to.
 - [tuning-voice.md](agent-context/tuning-voice.md): how to change what voice understands. Read it before touching the command tree or its model.
 - [explorations.md](agent-context/explorations.md): findings from experiments and prototypes.

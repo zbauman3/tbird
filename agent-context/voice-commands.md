@@ -26,6 +26,7 @@ These work in both modes, from one list. In dictation mode they can be anywhere 
 - **A name is an ordinary word** right after "a", "an", "the", "my", "your", "our", "their", or "every", and right before "of": "the comma is missing", "a long period of time". This is for writing. In command mode, "add a comma" is clear.
 - **A spoken mark replaces the punctuation that the recognizer added** beside it. Before a line break or a closing quote, only commas are removed, because a sentence can end there.
 - **The same goes for a mark said after a pause:** "I went home." and then "comma" gives "I went home,".
+- **Selected text stays in command mode.** The mark goes after it. In dictation mode it is replaced, as when typing.
 - **Sentences and paragraphs start with a capital letter.** After a comma, words such as "And" lose theirs.
 - **"Cap" and "all caps"** before a word work while writing. Apple's recognizer does that by itself.
 - **Undo** takes back a whole phrase.

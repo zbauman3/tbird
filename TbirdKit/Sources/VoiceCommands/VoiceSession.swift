@@ -426,6 +426,8 @@ public final class VoiceSession {
         switch step {
         case .refuse(let reason): return reason
         case .write(let text):
+            // Unlike typing, adding something is not meant to replace what is selected. "Replace that with" is.
+            editor.perform(.collapseSelection(.forward))
             writer.write(text)
             return nil
         case .requireSelection: return editor.selection.isEmpty ? Refusals.nothingSelected : nil
