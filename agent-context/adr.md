@@ -17,6 +17,22 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0022: Use the dictation recognizer for writing, too
+
+- **Date:** 2026-12-24
+- **Status:** Accepted. Replaces the choice of recognizer for writing in ADR-0020
+
+**Context:** With `SpeechTranscriber`, words appeared in bursts of about a second. A mark that was said by itself, such as "comma", often got lost, and "start commands" was often buried in a longer sentence.
+
+**Decision:** Writing uses `DictationTranscriber` as well, with its own settings.
+
+- The recognizer decides when text is final, about 2 seconds after the last word. Ending it sooner loses words that are spoken at that moment
+- Until then the words are gray. They are written if listening stops or the mode is switched
+- Text is cut into phrases at pauses of 0.7 seconds, and each phrase is one undo step
+- Only a few phrases for tbird itself, such as "start commands" and "scratch that", are ended early. They count only with a pause on both sides
+
+**Consequences:** Words appear about 0.3 seconds after they are said, and switching modes takes about 1 second. The recognizer writes punctuation, quotes, and capitals that were asked for. It misses more sentence ends, so people have to say "period" more often. Improving that is in [features.md](features.md).
+
 ## ADR-0021: Find spoken punctuation with plain code, in one place for both modes
 
 - **Date:** 2026-12-24

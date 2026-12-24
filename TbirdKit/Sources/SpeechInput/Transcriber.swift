@@ -11,4 +11,7 @@ public enum SpokenWords: Hashable, Sendable {
     case unfinished(String)
     /// A finished phrase. It never changes, and it replaces the unfinished words before it.
     case phrase(String)
+    /// Punctuation that the engine adds to the end of the last phrase, after that was delivered. Nobody
+    /// said it. Engines that decide on punctuation right away do not need this.
+    case ending(String)
 }

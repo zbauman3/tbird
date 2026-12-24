@@ -19,14 +19,27 @@ These work in both modes, from one list. In writing mode they can be anywhere in
 | Kind | Marks |
 |---|---|
 | Punctuation | period (full stop), comma, question mark, exclamation point (exclamation mark), colon, semicolon, ellipsis (dot dot dot) |
-| Between words | dash, hyphen, slash, at sign, apostrophe, ampersand |
-| Around words | open quote, close quote (unquote), quotation mark, open and close parenthesis, percent sign, dollar sign |
+| Between words | dash, hyphen, slash, backslash, underscore, at sign, apostrophe, ampersand, plus sign, equals sign |
+| Around words | open quote, close quote (unquote), quotation mark, quote … unquote, open and close parenthesis or bracket, hashtag, asterisk, percent, degree, dollar, euro, pound sterling, yen, and cent sign |
 | White space | space bar, tab key, new line (one Return), new paragraph (two Returns). "Space" and "tab" work when nothing but marks is said |
 
 - **A name is an ordinary word** right after "a", "an", "the", "my", "your", "our", "their", or "every", and right before "of": "the comma is missing", "a long period of time". This is for writing. In command mode, "add a comma" is clear.
 - **A spoken mark replaces the punctuation that the recognizer added** beside it. Before a line break or a closing quote, only commas are removed, because a sentence can end there.
-- **The next word gets a capital letter** after a period, question mark, exclamation point, or line break in the same phrase.
+- **The same goes for a mark said after a pause:** "I went home." and then "comma" gives "I went home,".
+- **Sentences and paragraphs start with a capital letter.** After a comma, words such as "And" lose theirs.
+- **"Cap" and "all caps"** before a word work while writing. Apple's recognizer does that by itself.
 - **Undo** takes back a whole phrase.
+
+## While writing
+
+These work without leaving writing mode. They count only by themselves, with a short pause before and after, so "I like command mode" is text.
+
+| Say | What happens |
+|---|---|
+| "scratch that", "undo", "undo that" | Undoes the last step, usually the last phrase. Say it again to go further back. "Undo, undo" is two steps |
+| "redo that", "redo" | Brings it back |
+| "command mode", "start commands", "edit mode", "switch to commands" | Command mode. To go back: "writing mode", "start writing", "switch to writing" |
+| "stop listening" | Turns voice off |
 
 ## Top level
 
@@ -118,6 +131,6 @@ Matched by plain code, so they work every time.
 | "start writing", "start commands" | Switches the mode |
 | "stop listening" | Stops listening |
 
-In writing mode, only "start writing", "start commands", and "stop listening" are special. Everything else is written.
+In writing mode, only the phrases in [While writing](#while-writing) and marks are special. Everything else is written.
 
 One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs.

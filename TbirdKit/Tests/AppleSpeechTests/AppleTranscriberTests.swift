@@ -48,6 +48,8 @@ private func canRecognizeSpeech() async -> Bool {
 private var settings: AppleTranscriber.Settings {
     var settings = AppleTranscriber.Settings()
     settings.commandHints = VoiceHints.commands
+    settings.textHints = VoiceHints.writing
+    settings.quickPhrases = VoiceControl.quickPhrases
     return settings
 }
 
@@ -87,7 +89,7 @@ func marksArriveAsCommands() async throws {
 
 @Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
 func styleCanChangeWhileListening() async throws {
-    let file = try Recording.saying("We had a wonderful time at the lake. [[slnc 1800]] start commands [[slnc 1000]] select last word [[slnc 1500]] unbold [[slnc 1500]]")
+    let file = try Recording.saying("We had a wonderful time at the lake [[slnc 900]] comma [[slnc 900]] and then we left [[slnc 900]] scratch that [[slnc 1600]] start commands [[slnc 1000]] select last word [[slnc 1500]] unbold [[slnc 1500]]")
     defer { try? FileManager.default.removeItem(at: file) }
     let transcriber = AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings)
     var phrases: [String] = []
@@ -98,10 +100,25 @@ func styleCanChangeWhileListening() async throws {
             continue
         }
         phrases.append(phrase)
-        if plain(phrase) == "start commands" { transcriber.style = .commands }
-        if phrases.count == 4 { break }
+        if ["start commands", "start command"].contains(plain(phrase)) { transcriber.style = .commands }
+        if plain(phrase) == "unbold" { break }
     }
     #expect(unfinished.contains("We had a wonderful"), "Words show up before the sentence ends")
-    #expect(phrases.first == "We had a wonderful time at the lake.")
-    #expect(phrases.map(plain).dropFirst() == ["start commands", "select last word", "unbold"])
+    #expect(phrases.map { $0.trimmingCharacters(in: [".", " "]).lowercased() }.map { $0 == "start command" ? "start commands" : $0 }
+        == ["we had a wonderful time at the lake", ",", "and then we left", "scratch that", "start commands", "select last word", "unbold"])
+}
+
+private func heard(_ words: (String, Double, Double)...) -> Recognizer.Heard {
+    .init(text: words.map(\.0).joined(), isFinal: true, end: words.last?.2 ?? 0, words: words.map { .init(text: $0.0, start: $0.1, end: $0.2) })
+}
+
+@Test func phrasesAreCutAtSilence() {
+    let quick = QuickPhrases(["scratch that", "undo", "undo that"])
+    #expect(quick.split(heard(("She ", 0, 0.5), ("left", 0.5, 1), (", ", 1.4, 1.4), ("scratch ", 1.4, 1.8), ("that", 1.8, 2))) == ["She left", "scratch that"])
+    #expect(quick.split(heard(("I ", 0, 0.5), ("undo", 0.6, 1))) == ["I undo"], "There is no silence before it")
+    #expect(quick.split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3))) == ["one two three"])
+    #expect(quick.split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3)), atSilenceOf: 0.7) == ["one two", "three"])
+    #expect(quick.ending(of: "She left scratch that") == .complete)
+    #expect(quick.ending(of: "She left, undo") == .canGoOn)
+    #expect(quick.ending(of: "She undid that") == nil)
 }

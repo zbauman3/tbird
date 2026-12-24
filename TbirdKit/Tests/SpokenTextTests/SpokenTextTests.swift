@@ -37,10 +37,36 @@ func otherTextStaysAsItIs(phrase: String) {
     ("comma", "comma"), ("Comma.", "comma"), (",", "comma"), ("\n", "new-line"), ("\n\n", "new-paragraph"), ("insert\n", "new-line"),
     (",\n", "comma new-line"), ("period\n", "period new-line"), ("–", "dash"), ("\"", "quote"), ("$", "dollar-sign"), ("...", "ellipsis"),
     ("add a comma and a new line", "comma new-line"), ("space", "space"), ("tab", "tab"),
-    ("a", nil), ("add", nil), ("comma and", nil), ("add a comma here", nil), ("undo", nil), ("the comma is missing", nil), ("+", nil), ("", nil),
+    ("a", nil), ("add", nil), ("comma and", nil), ("add a comma here", nil), ("undo", nil), ("the comma is missing", nil), ("+", "plus-sign"), ("open bracket", "open-bracket"), ("#", "hashtag"), ("", nil),
 ] as [(String, String?)])
 func requestsHoldOnlyMarks(phrase: String, ids: String?) {
     #expect(MarkList.standard.request(in: phrase)?.marks.map(\.id).joined(separator: " ") == ids)
+}
+
+/// What the dictation recognizer returned. It writes most marks itself.
+@Test(arguments: [
+    ("Dear Sam,\n\nThanks for the gift!", "Dear Sam,\n\nThanks for the gift!"),
+    ("milk,\neggs", "milk,\nEggs"), ("so we went to bed.\nHow are you?", "so we went to bed.\nHow are you?"),
+    ("he said \"I am fine\"", "he said “I am fine”"), ("\"hello\" she said", "“hello” she said"), ("she said \"yes\" and \"no\".", "she said “yes” and “no”."),
+    ("Wait – what", "Wait—what"), ("(maybe)", "(maybe)"), ("2+2 =4", "2+2 =4"), ("€50", "€50"), ("sam@example.com", "sam@example.com"),
+    (", And then I made dinner.", ", and then I made dinner."), (", Margaret came.", ", Margaret came."), (". Hello there, how are you?", ". Hello there, how are you?"),
+])
+func writtenMarksStay(phrase: String, text: String) {
+    #expect(MarkList.standard.text(from: phrase).written(after: "e").text == text)
+}
+
+@Test(arguments: [
+    ("He said, quote, I am fine, unquote.", "He said, “I am fine”."), ("a quote unquote expert", "a quote unquote expert"),
+    ("that quote is good", "that quote is good"), ("she said quote what question mark unquote", "she said “what?”"),
+])
+func quoteNeedsUnquote(phrase: String, text: String) {
+    #expect(MarkList.standard.text(from: phrase).written(after: nil).text == text)
+}
+
+@Test func sentencesStartWithACapital() {
+    #expect(MarkList.standard.text(from: "we left").written(after: " ", startsSentence: true).text == "We left")
+    #expect(MarkList.standard.text(from: "\"we left\"").written(after: nil, startsSentence: true).text == "“We left”")
+    #expect(MarkList.standard.text(from: "And we left").written(after: ",").text == "and we left")
 }
 
 @Test func straightQuotesOpenAndClose() throws {

@@ -45,4 +45,11 @@ extension RichDocument {
         }
         return !range.isEmpty && !isInside(range.lowerBound) && !isInside(range.upperBound)
     }
+
+    /// Whether the next word is the first one of a paragraph or sentence.
+    public func startsSentence(at position: Int) -> Bool {
+        let paragraph = paragraphs(touching: position..<position)[0]
+        guard position > paragraph.start else { return true }
+        return content(in: paragraph.start..<position).text.last { !$0.isWhitespace && !"“\"‘([".contains($0) }.map { ".!?".contains($0) } ?? true
+    }
 }

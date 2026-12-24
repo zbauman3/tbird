@@ -19,6 +19,9 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 ## Speech to text
 
 - **How long a pause ends a command:** `commandPause` in `AppleTranscriber.Settings`. Shorter is quicker, but cuts off people who stop to think.
+- **What counts as a pause between two dictated phrases:** `textGap`. It decides how much "scratch that" takes back.
+- **Phrases that switch modes or undo while writing:** `VoiceControl.swift`. They must be phrases that nobody writes by themselves, and recognizers must hear them right: test new ones with several voices. They also end sooner (`quickPause`).
+- **How a phrase joins the text before it:** `place` in `VoiceSession.swift`, and `written` in `SpokenText.swift`.
 - **Words that are often misheard:** add them to `VoiceHints.swift`. Each entry makes listening start about 8 ms later.
 - **Another engine:** write a type that follows `Transcriber`, and use it in `App/Sources/Document.swift`.
 

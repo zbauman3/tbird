@@ -19,7 +19,7 @@ import Testing
         #expect(model.text.isEmpty)
     }
     for _ in 0..<300 where voice.log.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
-    #expect(editor.document.text == "hello world")
+    #expect(editor.document.text == "Hello world")
     #expect(editor.selectedText == "world")
     #expect(editor.isOn(.bold))
     #expect(model.testLines == "select the last word => select.unit | word last\nbold => change.style.bold")

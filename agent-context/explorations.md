@@ -114,6 +114,26 @@ We played recordings of the system voice at normal speed: 11 commands with pause
 - **Finishing after a long silence can add a "no"** that nobody said. tbird never does that while listening.
 - **It sometimes repeats the first word** ("select select last word"), so repeated words in commands are merged.
 
+### Which recognizer to write with
+
+- **Date:** 2026-12-24
+
+Up to six system voices, with sound at normal speed. Times are from the end of the word or phrase. Real voices still have to be tried.
+
+| | `SpeechTranscriber` | `DictationTranscriber`, with punctuation |
+|---|---|---|
+| Words appear | In bursts, about 1 s apart | One by one, after about 0.3 s |
+| Marks said by themselves | Often lost, or joined to a sentence | All there, at pauses of 1, 1.4, and 1.9 s, as characters |
+| Sentence ends in longer passages | Nearly all | About half |
+| "Start commands" by itself | Buried in a longer sentence for 4 of 6 voices | Right for all 6 |
+
+- **Do not end dictated text early.** `finalize` loses short words that are said at the same moment. After a pause of 1 s it lost marks in most runs. If it is needed, end at the last heard word (`range.end`): `nil` cuts into a word that has just begun.
+- **The first sound after an early end can get lost.** "Start commands" 0.9 s after "scratch that" became "dark commands".
+- **Word times only come with final results.** Unfinished ones have one range for everything.
+- **Punctuation can come late:** a period by itself after the sentence, or at the start of the next phrase.
+- **"Scratch that" and the mode phrases were right for all six voices.** "Undo" was right for the three natural ones. The others gave "I knew" or "a new", which are too common in text to accept. "Hey tbird" never worked.
+- **A sentence of 25 s without a pause** arrived whole.
+
 ### Spoken punctuation
 
 - **Date:** 2026-12-24

@@ -10,4 +10,7 @@ public enum VoiceHints {
         "uncheck", "indent", "unindent", "outdent", "justify", "double space", "unlink", "paste without formatting",
         "go to the end", "go to the start", "start writing", "start commands", "stop listening", "what can I say", "never mind",
     ]
+
+    /// The same while writing. Only what is said to tbird, because each entry makes other words less likely.
+    public static let writing = ["start commands", "command mode", "edit mode", "stop listening", "scratch that", "undo", "undo that", "redo that"]
 }

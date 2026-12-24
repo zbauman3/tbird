@@ -122,9 +122,9 @@ private struct BrokenModel: DecisionModel {
 
     @Test func writingModeOnlyWrites() async {
         await say("start writing", "delete the last word", "cancel", ", ok")
-        #expect(editor.document.text == "One two. Three four five. delete the last word cancel, ok")
+        #expect(editor.document.text == "One two. Three four five. Delete the last word cancel, ok")
         await say("start commands", "undo")
-        #expect(editor.document.text == "One two. Three four five. delete the last word cancel")
+        #expect(editor.document.text == "One two. Three four five. Delete the last word cancel")
     }
 
     @Test func repeatsAndReplaces() async {
@@ -150,7 +150,7 @@ private struct BrokenModel: DecisionModel {
         send?.yield(.phrase("stop listening"))
         for _ in 0..<200 where voice.isListening { try await Task.sleep(for: .milliseconds(10)) }
         #expect(!voice.isListening)
-        #expect(editor.document.text == "One two. Three four five. six")
+        #expect(editor.document.text == "One two. Three four five. Six")
         #expect(voice.log.last?.testLine == "stop listening => none")
     }
 
@@ -195,7 +195,7 @@ private struct BrokenModel: DecisionModel {
         send?.yield(.unfinished("select last"))
         for _ in 0..<200 where voice.unfinishedWords != "select last" { try await Task.sleep(for: .milliseconds(10)) }
         #expect(voice.unfinishedWords == "select last")
-        #expect(shown.prefix(3) == [" six", " six seven", nil], "With the space that the text will have")
+        #expect(shown.prefix(3) == [" Six", " Six seven", nil], "With the space that the text will have")
         #expect(shown.dropFirst(3).allSatisfy { $0 == nil }, "Commands are not text")
         #expect(editor.document.text == "One two. Three four five. Six seven.")
         voice.stopListening()
@@ -214,7 +214,7 @@ private struct BrokenModel: DecisionModel {
 
     @Test func marksWorkInBothModes() async {
         await say("start writing", "dear Sam comma, new paragraph, thanks", "exclamation point")
-        #expect(editor.document.text == "One two. Three four five. dear Sam,\n\nThanks!")
+        #expect(editor.document.text == "One two. Three four five. Dear Sam,\n\nThanks!")
         await say("start commands", "undo", "undo")
         #expect(editor.document.text == "One two. Three four five.", "Each phrase is one step")
         await say("go to the start", "select the next word", "deselect", "comma", "\n")
@@ -233,14 +233,73 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.selection == 4..<4)
         editor.perform(.select(25..<25))
         await say("space", "open quote", "start writing", "well", "hyphen", "known", "close quote")
-        #expect(editor.document.text == "One two. Three four five. “well-known”")
+        #expect(editor.document.text == "One two. Three four five. “Well-known”")
     }
 
     @Test func newLineContinuesAList() async {
         editor.perform(.toggleList(.bulleted))
         await say("new line", "start writing", "milk new line eggs")
         let paragraphs = editor.document.paragraphs.map(\.paragraph)
-        #expect(paragraphs.map(\.text) == ["One two. Three four five.", "milk", "Eggs"])
+        #expect(paragraphs.map(\.text) == ["One two. Three four five.", "Milk", "Eggs"])
         #expect(paragraphs.allSatisfy { $0.format.list?.kind == .bulleted })
+    }
+
+    // MARK: Writing
+
+    private func write(_ phrases: String...) async -> String {
+        editor.perform(.selectAll)
+        editor.perform(.delete(.backward, .character))
+        voice.mode = .writing
+        for phrase in phrases { await voice.receive(phrase) }
+        return editor.document.text
+    }
+
+    /// The recognizer ends a phrase with punctuation at a pause, and then the user says a mark.
+    @Test func saidMarksReplaceAutomaticOnes() async {
+        #expect(await write("I went home.", "comma", "And then I made dinner.") == "I went home, and then I made dinner.")
+        #expect(await write("How are you?", "?") == "How are you?")
+        #expect(await write("I went home.", "Period.", "It was late.") == "I went home. It was late.")
+        #expect(await write("Thanks for the gift.", "Exclamation point.") == "Thanks for the gift!")
+        #expect(await write("so we went to bed.", ".\n", "How are you") == "So we went to bed.\nHow are you")
+        #expect(await write("I went home", ", and then I made dinner.") == "I went home, and then I made dinner.")
+        #expect(await write("we ate", ". Hello there") == "We ate. Hello there")
+        #expect(await write("period", "period") == "..", "Marks that were said one by one all count")
+    }
+
+    /// The recognizer goes on from "start commands" or "scratch that" with punctuation for it.
+    @Test func punctuationForSomethingElseIsLeftOut() async {
+        #expect(await write("I went home", "start commands", "start writing", ". we ate") == "I went home we ate")
+        #expect(await write(". Hello") == "Hello")
+    }
+
+    @Test func undoesWhileWriting() async {
+        #expect(await write("we ate", "Then we left.", "Scratch that.") == "We ate")
+        #expect(await write("we ate", "then we left", "comma", "undo undo") == "We ate")
+        #expect(await write("we ate", "then we left", "undo that", "redo that") == "We ate then we left")
+        #expect(await write("scratch that itch", "I had to undo it all") == "Scratch that itch I had to undo it all")
+        #expect(voice.mode == .writing)
+    }
+
+    @Test func punctuationThatComesLaterJoinsThePhrase() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let editor = EditorSession(undoManager: { let manager = UndoManager(); manager.groupsByEvent = false; return manager }())
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        func wait(for text: String) async throws {
+            for _ in 0..<200 where editor.document.text != text { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(editor.document.text == text)
+        }
+        voice.startListening()
+        for words in [.phrase("we ate"), .phrase("then we left"), .ending("."), .ending(".")] as [SpokenWords] { send?.yield(words) }
+        try await wait(for: "We ate then we left.")
+        send?.yield(.phrase("scratch that"))
+        try await wait(for: "We ate")
+        send?.yield(.ending("."))
+        send?.yield(.phrase("again"))
+        try await wait(for: "We ate again")
+        // Words on screen are not lost when speech stops.
+        send?.yield(.unfinished("and again"))
+        for _ in 0..<200 where voice.unfinishedWords == nil { try await Task.sleep(for: .milliseconds(10)) }
+        voice.stopListening()
+        #expect(editor.document.text == "We ate again and again")
     }
 }
