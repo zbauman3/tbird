@@ -131,7 +131,9 @@ public final class EditorSession {
         switch command {
         case .undo: return undoManager.canUndo
         case .redo: return undoManager.canRedo
-        case .select, .selectAll, .selectUnit, .move, .collapseSelection: return true
+        case .select, .selectAll, .move, .moveToEdge, .collapseSelection: return true
+        case .selectUnit(let unit, let choice): return navigator.range(of: unit, choice, from: selection) != nil
+        case .moveToHeading(let direction): return heading(direction) != nil
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
         case .insertPlainText(let text, _): return !text.isEmpty
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
@@ -168,8 +170,12 @@ public final class EditorSession {
             undoManager.redo()
         case .select(let range): select(range)
         case .selectAll: select(0..<document.length)
-        case .selectUnit(let unit, let choice): selectUnit(unit, choice)
+        case .selectUnit(let unit, let choice):
+            if let range = navigator.range(of: unit, choice, from: selection) { select(range) }
         case .move(let direction, let unit, let extending): move(direction, unit, extending: extending)
+        case .moveToEdge(let direction, let unit, let extending): moveToEdge(direction, unit, extending: extending)
+        case .moveToHeading(let direction):
+            if let position = heading(direction) { select(position..<position) }
         case .collapseSelection(let direction):
             let position = direction == .backward ? selection.lowerBound : selection.upperBound
             select(position..<position)
@@ -233,17 +239,6 @@ public final class EditorSession {
         notify(.selectionChanged)
     }
 
-    private func selectUnit(_ unit: TextUnit, _ choice: UnitChoice) {
-        switch choice {
-        case .current:
-            let first = navigator.unit(unit, at: selection.lowerBound)
-            let last = selection.isEmpty ? first : navigator.unit(unit, at: selection.upperBound)
-            select(first.lowerBound..<max(first.upperBound, last.upperBound))
-        case .previous: select(navigator.adjacent(unit, .backward, from: selection.lowerBound))
-        case .next: select(navigator.adjacent(unit, .forward, from: selection.upperBound))
-        }
-    }
-
     private func move(_ direction: Direction, _ unit: TextUnit, extending: Bool) {
         switch direction {
         case .backward:
@@ -252,6 +247,25 @@ public final class EditorSession {
         case .forward:
             let target = navigator.neighbor(unit, direction, from: selection.upperBound).upperBound
             select((extending ? selection.lowerBound : target)..<target)
+        }
+    }
+
+    private func moveToEdge(_ direction: Direction, _ unit: TextUnit, extending: Bool) {
+        switch direction {
+        case .backward:
+            let target = navigator.unit(unit, at: selection.lowerBound).lowerBound
+            select(target..<(extending ? selection.upperBound : target))
+        case .forward:
+            let target = navigator.unit(unit, at: selection.upperBound).upperBound
+            select((extending ? min(selection.lowerBound, target) : target)..<target)
+        }
+    }
+
+    private func heading(_ direction: Direction) -> Int? {
+        let positions = document.outline.map(\.position)
+        return switch direction {
+        case .backward: positions.last { $0 < selection.lowerBound }
+        case .forward: positions.first { $0 > selection.lowerBound }
         }
     }
 

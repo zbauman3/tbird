@@ -38,10 +38,10 @@ Voice work has started: see [Voice system](#voice-system). Keep building every f
 
 ### Voice system
 
-Voice input has a writing mode and a command mode (ADR-0005). Command mode uses a fine-tuned Laya model (ADR-0006) to walk a decision tree (ADR-0007): select first, then act on the selection. The model only picks the action, and code decides whether it applies (ADR-0017). For example, "Select the last sentence. Delete." becomes:
+Voice input has a writing mode and a command mode (ADR-0005). Command mode uses a fine-tuned Laya model (ADR-0006) to walk a decision tree (ADR-0007): select first, then act on the selection. The model only picks the action, and code decides whether it applies (ADR-0017). For example, "Select the previous sentence. Delete." becomes:
 
-1. Selection: from the cursor back one sentence
-2. Backspace
+1. Selection: the sentence before the cursor
+2. Delete
 
 Findings so far are in [explorations.md](explorations.md). The work has five areas, in the order we plan to take them. Typed phrases stand in for speech until area 4, but a small speech test should happen early, because real transcripts may change how the tree should work.
 
@@ -57,8 +57,8 @@ The states, the choices in each one, and how to reach every action. The tree is 
 
 The draft is in [voice-commands.md](voice-commands.md). The first version covers Navigate, Select, Change, and History. Insert and Document come later.
 
-- [ ] Settle the draft and its open questions
-- [ ] Add the missing editor commands: go to the start or end of a unit, select several units, and go to a heading
+- [ ] Settle the draft, above all the Change branch
+- [ ] Update the Laya training data: it took "last word" as the word before the cursor, but it is the last word of the sentence
 - [ ] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
 - [ ] How do we catch commands that are not in the tree? "Replace banana with apple" was taken as a delete.
 - [ ] How do we handle free text, such as the words in a find and replace?

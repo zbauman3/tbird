@@ -61,13 +61,58 @@ public struct TextNavigator {
         }
     }
 
-    /// The complete unit before or after a position, for selecting.
-    public func adjacent(_ unit: TextUnit, _ direction: Direction, from position: Int) -> Range<Int> {
-        let near = neighbor(unit, direction, from: position)
-        switch direction {
-        case .backward: return self.unit(unit, at: min(near.lowerBound + 1, document.length))
-        case .forward: return self.unit(unit, at: near.upperBound)
+    /// The units a choice stands for, seen from the current selection, or `nil` if there are none.
+    /// If there are fewer than asked for, these are all there are.
+    public func range(of unit: TextUnit, _ choice: UnitChoice, from selection: Range<Int>) -> Range<Int>? {
+        let found: [Range<Int>]
+        switch choice {
+        case .current: return surrounding(unit, selection)
+        case .previous(let count): found = complete(unit, .backward, from: selection.lowerBound, count: count)
+        case .next(let count): found = complete(unit, .forward, from: selection.upperBound, count: count)
+        case .first(let count, let container): found = Array(units(unit, in: surrounding(container, selection)).prefix(max(count, 0)))
+        case .last(let count, let container): found = Array(units(unit, in: surrounding(container, selection)).suffix(max(count, 0)))
         }
+        guard let first = found.first, let last = found.last else { return nil }
+        return first.lowerBound..<last.upperBound
+    }
+
+    /// The unit around the cursor, or all units the selection touches.
+    private func surrounding(_ unit: TextUnit, _ selection: Range<Int>) -> Range<Int> {
+        let first = self.unit(unit, at: selection.lowerBound)
+        let last = selection.isEmpty ? first : self.unit(unit, at: selection.upperBound)
+        return first.lowerBound..<max(first.upperBound, last.upperBound)
+    }
+
+    /// Whole units on one side of a position, nearest paragraphs first, in document order.
+    private func complete(_ unit: TextUnit, _ direction: Direction, from position: Int, count: Int) -> [Range<Int>] {
+        guard unit != .document else { return [] }
+        let paragraphs = document.paragraphs
+        var result: [Range<Int>] = []
+        switch direction {
+        case .backward:
+            for paragraph in paragraphs.reversed() where paragraph.start < position && result.count < count {
+                let found = units(unit, in: paragraph).filter { $0.upperBound <= position }
+                result = found.suffix(count - result.count) + result
+            }
+        case .forward:
+            for paragraph in paragraphs where paragraph.end > position && result.count < count {
+                let found = units(unit, in: paragraph).filter { $0.lowerBound >= position }
+                result += found.prefix(count - result.count)
+            }
+        }
+        return result
+    }
+
+    private func units(_ unit: TextUnit, in range: Range<Int>) -> [Range<Int>] {
+        if unit == .document { return range == 0..<document.length ? [range] : [] }
+        return document.paragraphs(touching: range).flatMap { units(unit, in: $0) }
+            .filter { range.lowerBound <= $0.lowerBound && $0.upperBound <= range.upperBound }
+    }
+
+    /// Empty paragraphs are only there for space, so they do not count.
+    private func units(_ unit: TextUnit, in paragraph: LocatedParagraph) -> [Range<Int>] {
+        if unit == .paragraph { return paragraph.range.isEmpty ? [] : [paragraph.range] }
+        return ranges(of: unit, in: paragraph)
     }
 
     /// The units in a paragraph. Sentences do not include the space after them.

@@ -26,37 +26,43 @@ Navigate, Select, and Change all use this to say which text is meant.
 | Question | Choices |
 |---|---|
 | What? | character, word, sentence, paragraph, document, heading, searched text, the selection ("this", "that", "it") |
-| Which one? | previous, current, next, first, final |
+| Which one? | previous, current, next, first, last |
+| Of what? | sentence, paragraph, document. Only for first and last |
 | How many? | a number, 1 if none is said |
+
+- **Previous and next** count from the cursor. "Previous word" is the word before the cursor.
+- **First and last** count within something larger. "Last word" is the last word of the sentence, unless the phrase says more, such as "last word of the paragraph". In the same way, "last sentence" is the last one of the paragraph, and "last paragraph" the last one of the document.
+- **Asking for more than there are** takes all there are. If there are none, the user gets feedback.
 
 ## Navigate
 
 | Choice | Examples | Editor command |
 |---|---|---|
 | By an amount | "go back 3 words", "next paragraph" | `move`, repeated |
-| To an edge | "go to the start of the sentence", "end of the document" | *missing: `move` goes on to the previous sentence when already at the start* |
+| To an edge | "go to the start of the sentence", "end of the document" | `moveToEdge` |
 | To searched text | "go to banana" | `find`, then `collapseSelection` |
-| To a heading | "go to the next heading" | *missing* |
+| To a heading | "go to the next heading" | `moveToHeading` |
 
 ## Select
 
 | Choice | Examples | Editor command |
 |---|---|---|
-| One unit | "select the current sentence" | `selectUnit` |
-| Several units | "select the last 3 words" | *missing: `selectUnit` takes one* |
-| Extend | "add the next word", "select to the end of the paragraph" | `move` with `extending` |
+| One or more units | "select the current sentence", "select the last 3 words" | `selectUnit` |
+| Extend | "add the next word", "select to the end of the paragraph" | `move` or `moveToEdge`, with `extending` |
 | Searched text | "select banana" | `find` |
 | Everything | "select all" | `selectAll` |
 | Nothing | "deselect" | `collapseSelection` |
 
 ## Change
 
-If the phrase names a target, that is selected first, as its own step. "Bold the last word" is select, then bold. Without a target, the change does what the same menu item or key would do.
+If the phrase names a target, that is selected first, as its own step. "Bold the last word" is select, then bold. The text stays selected afterwards, so "and italic" can follow. Without a target, the change does what the same menu item or key would do.
+
+Turning something on or off is always explicit, never a toggle. "Bold" makes text bold even if it already is, and "unbold" or "not bold" makes it regular. The same goes for the other text styles, lists, and checking items off.
 
 | Choice | Examples | Nothing selected |
 |---|---|---|
 | Delete | "delete", "delete the last sentence" | Removes the character before the cursor |
-| Text style | "bold", "not italic", "underline that", "superscript" | Applies to the text entered next |
+| Text style | "bold", "unbold", "not italic", "underline that", "superscript" | Applies to the text entered next |
 | Weight, font, size | "make it lighter", "bigger", "size 18" | Applies to the text entered next |
 | Color and highlight | "make it red", "highlight that" | Applies to the text entered next |
 | Clear or copy style | "clear formatting", "copy style", "paste style" | As in the menus |
@@ -85,9 +91,3 @@ Matched by plain code, so they work every time.
 | "stop listening" | Turns the microphone off |
 | "start writing" | Switches to writing mode |
 | "what can I say?" | Shows what works right now |
-
-## Open questions
-
-- [ ] Does "last word" mean the one before the cursor, or the final one in the document? The prototype took it as the one before the cursor.
-- [ ] Should "bold" on bold text turn it off, as the keyboard does, or leave it bold? "Not bold" turns it off either way.
-- [ ] Does a target stay selected after a change, so that "bold the last word" can be followed by "and italic"?

@@ -134,7 +134,7 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
 @Suite struct SelectingTests {
     @Test func selectsLastSentenceThenDeletesIt() {
         let s = session("First one. Second one. Third one.")
-        s.perform(.selectUnit(.sentence, .previous))
+        s.perform(.selectUnit(.sentence, .previous()))
         #expect(s.selectedText == "Third one.")
         s.perform(.delete(.backward, .character))
         #expect(s.document.text == "First one. Second one. ")
@@ -144,10 +144,58 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         let s = session("one two three", 5..<5)
         s.perform(.selectUnit(.word, .current))
         #expect(s.selectedText == "two")
-        s.perform(.selectUnit(.word, .next))
+        s.perform(.selectUnit(.word, .next()))
         #expect(s.selectedText == "three")
-        s.perform(.selectUnit(.word, .previous))
+        s.perform(.selectUnit(.word, .previous()))
         #expect(s.selectedText == "two")
+    }
+
+    @Test func selectsSeveralUnits() {
+        // The cursor is inside "four".
+        let s = session("One two. Three four five.\n\nSix seven.", 16..<16)
+        func selected(_ unit: TextUnit, _ choice: UnitChoice) -> String? {
+            s.perform(.select(16..<16))
+            return s.perform(.selectUnit(unit, choice)) ? s.selectedText : nil
+        }
+        #expect(selected(.word, .previous()) == "Three")
+        #expect(selected(.word, .previous(3)) == "One two. Three")
+        #expect(selected(.word, .next(2)) == "five.\n\nSix")
+        #expect(selected(.word, .last(of: .sentence)) == "five")
+        #expect(selected(.word, .last(2, of: .sentence)) == "four five")
+        #expect(selected(.word, .first(of: .paragraph)) == "One")
+        #expect(selected(.word, .last(of: .document)) == "seven")
+        #expect(selected(.sentence, .last(of: .paragraph)) == "Three four five.")
+        #expect(selected(.sentence, .previous()) == "One two.")
+        #expect(selected(.paragraph, .next()) == "Six seven.")
+        // Asking for too many selects all there are, and asking for none that exist does nothing.
+        #expect(selected(.word, .last(9, of: .sentence)) == "Three four five")
+        #expect(selected(.paragraph, .previous()) == nil)
+        #expect(s.selection == 16..<16)
+    }
+
+    @Test func movesToEdgesAndStaysThere() {
+        let s = session("One two. Three four.", 12..<12)
+        for _ in 1...2 {
+            s.perform(.moveToEdge(.backward, .sentence, extending: false))
+            #expect(s.selection == 9..<9)
+        }
+        for _ in 1...2 {
+            s.perform(.moveToEdge(.forward, .sentence, extending: true))
+            #expect(s.selectedText == "Three four.")
+        }
+        s.perform(.moveToEdge(.backward, .paragraph, extending: false))
+        #expect(s.selection == 0..<0)
+    }
+
+    @Test func movesBetweenHeadings() {
+        func heading(_ text: String) -> Block { .paragraph(Paragraph(text, format: ParagraphFormat(style: .heading1))) }
+        let s = EditorSession(document: RichDocument([heading("A"), .paragraph(Paragraph("text")), heading("B")]))
+        #expect(!s.canPerform(.moveToHeading(.backward)))
+        s.perform(.moveToHeading(.forward))
+        #expect(s.selection == 7..<7)
+        #expect(!s.canPerform(.moveToHeading(.forward)))
+        s.perform(.moveToHeading(.backward))
+        #expect(s.selection == 0..<0)
     }
 
     @Test func movesAndExtendsByWord() {

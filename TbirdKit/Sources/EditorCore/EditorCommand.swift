@@ -2,9 +2,15 @@ public enum LetterCase: String, Hashable, Sendable, CaseIterable {
     case lowercase, uppercase, titleCase
 }
 
-/// Which unit to select, counted from the cursor.
-public enum UnitChoice: String, Hashable, Sendable, CaseIterable {
-    case current, previous, next
+/// Which units to select.
+public enum UnitChoice: Hashable, Sendable {
+    /// The one with the cursor.
+    case current
+    /// Whole units before or after the cursor. The one the cursor is inside does not count.
+    case previous(Int = 1), next(Int = 1)
+    /// Counted from the start or end of the larger unit with the cursor, such as the last word of
+    /// the sentence.
+    case first(Int = 1, of: TextUnit), last(Int = 1, of: TextUnit)
 }
 
 public enum TableEdge: String, Hashable, Sendable, CaseIterable {
@@ -20,6 +26,11 @@ public enum EditorCommand: Hashable, Sendable {
     case selectAll
     case selectUnit(TextUnit, UnitChoice)
     case move(Direction, TextUnit, extending: Bool)
+    /// Moves to the start (`backward`) or end of the unit with the cursor. Unlike `move`, it stays
+    /// there when repeated.
+    case moveToEdge(Direction, TextUnit, extending: Bool)
+    /// Moves to the start of the next or previous heading.
+    case moveToHeading(Direction)
     /// Places the cursor at one end of the selection.
     case collapseSelection(Direction)
 
@@ -82,7 +93,7 @@ extension EditorCommand {
     public var title: String {
         switch self {
         case .select, .selectAll, .selectUnit: "Select"
-        case .move, .collapseSelection, .moveToCell: "Move"
+        case .move, .moveToEdge, .moveToHeading, .collapseSelection, .moveToCell: "Move"
         case .insertText, .insertParagraph: "Typing"
         case .insertContent, .insertPlainText: "Paste"
         case .delete: "Delete"
