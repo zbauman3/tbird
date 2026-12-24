@@ -36,6 +36,14 @@ Voice work has started: see [Voice system](#voice-system). Keep building every f
 
 ## In-progress research and ideas
 
+### Pause and resume by voice
+
+"Stop listening" turns the microphone off, so voice cannot turn it back on. Idea: "pause" keeps listening, but only for "resume", and ignores and shows nothing else. The project owner agrees that this matters. Still to decide:
+
+- The phrases. They have to be heard well, and must not come up in conversation
+- Whether "stop listening" itself should do this, with the button for turning the microphone off
+- How it looks, so that nobody forgets that the microphone is on, and whether it turns off by itself after a while
+
 ### Voice system
 
 Voice input has a dictation mode and a command mode (ADR-0005, ADR-0023). Command mode uses a fine-tuned Laya model (ADR-0006) to walk a decision tree (ADR-0007): select first, then act on the selection. The model only picks the action, and code decides whether it applies (ADR-0017). For example, "Select the previous sentence. Delete." becomes:
