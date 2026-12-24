@@ -77,6 +77,25 @@ We rewrote Laya's network in plain PyTorch, converted it to Core ML, and measure
 - **Switching the input length costs about a second every time.** The questions of one command differ in length, so we pad all of them to 384 tokens. A model for each length would also avoid this, but each one takes another 800 MB of memory.
 - **Core ML Tools has no version for Python 3.14** and needs an older PyTorch, so converting has its own Python environment.
 
+### The first trained models
+
+- **Date:** 2026-12-24
+
+Scores as in the app, where the keyword matcher answers phrases that use only listed wordings. "Wrong" means that tbird would act wrongly without asking first.
+
+| Model | `commands.txt` (220) | `natural.txt` (96) | Asks below |
+|---|---|---|---|
+| Keywords only | 100% | 19%, 6 wrong | 0.8 |
+| 1: about 85% right on its own training questions | 89%, 8 wrong | 54%, 3 wrong | 0.7 |
+| 2: trained longer, rare questions repeated | 91%, 13 wrong | 66%, 11 wrong | 0.7 |
+| 3: more named things, "this line" labelled correctly | 96%, 4 wrong | 65%, 4 wrong | 0.8 |
+
+- **The app uses model 3.** At 0.8 it also asks about 16 of the 62 loose phrases that it gets right. A loose phrase takes about 0.3 s.
+- **Two of the 4 wrong loose phrases are harmless:** they carry an extra count of 1. The other two are "paste just the words, no styling", which also clears the formatting, and "shout the last word in capitals", which capitalizes only the first letter.
+- **Model 3 fixed the dangerous mistakes** ("delete the title" deleted a letter), but did not get better at loose wordings. More varied paraphrases are the likely next step, best taken from real use.
+- **The numbers are a little too good.** We chose the limit of 0.8 and the topics of the last training phrases after seeing these results, and Claude wrote all the phrases.
+- **Still weak:** checklists ("tick it"), the clipboard in other words, "that word can go", and requests that tbird cannot do ("print this out").
+
 ## Tables in the text view
 
 - **Date:** 2026-12-23

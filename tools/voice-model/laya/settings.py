@@ -8,4 +8,4 @@ NO_MATCH_MEANING = "none of these, or the user does not say"
 # between lengths, and one command asks questions of many lengths, so a single one is much faster.
 LENGTHS = [384]
 QUESTION_LIMIT = 344  # The rest is for the phrase: about 30 words.
-ASK_BELOW = 0.7
+ASK_BELOW = 0.8

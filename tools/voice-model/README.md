@@ -46,7 +46,7 @@ When a model gets a phrase wrong, add several *similar* phrases, not that phrase
 - `commands.txt` has the listed wordings. Expect a high score.
 - `natural.txt` has loose wordings that are never trained on. **This is the number to compare models by.** Phrases that use only listed wordings do not reach the model, as in the app. Set `MODEL_ONLY=1` to send them, too.
 - **✗ means wrong without asking.** These matter most, because the app acts on them. `·` means wrong, but the app did nothing or asked first.
-- `ASK_BELOW` in `laya/settings.py` decides when the app asks. Raise it for fewer ✗ and more questions.
+- `ASK_BELOW` in `laya/settings.py` decides when the app asks. Raise it for fewer ✗ and more questions. "Right, but asks first" counts the questions that were not needed.
 
 ## Replace the model
 

@@ -74,7 +74,7 @@ case ("ask", 3):
 case ("score", 3...):
     let reader = try await reader(arguments[1])
     for path in arguments.dropFirst(2) {
-        var right = 0, sure = 0, sureWrong = 0, times: [Duration] = [], all = try examples(path)
+        var right = 0, rightButAsks = 0, sureWrong = 0, times: [Duration] = [], all = try examples(path)
         all.removeAll { $0.phrase.isEmpty }
         for example in all {
             var readings: [Reading] = []
@@ -83,13 +83,13 @@ case ("score", 3...):
             right += isRight ? 1 : 0
             // Doing nothing is never a dangerous mistake.
             let acts = !readings.isEmpty && readings.allSatisfy(\.isUnderstood) && !readings.contains { $0.code.hasPrefix("refused") }
-            if confidence >= reader.tuning.askBelow { sure += 1 }
+            if isRight, acts, confidence < reader.tuning.askBelow { rightButAsks += 1 }
             if !isRight {
                 if acts, confidence >= reader.tuning.askBelow { sureWrong += 1 }
                 print("  \(acts && confidence >= reader.tuning.askBelow ? "✗" : "·") \(example.phrase)\n      expected \(example.codes.isEmpty ? "none" : example.codes.joined(separator: " ; "))\n      got      \(describe(readings))  \(percent(Int(confidence * 1000), 1000))")
             }
         }
-        print("\(URL(filePath: path).lastPathComponent): \(right) of \(all.count) right (\(percent(right, all.count))). \(sureWrong) wrong without asking (✗). Typical time \(times.sorted()[times.count / 2].formatted(.units(allowed: [.milliseconds])))")
+        print("\(URL(filePath: path).lastPathComponent): \(right) of \(all.count) right (\(percent(right, all.count))). \(sureWrong) wrong without asking (✗). \(rightButAsks) right, but asks first. Typical time \(times.sorted()[times.count / 2].formatted(.units(allowed: [.milliseconds])))")
     }
 default:
     print(usage)
