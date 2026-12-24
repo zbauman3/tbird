@@ -68,13 +68,15 @@ public struct Reading: Hashable, Sendable {
     public internal(set) var title = ""
     public internal(set) var details = Details()
     public internal(set) var answers: [Answer] = []
+    /// Whether the phrase uses only wordings from the tree, so that there is nothing to guess.
+    public internal(set) var isListed = false
     /// Empty if the phrase was not understood.
     public internal(set) var steps: [VoiceStep] = []
 
     public var isUnderstood: Bool { !steps.isEmpty }
 
-    /// How sure the model was of its least certain answer.
-    public var confidence: Double { answers.filter { $0.choice != nil }.map(\.confidence).min() ?? 1 }
+    /// How sure the model was of its least certain answer. "None of these" is an answer too.
+    public var confidence: Double { answers.map(\.confidence).min() ?? 1 }
 
     /// "Delete the last word"
     public var summary: String {
@@ -113,17 +115,26 @@ public struct CommandReader: Sendable {
     /// One reading for each command in the phrase, in order.
     public func read(_ phrase: String) async throws -> [Reading] {
         var result: [Reading] = []
-        for part in tree.split(phrase) { result.append(try await readOne(part)) }
+        for part in tree.split(phrase) {
+            if let listed = try await listedReading(of: part) { result.append(listed) } else { result.append(try await readOne(part)) }
+        }
         return result
+    }
+
+    private func listedReading(of phrase: String) async throws -> Reading? {
+        guard tuning.takesListedWordingsDirectly, !tuning.knowsOnlyListedWords else { return nil }
+        let reading = try await CommandReader(tree: tree).readOne(phrase)
+        return reading.isListed ? reading : nil
     }
 
     private func readOne(_ phrase: String) async throws -> Reading {
         var reading = Reading(phrase: phrase)
         var parent = tree.root, node = tree.root
-        var known: Set<String> = []
+        var known: Set<String> = [], isDirect = true
         while !node.children.isEmpty {
             let answer = try await ask(node.question(path: reading.path), about: phrase, &reading)
             guard let next = node.child(answer) ?? node.child(node.otherwise) else { return reading }
+            if answer == nil { isDirect = false }
             parent = node
             node = next
             known.formUnion(node.vocabulary)
@@ -133,6 +144,7 @@ public struct CommandReader: Sendable {
         // The unknown words of "select the word banana" are what to look for.
         if tuning.knowsOnlyListedWords, let sibling = parent.child(node.searchSibling), !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
             node = sibling
+            isDirect = false
             reading.path[reading.path.count - 1] = node.id
         }
         reading.title = node.title
@@ -153,6 +165,10 @@ public struct CommandReader: Sendable {
             }
         }
         reading.steps = node.build?(reading.details) ?? []
+        let isRefused = reading.steps.contains { if case .refuse = $0 { true } else { false } }
+        // Words to look for can be anything.
+        let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || Double($0) != nil }
+        reading.isListed = isDirect && reading.isUnderstood && !isRefused && reading.confidence == 1 && hasOnlyKnownWords
         return reading
     }
 

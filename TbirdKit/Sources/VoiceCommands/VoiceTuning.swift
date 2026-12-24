@@ -9,6 +9,11 @@ public struct VoiceTuning: Sendable {
     /// words are refused instead of guessed at: "delete the title" must not delete a letter. A
     /// language model understands other words, so it sees the whole phrase and decides by itself.
     public var knowsOnlyListedWords = true
+    /// Whether a phrase that uses only the wordings in the tree skips a language model. Those have one
+    /// clear meaning, and finding it takes no time.
+    public var takesListedWordingsDirectly = true
+    /// The only other words that such a phrase may have.
+    public var plainWords = Set(Words("a an the that it this these them my me to of in and please").texts)
     /// Words that carry no meaning for commands.
     public var fillers = Set(Words("""
         all a an the that it them those this these my i me we you your please just now can could would will should want need like to be so um uh okay ok hey \

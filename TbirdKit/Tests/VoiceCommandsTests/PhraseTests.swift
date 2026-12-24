@@ -42,6 +42,33 @@ import Testing
     #expect(try await other.answeredQuestions().map(\.answer) == [nil])
 }
 
+/// A model that knows nothing, and counts how often it is asked.
+private actor Clueless: DecisionModel {
+    nonisolated let name = "Clueless"
+    private(set) var questions = 0
+    func decide(_ question: Question, about text: String) -> Decision {
+        questions += 1
+        return Decision(nil, confidence: 0.4)
+    }
+}
+
+@Test(arguments: [
+    ("delete the last word", true), ("please make it bold", true), ("find New York", true),
+    // These need a model: other words, text to look for that was not announced, and nothing listed.
+    ("I'd like the last word gone", false), ("delete banana", false), ("select banana", false), ("chuck it", false),
+])
+func listedWordingsSkipTheModel(phrase: String, isListed: Bool) async throws {
+    let model = Clueless()
+    var tuning = VoiceTuning()
+    tuning.knowsOnlyListedWords = false
+    let readings = try await CommandReader(model: model, tuning: tuning).read(phrase)
+    let asked = await model.questions
+    #expect((asked == 0) == isListed)
+    #expect(readings.allSatisfy(\.isUnderstood) == isListed)
+    // An unsure "none of these" counts as unsure.
+    if !isListed { #expect(readings[0].confidence == 0.4) }
+}
+
 /// Every phrase in the tree has to lead to its own node, and not to another one.
 @Test func everyWordingReachesItsNode() async throws {
     let reader = CommandReader()

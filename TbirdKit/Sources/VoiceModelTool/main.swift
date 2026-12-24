@@ -9,6 +9,7 @@ let usage = """
     voice-model commands                       Lists every command with its wordings, as JSON
     voice-model questions <phrases>            Turns phrases into questions with answers, one JSON object per line
     voice-model score <model> <phrases>...     Shows how many phrases a model gets right, and which it does not
+                                               (as in the app, listed wordings do not reach the model. MODEL_ONLY=1 sends them, too)
     voice-model ask <model> <phrase>           Shows how a model reads one phrase
 
     <model> is "keywords" or a model folder. <phrases> is a file in the format of the test phrases.
@@ -35,6 +36,7 @@ func reader(_ name: String) async throws -> CommandReader {
     var tuning = VoiceTuning()
     tuning.knowsOnlyListedWords = false
     tuning.askBelow = model.settings.askBelow
+    tuning.takesListedWordingsDirectly = ProcessInfo.processInfo.environment["MODEL_ONLY"] == nil
     return CommandReader(model: model, tuning: tuning)
 }
 

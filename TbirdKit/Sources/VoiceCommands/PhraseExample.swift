@@ -37,6 +37,7 @@ public struct PhraseExample: Hashable, Sendable {
         var result: [AnsweredQuestion] = []
         var tuning = VoiceTuning()
         tuning.knowsOnlyListedWords = false
+        tuning.takesListedWordingsDirectly = false
         for (index, part) in parts.enumerated() {
             let teacher = Teacher(code: codes.isEmpty ? "none" : codes[index])
             guard let reading = try await CommandReader(tree: tree, model: teacher, tuning: tuning).read(part).first else { continue }
