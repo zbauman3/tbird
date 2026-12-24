@@ -37,7 +37,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Decision:** Support GitHub Flavored Markdown (GFM). Keep all Markdown logic in its own module that converts to and from tbird's document model, as with Word (ADR-0009). When content comes in, list anything tbird does not support, then drop it.
 
-**Consequences:** Nothing else in the app knows about Markdown. GFM cannot represent some tbird formatting, such as fonts and text color, so that formatting is lost when exporting or copying as Markdown.
+**Consequences:** Nothing else in the app knows about Markdown. GFM cannot represent some tbird formatting, such as fonts and text color, so that formatting is lost when exporting or copying as Markdown. Block quotes, code, horizontal lines, and images are not supported, so they are listed and dropped on import.
 
 ## ADR-0010: No collaboration features
 
