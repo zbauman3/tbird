@@ -76,6 +76,10 @@ case ("score", 3...):
     for path in arguments.dropFirst(2) {
         var right = 0, rightButAsks = 0, sureWrong = 0, times: [Duration] = [], all = try examples(path)
         all.removeAll { $0.phrase.isEmpty }
+        guard !all.isEmpty else {
+            print("\(URL(filePath: path).lastPathComponent): no phrases")
+            continue
+        }
         for example in all {
             var readings: [Reading] = []
             times.append(try await ContinuousClock().measure { readings = try await reader.read(example.phrase) })
