@@ -10,7 +10,10 @@ public final class DocumentViewController: NSSplitViewController {
         editor = EditorViewController(session: session)
         super.init(nibName: nil, bundle: nil)
         let model = OutlineModel(session: session) { [weak editor] in editor?.focusText() }
-        let sidebar = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: OutlineView(model: model)))
+        let outline = NSHostingController(rootView: OutlineView(model: model))
+        // The outline fills the space it gets. Otherwise its content would set the window's height.
+        outline.sizingOptions = []
+        let sidebar = NSSplitViewItem(sidebarWithViewController: outline)
         sidebar.minimumThickness = 160
         sidebar.maximumThickness = 360
         sidebar.isCollapsed = true
