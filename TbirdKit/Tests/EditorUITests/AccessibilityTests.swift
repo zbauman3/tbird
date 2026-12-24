@@ -91,3 +91,40 @@ private func editor() throws -> (EditorSession, EditorViewController, EditorText
     #expect(appearance(at: 6) == nil)
     withExtendedLifetime(controller) {}
 }
+
+/// Draws a pale cell for real, because borders and selections go through the same drawing method.
+@MainActor
+@Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+func onlySelectedCellsLookSelected(appearance: NSAppearance.Name) throws {
+    var pale = CellFormat()
+    pale.background = DocumentColor(red: 0.8, green: 1, blue: 0.7)
+    let session = EditorSession(document: RichDocument([
+        .table(Table(cells: [[Cell([Paragraph("")], format: pale), Cell([Paragraph("b")])]])),
+        .paragraph(Paragraph("text")),
+    ]))
+    let controller = EditorViewController(session: session)
+    let window = NSWindow(contentViewController: controller)
+    window.appearance = NSAppearance(named: appearance)
+    window.setContentSize(NSSize(width: 800, height: 400))
+    window.layoutIfNeeded()
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    let layout = try #require(view.layoutManager)
+
+    /// The color in the middle of the empty pale cell.
+    func middle() throws -> NSColor {
+        let line = layout.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil)
+        let point = NSPoint(x: line.midX + view.textContainerOrigin.x, y: line.midY + view.textContainerOrigin.y)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+        return try #require(bitmap.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB))
+    }
+    session.perform(.select(5..<5))
+    let plain = try middle()
+    #expect(plain.greenComponent - plain.blueComponent > 0.2)
+    session.perform(.selectAll)
+    let selected = try middle()
+    #expect(selected.greenComponent - selected.blueComponent < 0.2)
+    // The text in this cell is black, so the selection behind it has to be light.
+    #expect(selected.brightnessComponent > 0.6)
+}

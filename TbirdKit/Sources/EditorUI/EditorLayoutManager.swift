@@ -37,8 +37,8 @@ final class EditorLayoutManager: NSLayoutManager {
         _ rectArray: UnsafePointer<NSRect>, count rectCount: Int, forCharacterRange charRange: NSRange, color: NSColor
     ) {
         super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: color)
-        // Selection colors come from the system's catalog. Document colors never do.
-        guard color.type == .catalog, let storage = textStorage, let container = textContainers.first else { return }
+        // Highlights and cell borders are drawn here too, and must be left alone.
+        guard Self.isSelectionColor(color), let storage = textStorage, let container = textContainers.first else { return }
         let origin = container.textView?.textContainerOrigin ?? .zero
         storage.enumerateAttributes(in: charRange) { attributes, range, _ in
             guard let appearance = Self.selectionAppearance(for: attributes) else { return }
@@ -52,6 +52,15 @@ final class EditorLayoutManager: NSLayoutManager {
             }
         }
         color.setFill()
+    }
+
+    /// The system has several selection colors, for active and inactive windows.
+    private static func isSelectionColor(_ color: NSColor) -> Bool {
+        guard color.type == .catalog else { return false }
+        return [
+            NSColor.selectedTextBackgroundColor, .unemphasizedSelectedTextBackgroundColor,
+            .selectedContentBackgroundColor, .unemphasizedSelectedContentBackgroundColor,
+        ].contains { $0.colorNameComponent == color.colorNameComponent }
     }
 
     /// The appearance whose selection color suits text on a color of its own, or `nil` for other text.
