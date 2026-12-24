@@ -318,13 +318,26 @@ final class EditorTextView: NSTextView {
 
     override func changeFont(_ sender: Any?) {
         guard let manager = sender as? NSFontManager, let old = typingAttributes[.font] as? NSFont else { return }
-        let new = manager.convert(old)
-        let traits = new.fontDescriptor.symbolicTraits
-        if new.familyName != old.familyName { session.perform(.formatText(.fontName(new.familyName))) }
-        if new.pointSize != old.pointSize { session.perform(.formatText(.fontSize(new.pointSize))) }
-        if traits.contains(.bold) != session.isOn(.bold) { session.perform(.toggle(.bold)) }
-        if traits.contains(.italic) != session.isOn(.italic) { session.perform(.toggle(.italic)) }
+        applyFont(manager.convert(old), insteadOf: old)
     }
+
+    /// Changes only what differs, so that the rest of a mixed selection stays as it is.
+    func applyFont(_ new: NSFont, insteadOf old: NSFont) {
+        let isItalic = new.fontDescriptor.symbolicTraits.contains(.italic)
+        session.performAsOneStep(named: "Font") {
+            if new.familyName != old.familyName { session.perform(.formatText(.fontName(new.familyName))) }
+            if new.pointSize != old.pointSize { session.perform(.formatText(.fontSize(new.pointSize))) }
+            if new.documentWeight != old.documentWeight {
+                let isBold = new.documentWeight == .bold
+                session.perform(.formatText(.bold(isBold)))
+                session.perform(.formatText(.fontWeight(isBold ? nil : new.documentWeight)))
+            }
+            if isItalic != old.fontDescriptor.symbolicTraits.contains(.italic) { session.perform(.formatText(.italic(isItalic))) }
+        }
+    }
+
+    /// Leaves out the panel's text effects, which tbird has its own commands for.
+    @objc func validModesForFontPanel(_ fontPanel: NSFontPanel) -> NSFontPanel.ModeMask { [.face, .size, .collection] }
 
     override func changeColor(_ sender: Any?) {
         guard let color = (sender as? NSColorPanel)?.color.usingColorSpace(.sRGB) else { return }

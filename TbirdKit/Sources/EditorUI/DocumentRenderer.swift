@@ -257,3 +257,20 @@ struct DocumentRenderer {
         return NSFont(descriptor: descriptor, size: size) ?? base
     }
 }
+
+extension NSFont {
+    /// The weight in a document that looks like this font. `nil` for regular text.
+    var documentWeight: FontWeight? {
+        let traits = fontDescriptor.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any]
+        return switch traits?[.weight] as? Double ?? 0 {
+        case ..<(-0.5): .thin
+        case ..<(-0.2): .light
+        case ..<0.15: nil
+        case ..<0.27: .medium
+        case ..<0.35: .semibold
+        case ..<0.5: .bold
+        case ..<0.6: .heavy
+        default: .black
+        }
+    }
+}

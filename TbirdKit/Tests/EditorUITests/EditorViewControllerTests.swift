@@ -267,3 +267,26 @@ func markerStaysWhenTextIsAdded(list: EditorCommand, format: EditorCommand?) thr
     controller.showSpeech(nil)
     #expect(view.string == "one")
 }
+
+/// What the Font panel does when another typeface of the same family is chosen there.
+@MainActor
+@Test func fontPanelChangesWeights() throws {
+    let undoManager = UndoManager()
+    undoManager.groupsByEvent = false
+    let session = EditorSession(document: RichDocument(text: "word"), undoManager: undoManager)
+    let controller = EditorViewController(session: session)
+    controllers.append(controller)
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    session.perform(.selectAll)
+    let old = NSFont.systemFont(ofSize: 14)
+    view.applyFont(.systemFont(ofSize: 20, weight: .light), insteadOf: old)
+    #expect(session.visibleFormat.fontWeight == .light)
+    #expect(session.visibleFormat.fontSize == 20)
+    view.applyFont(.systemFont(ofSize: 14, weight: .bold), insteadOf: old)
+    #expect(session.isOn(.bold))
+    #expect(session.visibleFormat.fontWeight == nil)
+    session.perform(.undo)
+    #expect(!session.isOn(.bold) && session.visibleFormat.fontWeight == .light)
+    session.perform(.undo)
+    #expect(session.document == RichDocument(text: "word"))
+}
