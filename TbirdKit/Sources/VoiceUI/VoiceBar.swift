@@ -50,7 +50,7 @@ public struct VoiceBar: View {
     }
 }
 
-/// Turns the microphone on and off, and switches between writing and commands.
+/// Turns the microphone on and off, and switches between dictation and commands.
 struct VoiceControls: View {
     let voice: VoiceSession
     let toggleMicrophone: () -> Void
@@ -70,7 +70,7 @@ struct VoiceControls: View {
     }
 }
 
-/// Switches between writing and commands.
+/// Switches between dictation and commands.
 public struct VoiceModePicker: View {
     @Bindable var voice: VoiceSession
 

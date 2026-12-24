@@ -46,9 +46,9 @@ public final class VoiceSession {
     public var mode: VoiceMode = .dictation {
         didSet {
             guard mode != oldValue else { return }
-            pending = nil
+            interrupt()
             if oldValue == .dictation { keepUnfinishedWords() }
-            lastWritten = nil
+            writer.startOver()
             show(unfinished: "")
             recognitionChanged(recognition)
         }
@@ -94,11 +94,16 @@ public final class VoiceSession {
     /// Commands that wait for the user to say yes.
     @ObservationIgnored private var pending: [Reading]?
     @ObservationIgnored private var lastReadings: [Reading] = []
-    @ObservationIgnored private var lastWritten: LastWritten?
+    @ObservationIgnored private let writer: DictationWriter
+    /// Unfinished words that were written when voice was paused. Their phrase can still arrive.
+    @ObservationIgnored private var keptWords: [String] = []
+    /// Counts what ends a command that is still being understood: a pause, a new mode, or stopping.
+    @ObservationIgnored private var interruptions = 0
 
     /// `source` is always there while listening. `microphone` joins it when the user turns it on.
     public init(editor: EditorSession, reader: CommandReader = CommandReader(), source: @escaping Source, microphone: Source? = nil) {
         self.editor = editor
+        writer = DictationWriter(editor: editor)
         self.reader = reader
         self.source = source
         self.microphone = microphone
@@ -122,9 +127,9 @@ public final class VoiceSession {
                 for try await words in phrases {
                     guard let self, !Task.isCancelled else { return }
                     switch words {
-                    case .unfinished(let words): self.show(unfinished: words)
+                    case .unfinished(let words): self.show(unfinished: self.withoutKeptWords(words) ?? "")
                     case .phrase(let phrase): await self.receive(phrase)
-                    case .ending(let punctuation): self.receive(ending: punctuation)
+                    case .ending(let punctuation): if self.mode == .dictation { self.writer.add(ending: punctuation) }
                     }
                 }
                 if !Task.isCancelled { self?.finishListening() }
@@ -170,10 +175,14 @@ public final class VoiceSession {
 
     public func pause() {
         guard isListening, !isPaused else { return }
-        pending = nil
-        if mode == .dictation { keepUnfinishedWords() }
+        interrupt()
+        if mode == .dictation {
+            // The recognizer goes on, so it will still finish the phrase.
+            keptWords = Words(unfinishedWords ?? "").texts
+            keepUnfinishedWords()
+        }
         show(unfinished: "")
-        lastWritten = nil
+        writer.startOver()
         lastPhrase = nil
         isPaused = true
         feedback = Feedback(kind: .info, message: "Say “resume listening” to go on.")
@@ -195,9 +204,16 @@ public final class VoiceSession {
         isListening = false
         isMicrophoneOn = false
         isPaused = false
-        pending = nil
+        interrupt()
         if mode == .dictation { keepUnfinishedWords() }
         show(unfinished: "")
+        keptWords = []
+    }
+
+    /// Forgets a question that waits for an answer, and a command that is not understood yet.
+    private func interrupt() {
+        pending = nil
+        interruptions += 1
     }
 
     // MARK: Phrases
@@ -207,14 +223,22 @@ public final class VoiceSession {
         unfinishedWords = words.isEmpty ? nil : words
         // "Start commands" is not going to be text.
         let isText = !words.isEmpty && mode == .dictation && VoiceControl.matching(words, in: mode, isAsking: false) == nil
-        showUnfinishedText(isText ? place(reader.marks.text(from: words)).text : nil)
+        showUnfinishedText(isText ? writer.preview(reader.marks.text(from: words)) : nil)
     }
 
     /// Writes what is on screen but not final yet, so that it does not get lost when speech stops.
     private func keepUnfinishedWords() {
         guard let words = unfinishedWords, VoiceControl.matching(words, in: .dictation, isAsking: false) == nil else { return }
         show(unfinished: "")
-        write(reader.marks.text(from: words))
+        writer.write(reader.marks.text(from: words))
+    }
+
+    /// What is new in words that may start with some that were kept, or `nil` if nothing is.
+    private func withoutKeptWords(_ text: String) -> String? {
+        guard !keptWords.isEmpty else { return text }
+        let words = Words(text)
+        guard words.texts.starts(with: keptWords) else { return text }
+        return words.words.count > keptWords.count ? words.text(from: keptWords.count) : nil
     }
 
     /// Handles one finished phrase. Phrases have to come one after the other.
@@ -222,27 +246,33 @@ public final class VoiceSession {
         // A phrase can be a line break, and nothing else.
         let phrase = phrase.trimmingCharacters(in: .whitespaces)
         show(unfinished: "")
-        guard !phrase.isEmpty, !isPaused || VoiceControl.resumes(phrase) else { return }
+        let new = withoutKeptWords(phrase)
+        keptWords = []
+        guard let phrase = new, !phrase.isEmpty, !isPaused || VoiceControl.resumes(phrase) else { return }
         lastPhrase = phrase
         let spokenIn = mode
         var readings: [Reading] = []
         let result: Feedback
         if let control = VoiceControl.matching(phrase, in: mode, isAsking: pending != nil) {
-            lastWritten = nil
+            writer.startOver()
             result = run(control, count: control.count(in: Words(phrase).texts))
         } else if mode == .dictation {
-            write(reader.marks.text(from: phrase))
+            writer.write(reader.marks.text(from: phrase))
             result = Feedback(kind: .done, message: "Wrote “\(phrase.replacing("\n", with: "↵"))”")
         } else if let correction = VoiceControl.correction(for: phrase) {
             pending = nil
             result = Feedback(kind: .refused, message: correction)
         } else {
             pending = nil
+            let before = interruptions
             do {
                 if let prepareReader { reader = try await prepareReader() }
                 readings = try await reader.read(phrase)
+                // Stopping has to stop everything, also what was said just before.
+                guard before == interruptions else { return }
                 result = decide(on: readings)
             } catch {
+                guard before == interruptions else { return }
                 result = Feedback(kind: .info, message: "Commands are not working: \(error.localizedDescription)")
             }
         }
@@ -286,85 +316,6 @@ public final class VoiceSession {
         }
     }
 
-    // MARK: Writing
-
-    /// What was written last. The next phrase can depend on it, because recognizers see speech as one
-    /// text: punctuation for this phrase can come at the start of the next one, or by itself.
-    private struct LastWritten {
-        let text: SpokenText
-        let document: RichDocument
-        let cursor: Range<Int>
-        /// How the text before it ended.
-        let context: Context
-    }
-
-    private enum Context {
-        /// Something else happened, so the start of the phrase does not belong to the text before it.
-        case separate
-        /// The phrase goes on from the one before it.
-        case continued(endsAutomatically: Bool)
-    }
-
-    private var context: Context {
-        guard let lastWritten, lastWritten.cursor == editor.selection, lastWritten.document == editor.document else { return .separate }
-        // Punctuation at the end of words may come from the recognizer, but a mark by itself was said.
-        guard case .words(let words) = lastWritten.text.parts.last else { return .continued(endsAutomatically: false) }
-        return .continued(endsAutomatically: words.last.map(SpokenText.automatic.contains) ?? false)
-    }
-
-    /// The text as it fits at the cursor, and how many characters before the cursor it replaces.
-    private func place(_ text: SpokenText, in context: Context? = nil) -> (text: String, replaced: Int) {
-        let cursor = editor.selection, document = editor.document
-        var parts = text.parts, start = cursor.lowerBound
-        if case .mark(let mark) = parts.first, let symbol = mark.text.first, SpokenText.automatic.contains(symbol) || mark.automaticBefore == .replaced, cursor.isEmpty {
-            let previous = document.character(before: start), isLeading = parts.count > 1 && SpokenText.automatic.contains(symbol)
-            switch context ?? self.context {
-            case .separate:
-                if isLeading { parts.removeFirst() }
-            case .continued(let endsAutomatically):
-                guard let previous, SpokenText.automatic.contains(previous) else { break }
-                // One of the two has to go. What was said, or came later, is the better one.
-                if endsAutomatically { start -= 1 } else if isLeading { parts.removeFirst() }
-            }
-        }
-        var written = SpokenText(parts).written(after: document.character(before: start), startsSentence: document.startsSentence(at: start))
-        if written.removesSpaceBefore, cursor.isEmpty, document.character(before: start) == " " {
-            start -= 1
-            written = SpokenText(parts).written(after: document.character(before: start), startsSentence: document.startsSentence(at: start))
-        }
-        let spaces = document.spaces(for: written.text, replacing: start..<cursor.upperBound)
-        return (
-            (written.touchesBefore ? "" : spaces.before) + written.text + (written.touchesAfter ? "" : spaces.after),
-            cursor.lowerBound - start
-        )
-    }
-
-    /// Writes at the cursor, in both modes. Each phrase is its own step when undoing.
-    private func write(_ text: SpokenText, in given: Context? = nil) {
-        let context = given ?? context
-        let (string, replaced) = place(text, in: context)
-        editor.endTyping()
-        guard !string.isEmpty else { return }
-        editor.performAsOneStep(named: "Dictation") {
-            for _ in 0..<replaced { editor.perform(.delete(.backward, .character)) }
-            for (index, line) in string.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-                // The same as the Return key, so a list goes on.
-                if index > 0 { editor.perform(.insertParagraph) }
-                if !line.isEmpty { editor.perform(.insertText(String(line))) }
-            }
-        }
-        editor.endTyping()
-        lastWritten = LastWritten(text: text, document: editor.document, cursor: editor.selection, context: context)
-    }
-
-    /// Adds punctuation to the end of the last phrase, as if it had been there from the start.
-    private func receive(ending punctuation: String) {
-        guard let last = lastWritten, mode == .dictation, case .continued(false) = context, case .words(let words) = last.text.parts.last else { return }
-        // Undoing has to take back both at once.
-        editor.perform(.undo)
-        write(SpokenText(last.text.parts.dropLast() + [.words(words + punctuation.trimmingCharacters(in: .whitespacesAndNewlines))]), in: last.context)
-    }
-
     // MARK: Commands
 
     private func decide(on readings: [Reading]) -> Feedback {
@@ -382,11 +333,18 @@ public final class VoiceSession {
 
     private func perform(_ readings: [Reading]) -> Feedback {
         lastReadings = readings
-        for reading in readings {
-            for step in reading.steps {
-                if let refusal = perform(step) { return Feedback(kind: .refused, message: refusal) }
+        let steps = readings.flatMap(\.steps)
+        var refusal: String?
+        func performAll() {
+            for step in steps {
+                refusal = perform(step)
+                if refusal != nil { return }
             }
         }
+        // One phrase is one step to undo, unless it is about undoing itself.
+        let isHistory = steps.contains { [.run(.undo), .run(.redo)].contains($0.once) }
+        if isHistory { performAll() } else { editor.performAsOneStep(performAll) }
+        if let refusal { return Feedback(kind: .refused, message: refusal) }
         return Feedback(kind: .done, message: readings.map(\.summary).joined(separator: ", then "))
     }
 
@@ -395,7 +353,7 @@ public final class VoiceSession {
         switch step {
         case .refuse(let reason): return reason
         case .write(let text):
-            write(text)
+            writer.write(text)
             return nil
         case .requireSelection: return editor.selection.isEmpty ? Refusals.nothingSelected : nil
         case .clipboard(let action):
@@ -412,6 +370,13 @@ public final class VoiceSession {
             }
             return nil
         }
+    }
+}
+
+extension VoiceStep {
+    /// The same step without a count.
+    fileprivate var once: VoiceStep {
+        if case .run(let command, _) = self { .run(command) } else { self }
     }
 }
 

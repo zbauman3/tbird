@@ -135,6 +135,57 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "1 two. 3 four five.")
     }
 
+    @Test func onePhraseIsOneUndoStep() async {
+        await say("select the last word", "make it bold and italicize it")
+        #expect(voice.log.last?.readings.count == 2)
+        #expect(editor.isOn(.bold) && editor.isOn(.italic))
+        await say("undo")
+        #expect(!editor.isOn(.bold) && !editor.isOn(.italic))
+        #expect(!editor.canPerform(.undo))
+        await say("redo")
+        #expect(editor.isOn(.bold) && editor.isOn(.italic))
+    }
+
+    /// The model can take a moment. What happens in the meantime counts.
+    @Test func interruptedCommandsDoNotRun() async throws {
+        let voice = voice
+        for interrupt in [{ voice.pause() }, { voice.stopListening() }, { voice.mode = .dictation }] {
+            voice.mode = .command
+            voice.startListening()
+            voice.resume()
+            let reader = voice.reader
+            voice.prepareReader = {
+                try await Task.sleep(for: .milliseconds(50))
+                return reader
+            }
+            async let command: Void = voice.receive("delete the last word")
+            try await Task.sleep(for: .milliseconds(10))
+            interrupt()
+            await command
+            #expect(editor.document.length == 25)
+        }
+    }
+
+    @Test func wordsKeptByAPauseAreNotWrittenAgain() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        voice.startListening()
+        for last in [SpokenWords.phrase("Six seven."), .phrase("Six seven eight")] {
+            let before = editor.document.text
+            send?.yield(.unfinished("six seven"))
+            for _ in 0..<200 where voice.unfinishedWords == nil { try await Task.sleep(for: .milliseconds(10)) }
+            voice.pause()
+            voice.resume()
+            #expect(editor.document.text == before + " Six seven")
+            send?.yield(last)
+            send?.yield(.phrase("nine"))
+            for _ in 0..<200 where voice.lastPhrase != "nine" { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(editor.document.text == before + (last == .phrase("Six seven.") ? " Six seven nine" : " Six seven eight nine"))
+            send?.yield(.phrase("period"))
+            for _ in 0..<200 where voice.lastPhrase != "period" { try await Task.sleep(for: .milliseconds(10)) }
+        }
+    }
+
     @Test func clipboardGoesToTheApp() async {
         var actions: [ClipboardAction] = []
         voice.runClipboardAction = { actions.append($0); return true }
