@@ -15,6 +15,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 ## Future decisions
 
 - [ ] Which speech-to-text engine should tbird use? Start with Apple's on-device speech recognition and compare alternatives.
+- [ ] Which Google Docs features belong in the first version of the editor? Review the suggestions in [google-docs-features.md](google-docs-features.md).
 - [ ] Which file format should documents use? The scaffold saves plain text for now.
 
 ## In-progress research and ideas
@@ -38,3 +39,4 @@ Voice input has a write mode and an edit mode (see ADR-0005 in [adr.md](adr.md))
 - [ ] How do we run it natively in Swift?
 - [ ] How do we handle free text, such as the words in a find and replace?
 - [ ] How does the user switch between modes?
+- [ ] What should "delete" do when nothing is selected? Google Docs deletes the word before the cursor.

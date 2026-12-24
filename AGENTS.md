@@ -94,6 +94,7 @@ In Xcode, the `tbird` scheme builds, runs, and tests everything.
 Planning documents live in `agent-context/`. Read the relevant ones before starting work, and keep them up to date:
 
 - [features.md](agent-context/features.md): features and ideas that have not been explored yet.
+- [google-docs-features.md](agent-context/google-docs-features.md): what Google Docs can do, as a reference for planning the editor.
 - [backlog.md](agent-context/backlog.md): future work, open decisions, and research in progress.
 - [explorations.md](agent-context/explorations.md): findings from experiments and prototypes.
 - [adr.md](agent-context/adr.md): completed work and settled decisions.
