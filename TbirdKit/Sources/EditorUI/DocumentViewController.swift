@@ -6,8 +6,8 @@ import SwiftUI
 public final class DocumentViewController: NSSplitViewController {
     public let editor: EditorViewController
 
-    public init(session: EditorSession) {
-        editor = EditorViewController(session: session)
+    public init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
+        editor = EditorViewController(session: session, clipboardFormats: clipboardFormats)
         super.init(nibName: nil, bundle: nil)
         let model = OutlineModel(session: session) { [weak editor] in editor?.focusText() }
         let outline = NSHostingController(rootView: OutlineView(model: model))

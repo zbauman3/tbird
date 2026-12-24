@@ -12,7 +12,6 @@ Open work, open decisions, and research in progress. Items usually start in [fea
   - [x] Check the document window by eye: text shows, typing works, and files save and open
   - [x] Remove the "Hello, world!" text from new documents
 - [ ] Run a local MCP server in the app, so AI tools on the Mac can work with tbird. This is for later. It should use the same `EditorCore` commands as menus, shortcuts, and voice.
-- [ ] Keep formatting when pasting from apps that only offer HTML, such as some browsers. Today it arrives as plain text.
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 
 ### Editor build plan

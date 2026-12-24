@@ -8,9 +8,10 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     private let renderer = DocumentRenderer()
     private var shown: [DocumentRenderer.RenderedBlock] = []
 
-    public init(session: EditorSession) {
+    /// `clipboardFormats` are outside formats to paste and copy, besides rich and plain text.
+    public init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
         self.session = session
-        textView = EditorTextView(session: session)
+        textView = EditorTextView(session: session, clipboardFormats: clipboardFormats)
         super.init(nibName: nil, bundle: nil)
         session.finishInput = { [weak textView] in textView?.finishInput(for: $0) }
         textView.restoreText = { [weak self] in self?.showDocument(checkingEverything: true) }

@@ -229,7 +229,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | Export to plain text | .txt | Core |
 | Import † and export rich text | .rtf | Core |
 | Import and export Markdown | .md, as GitHub Flavored Markdown. Unsupported content is listed and dropped | Core |
-| Export to web page | .html | Later |
+| Import † and export web page | .html. Also used when pasting from browsers and other apps. Unsupported content is listed when importing, and dropped | Core |
 | Export to OpenDocument | .odt | Later |
 | Export to ebook | .epub | Later |
 | Templates | More than 100 | Later |

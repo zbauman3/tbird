@@ -9,3 +9,4 @@ xcuserdata/
 experiments/*/.venv/
 experiments/*/models/
 __pycache__/
+test-docs/

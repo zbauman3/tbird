@@ -1,6 +1,7 @@
 import AppKit
 import EditorCore
 import EditorUI
+import HTMLFormat
 import MarkdownFormat
 import UniformTypeIdentifiers
 import WordFormat
@@ -10,10 +11,14 @@ import WordFormat
 enum Formats {
     /// Markdown is also a kind of plain text, so it has to come first.
     static let all: [DocumentConverter] = [
-        WordFile.converter, DocumentPrinter.converter, MarkdownFile.converter, RichTextFile.converter, PlainTextFile.converter,
+        WordFile.converter, DocumentPrinter.converter, MarkdownFile.converter, HTMLFile.converter,
+        RichTextFile.converter, PlainTextFile.converter,
     ]
     /// Formats with their own copy and paste commands.
     static let clipboard: [DocumentConverter] = [MarkdownFile.converter]
+
+    /// Formats that ordinary copy and paste understand, besides rich and plain text.
+    static let pasted: [DocumentConverter] = [HTMLFile.converter]
 
     /// The format to import a file with, or `nil` for tbird's own documents.
     static func importer(for url: URL) -> DocumentConverter? {

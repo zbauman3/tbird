@@ -80,3 +80,38 @@ private func sample() -> RichDocument {
     for expected in ["plain bold", "end", "Line 0", "Line 75", "Line 149"] { #expect(text.contains(expected), "\(expected)") }
     #expect(text.components(separatedBy: "Line ").count == 151)
 }
+
+/// The app adds formats such as web pages, which the editor itself knows nothing about.
+@MainActor
+@Test func addedFormatsArePastedAndCopied() throws {
+    let format = DocumentConverter(
+        title: "Test", typeIdentifier: "public.html", fileExtension: "html",
+        read: { data in
+            var bold = TextFormat()
+            bold.bold = true
+            return ImportedDocument(data.isEmpty ? RichDocument() : RichDocument([.paragraph(Paragraph([Run(String(decoding: data, as: UTF8.self), bold)]))]))
+        },
+        write: { Data("copied \($0.text)".utf8) }
+    )
+    let session = EditorSession(document: RichDocument(text: "x"))
+    let controller = EditorViewController(session: session, clipboardFormats: [format])
+    let view = controller.textView
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    session.perform(.selectAll)
+    #expect(view.writeSelection(to: pasteboard, types: view.writablePasteboardTypes))
+    #expect(pasteboard.string(forType: .html) == "copied x")
+
+    pasteboard.declareTypes([.html, .string], owner: nil)
+    pasteboard.setString("web", forType: .html)
+    pasteboard.setString("plain", forType: .string)
+    #expect(view.readSelection(from: pasteboard))
+    #expect(session.document.text == "web")
+    #expect(session.document.paragraphs[0].paragraph.runs[0].format.bold == true)
+
+    // Nothing useful in the added format, so the plain text is used.
+    session.perform(.selectAll)
+    pasteboard.setData(Data(), forType: .html)
+    #expect(view.readSelection(from: pasteboard))
+    #expect(session.document.text == "plain")
+}

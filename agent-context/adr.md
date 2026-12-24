@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0016: Support HTML, isolated like Word and Markdown
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Browsers and apps such as Google Docs only offer their formatted text as HTML, so it arrived in tbird as plain text.
+
+**Decision:** Keep all HTML logic in its own module, `HTMLFormat`, which converts to and from tbird's document model. Use it for importing, exporting, and ordinary copy and paste. The system's `libxml2` parses and repairs pages. When both are on the clipboard, rich text is used before HTML.
+
+**Consequences:** The editor accepts extra clipboard formats without knowing what they are. Importing a file lists what cannot be kept, but pasting drops it without asking, as with rich text, because a message on every paste would get in the way. A website's ordinary text and background colors are not kept, since they could be unreadable in light or dark mode. Style rules are read from the page itself, not from separate files.
+
 ## ADR-0015: Use TextKit 1 and the system's text tables
 
 - **Date:** 2026-12-23

@@ -15,8 +15,12 @@ final class EditorTextView: NSTextView {
     private var isUnmarking = false
     var isApplyingChange = false
 
-    init(session: EditorSession) {
+    /// Outside formats this view can paste and copy, besides rich and plain text.
+    private let clipboardFormats: [DocumentConverter]
+
+    init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
         self.session = session
+        self.clipboardFormats = clipboardFormats
         let storage = NSTextStorage()
         let layoutManager = EditorLayoutManager()
         layoutManager.allowsNonContiguousLayout = true
@@ -250,18 +254,26 @@ final class EditorTextView: NSTextView {
 
     private static let contentType = NSPasteboard.PasteboardType("com.zbauman3.tbird.content")
 
+    private static func type(_ format: DocumentConverter) -> NSPasteboard.PasteboardType { .init(format.typeIdentifier) }
+
     override var writablePasteboardTypes: [NSPasteboard.PasteboardType] {
-        [Self.contentType, .rtf, .string]
+        [Self.contentType, .rtf] + clipboardFormats.filter { $0.write != nil }.map(Self.type) + [.string]
     }
 
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
-        [Self.contentType, .rtf, .string]
+        [Self.contentType, .rtf] + clipboardFormats.filter { $0.read != nil }.map(Self.type) + [.string]
     }
 
     override func writeSelection(to pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         if type == .string { return pasteboard.setString(session.selectedText, forType: .string) }
         let content = session.document.content(in: session.selection)
-        let data = type == Self.contentType ? try? DocumentFile.data(for: content) : RichTextFile.data(for: content)
+        let data = if type == Self.contentType {
+            try? DocumentFile.data(for: content)
+        } else if let write = clipboardFormats.first(where: { Self.type($0) == type })?.write {
+            try? write(content)
+        } else {
+            RichTextFile.data(for: content)
+        }
         return data.map { pasteboard.setData($0, forType: type) } ?? false
     }
 
@@ -273,6 +285,10 @@ final class EditorTextView: NSTextView {
         if type == .rtf {
             guard let data = pasteboard.data(forType: type), let text = NSAttributedString(rtf: data, documentAttributes: nil) else { return false }
             return session.perform(.insertContent(RichTextFile.document(from: text).document))
+        }
+        if let read = clipboardFormats.first(where: { Self.type($0) == type })?.read,
+           let data = pasteboard.data(forType: type), let imported = try? read(data), imported.document != RichDocument() {
+            return session.perform(.insertContent(imported.document))
         }
         return pastePlainText(from: pasteboard, matchingDestination: true)
     }

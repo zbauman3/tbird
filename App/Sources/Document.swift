@@ -14,7 +14,7 @@ final class Document: NSDocument {
     override class var autosavesInPlace: Bool { true }
 
     override func makeWindowControllers() {
-        let content = DocumentViewController(session: session)
+        let content = DocumentViewController(session: session, clipboardFormats: Formats.pasted)
         let toolbar = EditorToolbar(editor: content.editor)
         self.toolbar = toolbar
         let window = NSWindow(contentViewController: content)
