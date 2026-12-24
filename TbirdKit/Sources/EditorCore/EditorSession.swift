@@ -133,6 +133,7 @@ public final class EditorSession {
         case .redo: return undoManager.canRedo
         case .select, .selectAll, .selectUnit, .move, .collapseSelection: return true
         case .insertText, .insertParagraph, .insertContent, .replaceText: return true
+        case .insertPlainText(let text, _): return !text.isEmpty
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
         case .find(let query, _), .replaceAll(let query, _): return !document.matches(for: query).isEmpty
         case .setLink(let address):
@@ -338,9 +339,7 @@ public final class EditorSession {
         case .insertText(let text):
             guard !text.isEmpty else { return }
             if text == "\n" { return insertParagraph() }
-            let format = selection.isEmpty ? directFormat : selectedRuns.first?.0.format ?? TextFormat()
-            let paragraph = selectedParagraphs[0].paragraph.format
-            let content = RichDocument.paragraphs(from: text, format: paragraph, textFormat: format)
+            let content = paragraphsMatchingSelection(from: text)
             commit(named: command.title, joinsTyping: selection.isEmpty && content.count == 1) { document, cursor in
                 cursor = Range(at: document.replace(selection, with: content.map { .paragraph($0) }))
             }
@@ -348,6 +347,11 @@ public final class EditorSession {
         case .insertContent(let content):
             commit(named: command.title) { document, cursor in
                 cursor = Range(at: document.replace(selection, with: content.blocks))
+            }
+        case .insertPlainText(let text, let matchingDestination):
+            let content = matchingDestination ? paragraphsMatchingSelection(from: text) : RichDocument.paragraphs(from: text)
+            commit(named: command.title) { document, cursor in
+                cursor = Range(at: document.replace(selection, with: content.map { .paragraph($0) }))
             }
         case .replaceText(let range, let text):
             let range = document.clamped(range)
@@ -413,6 +417,12 @@ public final class EditorSession {
         case .insertTable(let rows, let columns): insertTable(rows: rows, columns: columns)
         default: editTable(command)
         }
+    }
+
+    /// Text that looks like the selection, or like what would be typed at the cursor.
+    private func paragraphsMatchingSelection(from text: String) -> [Paragraph] {
+        let format = selection.isEmpty ? directFormat : selectedRuns.first?.0.format ?? TextFormat()
+        return RichDocument.paragraphs(from: text, format: selectedParagraphs[0].paragraph.format, textFormat: format)
     }
 
     private func find(_ query: FindQuery, _ direction: Direction) {

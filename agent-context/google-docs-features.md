@@ -91,7 +91,7 @@ Features marked † come from general knowledge and were not confirmed in the so
 |---|---|---|
 | Undo and redo | | Core |
 | Cut, copy, paste | | Core |
-| Paste without formatting | | Core |
+| Copy or paste without formatting | Pasted text can also match the text around it | Core |
 | Select by character, word, line, or paragraph | | Core |
 | Select all | | Core |
 | Drag and drop text † | | Core |

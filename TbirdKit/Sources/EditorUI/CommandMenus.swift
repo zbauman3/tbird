@@ -96,6 +96,25 @@ enum CommandMenus {
         ])
     }
 
+    /// Ways to copy and paste. They act on the document even when another control has the keyboard.
+    static func clipboard(for textView: EditorTextView) -> NSMenu {
+        func item(_ verb: String, _ title: String, _ action: Selector) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = textView
+            item.setAccessibilityLabel("\(verb) \(title)")
+            return item
+        }
+        return menu("Copy and Paste", [
+            .sectionHeader(title: "Copy"),
+            item("Copy", "With Format", #selector(NSText.copy(_:))),
+            item("Copy", "Without Format", #selector(EditorTextView.copyWithoutFormatting(_:))),
+            .sectionHeader(title: "Paste"),
+            item("Paste", "With Format", #selector(NSText.paste(_:))),
+            item("Paste", "Without Format", #selector(EditorTextView.pasteWithoutFormatting(_:))),
+            item("Paste", "With Destination Format", #selector(NSTextView.pasteAsPlainText(_:))),
+        ])
+    }
+
     static func paragraphStyles() -> NSMenu {
         menu("Paragraph Style", NamedStyle.allCases.map { style in
             let key = style == .normal ? "0" : style.headingLevel.map(String.init) ?? ""

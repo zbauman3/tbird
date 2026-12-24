@@ -27,6 +27,9 @@ public enum EditorCommand: Hashable, Sendable {
     case insertText(String)
     case insertParagraph
     case insertContent(RichDocument)
+    /// Pastes text that carries no formatting. It can take on the look of the text it lands in, or
+    /// stay plain. Either way it is a separate step from typing when undoing.
+    case insertPlainText(String, matchingDestination: Bool)
     /// Deletes the selection, or the neighboring unit if nothing is selected.
     case delete(Direction, TextUnit)
     /// Replaces text outside the selection, for spelling fixes and find and replace.
@@ -81,7 +84,7 @@ extension EditorCommand {
         case .select, .selectAll, .selectUnit: "Select"
         case .move, .collapseSelection, .moveToCell: "Move"
         case .insertText, .insertParagraph: "Typing"
-        case .insertContent: "Paste"
+        case .insertContent, .insertPlainText: "Paste"
         case .delete: "Delete"
         case .replaceText: "Replace"
         case .moveSelection: "Move Text"

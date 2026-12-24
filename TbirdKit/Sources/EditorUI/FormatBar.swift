@@ -1,8 +1,8 @@
 import AppKit
 import EditorCore
 
-/// The second row of controls, below the toolbar. It holds the Format menu's items that the toolbar
-/// has no room for, and hides along with the toolbar.
+/// The second row of controls, below the toolbar. It holds ways to copy and paste and the Format
+/// menu's items that the toolbar has no room for, and hides along with the toolbar.
 final class FormatBar: NSSplitViewItemAccessoryViewController {
     private let session: EditorSession
     private weak var editor: EditorViewController?
@@ -29,7 +29,9 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
         weightMenu.setAccessibilityLabel("Weight")
         menus.append(weightMenu)
 
+        let clipboard = editor.map { [pullDown(CommandMenus.clipboard(for: $0.textView), "doc.on.clipboard")] } ?? []
         let groups: [[NSView]] = [
+            clipboard,
             [
                 fontsButton(),
                 button("Smaller", "textformat.size.smaller", .changeFontSize(by: -1)),

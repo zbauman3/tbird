@@ -4,7 +4,7 @@ import EditorCore
 /// Shows a session's document and keeps the text view in step with it.
 public final class EditorViewController: NSViewController, NSMenuItemValidation {
     public let session: EditorSession
-    private let textView: EditorTextView
+    let textView: EditorTextView
     private let renderer = DocumentRenderer()
     private var shown: [DocumentRenderer.RenderedBlock] = []
 

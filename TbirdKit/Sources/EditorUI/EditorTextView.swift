@@ -274,8 +274,37 @@ final class EditorTextView: NSTextView {
             guard let data = pasteboard.data(forType: type), let text = NSAttributedString(rtf: data, documentAttributes: nil) else { return false }
             return session.perform(.insertContent(RichTextFile.document(from: text).document))
         }
+        return pastePlainText(from: pasteboard, matchingDestination: true)
+    }
+
+    @discardableResult
+    func copyPlainText(to pasteboard: NSPasteboard) -> Bool {
+        guard !session.selection.isEmpty else { return false }
+        pasteboard.clearContents()
+        return pasteboard.setString(session.selectedText, forType: .string)
+    }
+
+    @discardableResult
+    func pastePlainText(from pasteboard: NSPasteboard, matchingDestination: Bool) -> Bool {
         guard let text = pasteboard.string(forType: .string) else { return false }
-        return session.perform(.insertText(text))
+        return session.perform(.insertPlainText(text, matchingDestination: matchingDestination))
+    }
+
+    @objc func copyWithoutFormatting(_ sender: Any?) {
+        if !copyPlainText(to: .general) { NSSound.beep() }
+    }
+
+    /// Pastes plain text. "Paste and Match Style" is the system's `pasteAsPlainText(_:)`.
+    @objc func pasteWithoutFormatting(_ sender: Any?) {
+        if !pastePlainText(from: .general, matchingDestination: false) { NSSound.beep() }
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        switch item.action {
+        case #selector(copyWithoutFormatting(_:)): !session.selection.isEmpty
+        case #selector(pasteWithoutFormatting(_:)): NSPasteboard.general.availableType(from: [.string]) != nil
+        default: super.validateUserInterfaceItem(item)
+        }
     }
 
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {

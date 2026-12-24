@@ -10,6 +10,7 @@ Things a person needs to try in the running app, because automated tests and bac
 ## Editing
 
 - [ ] **Dragging text:** select some text, hold the mouse on it for a moment, then drag it elsewhere in the document. It moves, and one Undo puts it back.
+- [ ] **Copy and paste menu:** the clipboard button at the start of the second row opens, and each choice works, including when pasting into and from other apps.
 - [ ] **Copy as Markdown:** select formatted text, choose Edit > Copy as Markdown, and paste it into a plain text app.
 - [ ] **Paste from Markdown:** copy some Markdown, then choose Edit > Paste from Markdown. If something can't be kept, a list appears first.
 - [ ] **Spelling suggestions:** right-click a misspelled word and choose a suggestion.
