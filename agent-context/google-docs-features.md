@@ -1,14 +1,14 @@
-# Google Docs features
+# Supported features
 
-A reference list of what Google Docs can do, to help decide what tbird's editor should include. Researched on 2026-12-23 from Google's help pages and release notes.
+The features tbird supports, chosen from a list of what Google Docs can do (ADR-0012 in [adr.md](adr.md)). Researched on 2026-12-23 from Google's help pages and release notes.
 
-**Decided on 2026-12-23** (ADR-0008 to ADR-0010 in [adr.md](adr.md)): continuous scrolling only, no collaboration or comments, and Word files handled only at import and export. Basic tables are included. Images and reading aloud wait until later.
+**Main limits** (ADR-0008 to ADR-0011): continuous scrolling only, no collaboration or comments, and Word and Markdown handled only when content comes in or goes out.
 
-**Status:** draft for review. The "tbird" column includes those decisions. Everything else in it is a suggestion:
+The "tbird" column says what is supported:
 
-- **Core:** needed to write, format, and save an ordinary document
-- **Later:** useful, but the editor works without it
-- **Skip:** not planned, because it needs pages, collaboration, or Google's services
+- **Core:** supported. This is what we are building
+- **Later:** not supported for now, but may be added
+- **Skip:** not planned
 
 Features marked † come from general knowledge and were not confirmed in the sources.
 
@@ -47,11 +47,11 @@ Features marked † come from general knowledge and were not confirmed in the so
 | Text color | | Core |
 | Highlight color | | Core |
 | Clear formatting | Back to the plain style | Core |
-| Superscript and subscript | | Later |
-| Capitalization | Lowercase, uppercase, title case | Later |
-| Small caps | | Later |
-| Letter spacing | Presets or a custom value | Later |
-| Copy formatting | Copy the look of some text and apply it elsewhere | Later |
+| Superscript and subscript | | Core |
+| Capitalization | Lowercase, uppercase, title case | Core |
+| Small caps | | Core |
+| Letter spacing | Presets or a custom value | Core |
+| Copy formatting | Copy the look of some text and apply it elsewhere | Core |
 | Add more fonts | From Google's font library | Skip |
 
 ## 2. Paragraphs and styles
@@ -82,7 +82,7 @@ Features marked † come from general knowledge and were not confirmed in the so
 | Checklist | With or without crossing out finished items | Core |
 | Restart or continue numbering | Start from any number, or follow on from an earlier list | Later |
 | Bullet and number styles | Including custom bullets | Later |
-| Bullet color | | Later |
+| Bullet color | | Core |
 | Number prefix and suffix | | Later |
 
 ## 4. Editing and selection
@@ -99,7 +99,7 @@ Features marked † come from general knowledge and were not confirmed in the so
 | Select several separate pieces of text | | Later |
 | Select matching text | Every place the same text appears | Later |
 | Select a list item, or a whole list level | | Later |
-| Paste from Markdown, copy as Markdown | | Later |
+| Paste from Markdown, copy as Markdown | GitHub Flavored Markdown. Unsupported content is listed and dropped | Core |
 
 ## 5. Find and replace
 
@@ -160,7 +160,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | Add and delete rows and columns | | Core |
 | Resize rows and columns | Also make them all the same size | Core |
 | Merge, unmerge, and split cells | | Later |
-| Cell color, borders, padding, alignment | | Later |
+| Cell color, borders, padding, alignment | | Core |
 | Move rows and columns | By dragging | Later |
 | Sort rows | Ascending or descending | Later |
 | Pinned header row | Repeats at the top of each page | Skip |
@@ -228,7 +228,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | Import and export Word | .docx. Google keeps tracked changes as suggestions, which tbird will not have | Core |
 | Export to plain text | .txt | Core |
 | Import † and export rich text | .rtf | Core |
-| Import and export Markdown | .md files can also be edited directly, since October 2026 | Later |
+| Import and export Markdown | .md, as GitHub Flavored Markdown. Unsupported content is listed and dropped | Core |
 | Export to web page | .html | Later |
 | Export to OpenDocument | .odt | Later |
 | Export to ebook | .epub | Later |
@@ -261,39 +261,31 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 
 ## 16. Voice
 
-Google Docs has voice typing with a published list of commands. This is the closest existing match to tbird's write and edit modes.
+Google Docs has voice typing with a published list of commands. **This section is for reference only.** tbird does not use any of it, and designs its own voice experience (ADR-0005 to ADR-0007).
 
 ### What people can say
 
-| Area | Commands cover | tbird |
-|---|---|---|
-| Dictate | Speech to text in many languages, with alternatives for unclear words | Core |
-| Punctuation | Period, comma, question mark, exclamation point, new line, new paragraph | Core |
-| Select | A word or phrase by saying it, or the next or last few characters, words, lines, or paragraphs. Also all, matching text, list items, and none | Core |
-| Delete, cut, copy, paste | "Delete" alone removes the word before the cursor. A word or phrase can be named | Core |
-| Text style | Bold, italic, underline, strikethrough, super and subscript, case, color, highlight, size, clear | Core |
-| Paragraph style | Headings, title, alignment, indent, single or double spacing | Core |
-| Lists | Create, or add an item | Core |
-| Move around | To the start or end of something, to the next or previous one, or by a number | Core |
-| Jump to things | Next heading, link, list, image, table, footnote, misspelling, or formatting change | Later |
-| Insert | Link, bookmark, equation, footnote, line, table of contents. Google also covers comments, headers, footers, and page breaks | Later |
-| Tables | Create by size, add and remove rows and columns, leave the table | Core |
-| Columns | 1 to 3, with column breaks | Skip |
-| Scroll | Up and down | Core |
-| Stop and resume | "Resume" jumps back to the end and keeps typing | Core |
-| Help | Shows the list of commands | Core |
-
-### Where tbird can do better
-
-- **Sentences:** Google's list has no command for selecting, deleting, or moving by sentence. That was the first example we wrote down for tbird.
-- **Separate modes:** Google mixes dictation and commands, so the words of a command can appear in the document for a moment.
-- **Natural wording:** Google documents set phrases, in English only. tbird aims to understand loose wording.
-- **Privacy:** the browser decides how speech is processed. In tbird it can stay on the Mac.
-- **Coverage:** the list has nothing for find and replace, resizing images, resolving comments, or exporting. In tbird, voice should reach everything the menus can.
+| Area | Commands cover |
+|---|---|
+| Dictate | Speech to text in many languages, with alternatives for unclear words |
+| Punctuation | Period, comma, question mark, exclamation point, new line, new paragraph |
+| Select | A word or phrase by saying it, or the next or last few characters, words, lines, or paragraphs. Also all, matching text, list items, and none |
+| Delete, cut, copy, paste | "Delete" alone removes the word before the cursor. A word or phrase can be named |
+| Text style | Bold, italic, underline, strikethrough, super and subscript, case, color, highlight, size, clear |
+| Paragraph style | Headings, title, alignment, indent, single or double spacing |
+| Lists | Create, or add an item |
+| Move around | To the start or end of something, to the next or previous one, or by a number |
+| Jump to things | Next heading, link, list, image, table, footnote, misspelling, or formatting change |
+| Insert | Link, bookmark, equation, footnote, line, table of contents. Google also covers comments, headers, footers, and page breaks |
+| Tables | Create by size, add and remove rows and columns, leave the table |
+| Columns | 1 to 3, with column breaks |
+| Scroll | Up and down |
+| Stop and resume | "Resume" jumps back to the end and keeps typing |
+| Help | Shows the list of commands |
 
 ### Newer: Docs Live
 
-A 2026 mobile feature for paid plans. The user talks freely, and Google's AI plans and drafts a document, then takes spoken changes such as "bold all the headings". It writes for the user instead of taking dictation. **Suggestion: Skip.**
+A 2026 mobile feature for paid plans. The user talks freely, and Google's AI plans and drafts a document, then takes spoken changes such as "bold all the headings". It writes for the user instead of taking dictation.
 
 ## 17. Audio
 
@@ -330,7 +322,7 @@ These need a paid Google plan and run on Google's servers.
 
 | Feature | Details | tbird |
 |---|---|---|
-| Rewrite selected text | Rephrase, shorten, expand, change tone, summarize, turn into bullets | Later |
+| Rewrite selected text | Rephrase, shorten, expand, change tone, summarize, turn into bullets | Skip |
 | Draft from a prompt | Can draw on the user's files and email | Skip |
 | Match another document's style or format | | Skip |
 | Create images | | Skip |

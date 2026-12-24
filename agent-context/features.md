@@ -4,7 +4,7 @@ A place to collect features and ideas before they are explored. When we want to 
 
 ## Editor
 
-- Rich text editing with a core feature set very similar to Google Docs. See the [categorized Google Docs feature list](google-docs-features.md), with a suggested priority for each feature (draft, under review)
+- Rich text editing with a core feature set very similar to Google Docs. See the [supported features](google-docs-features.md)
 
 ## Voice
 

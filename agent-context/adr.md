@@ -17,6 +17,28 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0012: Use the feature list as the definition of supported features
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** We reviewed what Google Docs can do and chose which features tbird should have.
+
+**Decision:** [google-docs-features.md](google-docs-features.md) defines the features tbird supports. Core features are supported, Later features are not supported for now, and Skip features are not planned. Its voice section is for reference only, and tbird designs its own voice experience.
+
+**Consequences:** There is one place to check whether something is in scope. Changing what tbird supports means updating that list. Import and export use it to decide what counts as unsupported.
+
+## ADR-0011: Support GitHub Flavored Markdown, isolated like Word
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Markdown should work for importing, exporting, pasting, and copying, without shaping the rest of the app.
+
+**Decision:** Support GitHub Flavored Markdown (GFM). Keep all Markdown logic in its own module that converts to and from tbird's document model, as with Word (ADR-0009). When content comes in, list anything tbird does not support, then drop it.
+
+**Consequences:** Nothing else in the app knows about Markdown. GFM cannot represent some tbird formatting, such as fonts and text color, so that formatting is lost when exporting or copying as Markdown.
+
 ## ADR-0010: No collaboration features
 
 - **Date:** 2026-12-23
