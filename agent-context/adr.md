@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0019: Run Laya inside the app with Core ML
+
+- **Date:** 2026-12-23
+- **Status:** Accepted
+
+**Context:** Command mode needs a language model, and the model will be retrained, updated, and maybe replaced.
+
+**Decision:** Laya runs inside the app through Core ML, in the `LayaModel` module. There is no server or helper process. A trained model is a folder with the network, the tokenizer, and its settings, which the build copies into the app. `App/Sources/VoiceModels.swift` is the only place in the app that knows which models exist. `tools/voice-model` makes the models: the training phrases and questions come from the command tree and do not depend on any model, and only its `laya` folder is about Laya.
+
+**Consequences:** Nothing extra to install, start, or crash, and the app stays sandboxed. The model adds about 800 MB to the app and is too large for git, so a fresh clone has only the keyword model until someone trains one. The model has to be retrained when the command tree changes. Measurements are in [explorations.md](explorations.md).
+
 ## ADR-0018: Keep the command tree as data, behind a generic question protocol
 
 - **Date:** 2026-12-23

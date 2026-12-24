@@ -59,6 +59,23 @@ Accuracy of each question on its own, over 190 phrases with the fine-tuned model
 
 Claude wrote both the training data and the test phrases, everything was typed instead of spoken, and the test sets are small. The results on looser wording also guided the second training run, so only the held-back set is a clean score. The per-question numbers include all of these phrases. Expect lower numbers with real speech.
 
+## Laya inside the app
+
+- **Date:** 2026-12-23
+
+We rewrote Laya's network in plain PyTorch, converted it to Core ML, and measured it from Swift on an M1 Pro. The rewrite gave the same answers as the original.
+
+| Weights | Size | 128 tokens | 384 tokens | Largest score difference |
+|---|---|---|---|---|
+| 16-bit, on the GPU | 804 MB | 33 ms | 78 ms | 0.02 |
+| 8-bit, on the GPU | 403 MB | 51 ms | 137 ms | 0.64 |
+| 8-bit, on the CPU | 403 MB | 74 ms | 172 ms | not measured |
+
+- **We use 16-bit weights on the GPU.** 8-bit weights halve the size, but are slower and less exact.
+- **The Neural Engine is not usable:** it was still preparing the model after 100 seconds.
+- **The first answer is slow,** up to about 2 seconds for each input length, so the app warms the model up in the background.
+- **Core ML Tools has no version for Python 3.14** and needs an older PyTorch, so converting has its own Python environment.
+
 ## Tables in the text view
 
 - **Date:** 2026-12-23

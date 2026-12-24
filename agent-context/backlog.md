@@ -59,16 +59,19 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
 
 - [x] Build the first version, with a list of test phrases
 - [ ] Add the Insert and Document branches
-- [ ] Update the Laya training data: it took "last word" as the word before the cursor, but it is the last word of the sentence
+- [x] Update the Laya training data: it took "last word" as the word before the cursor, but it is the last word of the sentence
+- [ ] Split commands better. "Paste just the words, no styling" and "whoops, undo" are read as two commands
 - [x] When should the app ask before running a command? The prototype asks below 80% confidence, and always before deleting the whole document.
 - [x] How do we catch commands that are not in the tree? Phrases with words that the chosen command does not know are refused.
 - [x] How do we handle free text, such as the words in a find and replace? Plain code takes it from the phrase, after words such as "find" and "replace".
 
 #### 3. Running the model
 
-Try running Laya inside the app first, with Core ML or MLX. There is then nothing extra to install, start, or crash, and it suits the sandbox. Build a separate helper process (a server) only if that fails. Its message format would stay hidden behind the protocol from area 1.
+Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/voice-model/README.md) trains, scores, and replaces models.
 
-- [ ] Can Laya run natively in Swift, and is it fast enough?
+- [x] Can Laya run natively in Swift, and is it fast enough? Yes: 33 to 78 ms for each question on an M1 Pro
+- [ ] Retrain with phrases from real use
+- [ ] Where should the trained model be kept, so that a fresh clone or another Mac can get it without training?
 
 #### 4. Speech to text
 
