@@ -230,3 +230,40 @@ func markerStaysWhenTextIsAdded(list: EditorCommand, format: EditorCommand?) thr
         view.insertNewline(nil)
     }
 }
+
+/// An empty list item at the end keeps its marker and its indent while the cursor is elsewhere.
+@MainActor
+@Test func lastMarkerStaysWhenTheCursorLeaves() throws {
+    let item = ParagraphFormat(list: ListItem(.bulleted))
+    let session = EditorSession(document: RichDocument([.paragraph(Paragraph("top")), .paragraph(Paragraph("", format: item))]))
+    let controller = EditorViewController(session: session)
+    controllers.append(controller)
+    controller.view.frame = NSRect(x: 0, y: 0, width: 500, height: 400)
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    let layoutManager = try #require(view.layoutManager as? EditorLayoutManager), container = try #require(view.textContainer)
+    func marker() -> NSRect? {
+        layoutManager.ensureLayout(for: container)
+        return layoutManager.lastLineMarker == nil ? nil : layoutManager.markerRect(forParagraphAt: 4)
+    }
+    session.perform(.select(4..<4))
+    let selected = try #require(marker())
+    session.perform(.select(0..<0))
+    #expect(marker() == selected)
+}
+
+/// Edit > Undo reaches the undo manager while spoken words are only on screen.
+@MainActor
+@Test func undoWhileWordsAreUnfinished() throws {
+    let session = EditorSession(document: RichDocument(text: "one"))
+    let controller = EditorViewController(session: session)
+    controllers.append(controller)
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    session.perform(.select(3..<3))
+    session.perform(.insertText(" two"))
+    controller.showSpeech("hello")
+    session.undoManager.undo()
+    #expect(session.document.text == "one")
+    #expect(view.string == "one")
+    controller.showSpeech(nil)
+    #expect(view.string == "one")
+}

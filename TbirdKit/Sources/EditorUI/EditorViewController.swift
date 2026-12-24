@@ -317,7 +317,6 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         let item = session.selectedParagraphs[0]
         let range = NSRange(session.selection)
         let isLast = item.end == session.document.length
-        let marker = isLast ? shown.last?.markers.last ?? nil : nil
         let cell: CellFormat? = if case .cell(let block, let row, let column, _) = item.location {
             session.document.table(at: block)?.rows[row][column].format
         } else {
@@ -328,18 +327,30 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(range)
         }
-        let attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: cell, marker: marker)
+        let attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: cell, marker: nil)
         textView.typingAttributes = attributes
-        if let font = attributes[.font] as? NSFont, view.window?.isMainWindow == true {
+        if let font = attributes[.font] as? NSFont, viewIfLoaded?.window?.isMainWindow == true {
             NSFontManager.shared.setSelectedFont(font, isMultiple: false)
         }
         textView.isApplyingChange = false
-        // An empty last line has no character, so its marker comes from the paragraph itself.
-        let layoutManager = textView.layoutManager as? EditorLayoutManager
-        layoutManager?.lastLineMarker = isLast && item.length == 0 ? attributes[.listMarker] as? MarkerBox : nil
-        layoutManager?.lastLineFont = attributes[.font] as? NSFont
+        showLastLine(typed: isLast ? attributes : nil)
         // Nothing else redraws an empty document when only its marker changes.
         if session.document.length == 0 { textView.needsDisplay = true }
+    }
+
+    /// An empty last line has no character to carry its marker, so it comes from the paragraph itself,
+    /// wherever the cursor is. `typed` is the look of what would be typed there, if the cursor is.
+    private func showLastLine(typed: [NSAttributedString.Key: Any]?) {
+        guard let layoutManager = textView.layoutManager as? EditorLayoutManager else { return }
+        guard case .paragraph(let last) = session.document.blocks.last, last.length == 0 else {
+            layoutManager.lastLineMarker = nil
+            layoutManager.lastLineAttributes = nil
+            return
+        }
+        let attributes = renderer.typingAttributes(TextFormat(), in: last.format, cell: nil, marker: shown.last?.markers.last ?? nil)
+        layoutManager.lastLineMarker = attributes[.listMarker] as? MarkerBox
+        layoutManager.lastLineFont = (typed ?? attributes)[.font] as? NSFont
+        layoutManager.lastLineAttributes = typed == nil ? attributes.filter { $0.key != .listMarker } : nil
     }
 }
 

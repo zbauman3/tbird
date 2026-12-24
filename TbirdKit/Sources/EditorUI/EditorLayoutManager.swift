@@ -6,6 +6,23 @@ final class EditorLayoutManager: NSLayoutManager {
     /// The marker for an empty last line, which has no character to carry one.
     var lastLineMarker: MarkerBox?
     var lastLineFont: NSFont?
+    /// How an empty last line looks. The system lays it out like the text at the
+    /// cursor, which is right only if the cursor is there.
+    var lastLineAttributes: [NSAttributedString.Key: Any]? {
+        didSet {
+            guard !(lastLineAttributes as NSDictionary? ?? [:]).isEqual(oldValue as NSDictionary? ?? [:]) else { return }
+            // The last line is laid out again along with the character before it.
+            guard let length = textStorage?.length, length > 0 else { return }
+            invalidateLayout(forCharacterRange: NSRange(location: length - 1, length: 1), actualCharacterRange: nil)
+        }
+    }
+
+    override init() {
+        super.init()
+        typesetter = LastLineTypesetter()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
@@ -175,5 +192,11 @@ final class EditorLayoutManager: NSLayoutManager {
         // Line the marker up with the text beside it, even when they use different fonts.
         let top = baseline.map { $0 - NSFont.systemFont(ofSize: size).ascender } ?? line.maxY - bounds.height
         text.draw(at: NSPoint(x: line.minX - bounds.width - 8, y: top))
+    }
+}
+
+private final class LastLineTypesetter: NSATSTypesetter {
+    override var attributesForExtraLineFragment: [NSAttributedString.Key: Any] {
+        (layoutManager as? EditorLayoutManager)?.lastLineAttributes ?? super.attributesForExtraLineFragment
     }
 }

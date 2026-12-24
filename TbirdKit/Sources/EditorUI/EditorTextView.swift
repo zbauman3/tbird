@@ -85,17 +85,17 @@ final class EditorTextView: NSTextView {
         if isComposing { return true }
         guard !isApplyingChange, let replacementStrings else { return false }
         // Replacing every match at once is a single undo step.
-        session.undoManager.beginUndoGrouping()
-        defer { session.undoManager.endUndoGrouping() }
-        // Work from the end so earlier ranges stay correct.
-        for (range, text) in zip(affectedRanges.map(\.rangeValue), replacementStrings).reversed() {
-            let range = range.location..<NSMaxRange(range)
-            if range != session.selection {
-                session.perform(.replaceText(range, with: text))
-            } else if text.isEmpty {
-                if !range.isEmpty { session.perform(.delete(.backward, .character)) }
-            } else {
-                session.perform(.insertText(text))
+        session.performAsOneStep {
+            // Work from the end so earlier ranges stay correct.
+            for (range, text) in zip(affectedRanges.map(\.rangeValue), replacementStrings).reversed() {
+                let range = range.location..<NSMaxRange(range)
+                if range != session.selection {
+                    session.perform(.replaceText(range, with: text))
+                } else if text.isEmpty {
+                    if !range.isEmpty { session.perform(.delete(.backward, .character)) }
+                } else {
+                    session.perform(.insertText(text))
+                }
             }
         }
         return false
@@ -109,6 +109,9 @@ final class EditorTextView: NSTextView {
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { session.perform(.insertParagraph) }
     override func deleteBackward(_ sender: Any?) { whileTyping { session.perform(.delete(.backward, .character, closingGap: hasSelectedByWord)) } }
     override func deleteForward(_ sender: Any?) { whileTyping { session.perform(.delete(.forward, .character, closingGap: hasSelectedByWord)) } }
+    // The window would undo without the session, while text can still be unfinished.
+    @objc func undo(_ sender: Any?) { session.perform(.undo) }
+    @objc func redo(_ sender: Any?) { session.perform(.redo) }
     override func delete(_ sender: Any?) { if !session.selection.isEmpty { deleteBackward(sender) } }
 
     override func insertTab(_ sender: Any?) {
@@ -434,10 +437,16 @@ final class EditorTextView: NSTextView {
 
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         switch item.action {
-        case #selector(copyWithoutFormatting(_:)): !session.selection.isEmpty
+        case #selector(undo(_:)):
+            (item as? NSMenuItem)?.title = session.undoManager.undoMenuItemTitle
+            return session.canPerform(.undo)
+        case #selector(redo(_:)):
+            (item as? NSMenuItem)?.title = session.undoManager.redoMenuItemTitle
+            return session.canPerform(.redo)
+        case #selector(copyWithoutFormatting(_:)): return !session.selection.isEmpty
         case #selector(pasteWithoutFormatting(_:)), #selector(pasteAsPlainText(_:)):
-            NSPasteboard.general.availableType(from: [.string]) != nil
-        default: super.validateUserInterfaceItem(item)
+            return NSPasteboard.general.availableType(from: [.string]) != nil
+        default: return super.validateUserInterfaceItem(item)
         }
     }
 
