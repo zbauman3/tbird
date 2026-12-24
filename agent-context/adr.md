@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0028: Keep a debug log on the Mac, and export it by hand
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** We need to know what goes wrong with voice when nobody who works on tbird is watching.
+
+**Decision:** The last 500 commands, 500 problems, and 500 app events are kept in one JSON file in the app's container. A problem is a command that was not understood, did not apply, was answered with "no", or hit an error. It keeps the failures after it and the next command that worked in the same document. Help > Export Debug Log… saves everything as one file, and Help > Developer Tools > Debug Log shows it live. `VoiceSession` reports, `VoiceRecorder` translates, and `DiagnosticLog` stores.
+
+**Consequences:** Nothing is sent anywhere. Recordings and dictated text are never kept, so misheard dictation cannot be found this way. Commands can contain private words, as in "find Karen", so an export must not go into the public repository. The log does not guess whether the next command that worked was about the same thing. macOS crash reports are not included, because a sandboxed app cannot read them.
+
 ## ADR-0027: Keep trained voice models in GitHub releases
 
 - **Date:** 2026-12-24

@@ -19,3 +19,6 @@ experiments/*/.venv-convert/
 # Trained voice models, and what is needed to make them
 App/VoiceModels/*.layamodel/
 tools/voice-model/work/
+
+# Exported debug logs can hold private words
+tbird Debug Log*.json

@@ -28,7 +28,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 
 ## Fixing a phrase that went wrong
 
-1. **Reproduce it.** Open Help > Developer Tools > Simulate Speech…, type the phrase, and read the gray line below it. It shows the path through the tree and the confidence. Copy Log copies all commands as test lines.
+1. **Reproduce it.** Open Help > Developer Tools > Simulate Speech…, type the phrase, and read the gray line below it. It shows the path through the tree and the confidence. Copy Log copies all commands as test lines. For what went wrong on another Mac, ask for a file from Help > Export Debug Log…, and look at `problems`. It can hold private words, so keep it out of git.
 2. **Write the test first.** Add the phrase to `TbirdKit/Tests/VoiceCommandsTests/Phrases/commands.txt` with what it *should* have meant. The format is explained at the top of that file. Never paste a log without reading it: it holds what happened, not what was right.
 3. **Find the cause and fix it there:**
 

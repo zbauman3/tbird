@@ -15,6 +15,8 @@ final class DeveloperTools: NSObject, NSMenuItemValidation {
         let simulate = NSMenuItem(title: "Simulate Speech…", action: #selector(simulateSpeech(_:)), keyEquivalent: "d")
         simulate.keyEquivalentModifierMask = [.command, .control, .option]
         simulate.target = self
+        let log = NSMenuItem(title: "Debug Log", action: #selector(showLog(_:)), keyEquivalent: "")
+        log.target = self
         let models = NSMenuItem(title: "Voice Model", action: nil, keyEquivalent: "")
         let menu = NSMenu(title: "Voice Model")
         menu.items = VoiceModels.shared.all.map { model in
@@ -24,7 +26,7 @@ final class DeveloperTools: NSObject, NSMenuItemValidation {
             return item
         }
         models.submenu = menu
-        return [simulate, models]
+        return [simulate, log, models]
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -35,6 +37,8 @@ final class DeveloperTools: NSObject, NSMenuItemValidation {
     }
 
     @objc private func simulateSpeech(_ sender: Any?) { speechSimulator.show() }
+
+    @objc private func showLog(_ sender: Any?) { Diagnostics.shared.showLog() }
 
     @objc private func chooseVoiceModel(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }

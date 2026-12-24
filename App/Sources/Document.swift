@@ -45,6 +45,7 @@ final class Document: NSDocument {
         voice.moveLine = { [weak editor = content.editor] in editor?.moveLine($0) ?? false }
         voice.showUnfinishedText = { [weak editor = content.editor] in editor?.showSpeech($0) }
         voice.recognitionChanged = { [speech] mode in speech.style = mode == .command ? .commands : .text }
+        Diagnostics.shared.recorder.follow(voice)
         voice.prepareReader = { try await VoiceModels.shared.reader() }
         let toolbar = EditorToolbar(editor: content.editor, extraItems: [
             (VoiceViews.modeItemIdentifier, { [weak self, voice] in VoiceViews.modeItem(for: voice) { self?.toggleListening(nil) } }),

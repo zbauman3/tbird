@@ -56,11 +56,12 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `WordFormat`, `MarkdownFormat`, and `HTMLFormat`: import and export for one outside format each. Only `App/Sources/Formats.swift` knows which formats exist
 - `SpeechInput`: the protocol for anything that delivers spoken phrases, so engines can be swapped, and a stand-in for typed phrases
 - `AppleSpeech`: the microphone, and speech to text with the recognizers of macOS
+- `DiagnosticLog`: remembers what was asked, what went wrong, and what worked next, in one file. Knows nothing about tbird
 - `Decisions`: a generic question with choices, and a model that picks one. Knows nothing about tbird
 - `LayaModel`: answers such questions with Laya, a small model that runs in the app
 - `SpokenText`: finds punctuation and white space that is said by name, such as "comma" and "new line". Knows nothing about tbird
 - `VoiceCommands`: the command tree, `VoiceSession`, which turns phrases into text or editing commands, and `DictationWriter`, which fits text to its surroundings
-- `VoiceUI`: the microphone button, the voice mode switch, the status bar, and the Simulate Speech developer tool
+- `VoiceUI`: the microphone button, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
 
 **Key rule:** menus, shortcuts, and voice all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
 

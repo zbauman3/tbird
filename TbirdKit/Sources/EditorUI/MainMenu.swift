@@ -9,12 +9,13 @@ public enum MainMenu {
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     ///
     /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
-    /// File, and `clipboardItems` go below Paste. `developerItems` go in Help > Developer Tools.
+    /// File, and `clipboardItems` go below Paste. `helpItems` go in Help, and `developerItems` in
+    /// Help > Developer Tools.
     /// `about` replaces the action of the About item.
     public static func install(
         in app: NSApplication, appName: String, about: AboutPanel? = nil,
         exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
-        voiceItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
+        voiceItems: [NSMenuItem] = [], helpItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
         let services = NSMenu(title: "Services")
         let aboutItem = item("About \(appName)", about == nil ? #selector(NSApplication.orderFrontStandardAboutPanel(_:)) : #selector(AboutPanel.show(_:)))
@@ -113,7 +114,7 @@ public enum MainMenu {
             .separator(),
             item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))),
         ])
-        let helpMenu = NSMenu("Help", developerItems.isEmpty ? [] : [NSMenuItem(submenu: NSMenu("Developer Tools", developerItems))])
+        let helpMenu = NSMenu("Help", helpItems + (developerItems.isEmpty ? [] : [NSMenuItem(submenu: NSMenu("Developer Tools", developerItems))]))
 
         let voiceMenus = voiceItems.isEmpty ? [] : [NSMenu("Voice", voiceItems)]
         app.mainMenu = NSMenu("Main", ([appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table()] + voiceMenus + [viewMenu, windowMenu, helpMenu]).map(NSMenuItem.init(submenu:)))

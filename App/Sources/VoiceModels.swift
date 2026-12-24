@@ -1,3 +1,4 @@
+import DiagnosticLog
 import Foundation
 import LayaModel
 import VoiceCommands
@@ -62,9 +63,14 @@ final class VoiceModels {
         if let loading, loading.id == chosen.id { return try await loading.task.value }
         let task = Task.detached { try await chosen.load() }
         loading = (chosen.id, task)
+        let start = ContinuousClock.now
         do {
-            return try await task.value
+            let reader = try await task.value
+            let seconds = ((ContinuousClock.now - start) / .seconds(1)).formatted(.number.precision(.fractionLength(1)))
+            Diagnostics.shared.log.add(AppEvent(title: "Voice model loaded", message: "\(chosen.title), in \(seconds) s"))
+            return reader
         } catch {
+            Diagnostics.shared.log.add(AppEvent(title: "Voice model did not load", message: "\(chosen.title): \(error.localizedDescription)", isError: true))
             // Try again next time.
             if loading?.id == chosen.id { loading = nil }
             throw error

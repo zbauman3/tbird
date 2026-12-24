@@ -26,18 +26,63 @@ public final class VoiceSession {
         public let message: String
     }
 
+    /// What came of a phrase.
+    public enum Outcome: String, Hashable, Sendable {
+        /// It became text in the document.
+        case dictated
+        case done, refused, notUnderstood
+        /// tbird asked whether it understood a command right, and waits for the answer.
+        case asked
+        /// The answer was no.
+        case declined
+        /// Commands do not work, such as when the model cannot be loaded.
+        case error
+        /// Nothing to do, such as "help".
+        case info
+
+        /// Whether the user wanted something that did not happen.
+        public var isProblem: Bool { [.refused, .notUnderstood, .declined, .error].contains(self) }
+    }
+
     /// One phrase and what came of it.
     public struct LogEntry: Identifiable, Hashable, Sendable {
         public let id: Int
         public let mode: VoiceMode
         public let phrase: String
+        /// What the phrase itself was read as.
         public internal(set) var readings: [Reading] = []
         public internal(set) var feedback: Feedback
+        public internal(set) var outcome: Outcome
+        /// The commands it was about. "Yes" and "again" are about earlier ones.
+        public internal(set) var commands: [Reading] = []
+        /// The phrase that tbird had asked about, if this one is the answer.
+        public internal(set) var answers: String?
+        /// Whether the microphone heard it.
+        public internal(set) var isSpoken = false
+        /// From the end of the phrase until everything was done.
+        public internal(set) var duration: Duration = .zero
+        /// The model that reads commands.
+        public internal(set) var model = ""
 
         /// The phrase and its meaning, in the format of the test phrases.
         public var testLine: String {
             "\(phrase) => \(readings.isEmpty ? "none" : readings.map(\.code).joined(separator: " ; "))"
         }
+    }
+
+    /// What `report` is called with.
+    public enum Event: Sendable {
+        case startedListening(withMicrophone: Bool)
+        case stoppedListening
+        /// Listening stopped by itself.
+        case failed(String)
+        /// A phrase that was not dictation. Dictated text is never reported.
+        case command(LogEntry)
+    }
+
+    private struct OpenQuestion {
+        let phrase: String
+        let readings: [Reading]
     }
 
     /// A place that phrases come from. It is called each time listening starts.
@@ -87,12 +132,15 @@ public final class VoiceSession {
     /// Called when `recognition` may have changed, also by voice.
     @ObservationIgnored public var recognitionChanged: (VoiceMode) -> Void = { _ in }
 
+    /// Called with everything worth writing down, to find out later what went wrong.
+    @ObservationIgnored public var report: (Event) -> Void = { _ in }
+
     @ObservationIgnored private let editor: EditorSession
     @ObservationIgnored private let source: Source
     @ObservationIgnored private let microphone: Source?
     @ObservationIgnored private var listening: Task<Void, Never>?
     /// Commands that wait for the user to say yes.
-    @ObservationIgnored private var pending: [Reading]?
+    @ObservationIgnored private var pending: OpenQuestion?
     @ObservationIgnored private var lastReadings: [Reading] = []
     @ObservationIgnored private let writer: DictationWriter
     /// Unfinished words that were written when voice was paused. Their phrase can still arrive.
@@ -120,15 +168,16 @@ public final class VoiceSession {
         isPaused = false
         hasFailed = false
         feedback = nil
-        let phrases = Self.merged([source()] + (isMicrophoneOn ? [microphone?()].compactMap { $0 } : []))
+        let phrases = Self.merged([(source(), false)] + (isMicrophoneOn ? [microphone?()].compactMap { $0 }.map { ($0, true) } : []))
+        report(.startedListening(withMicrophone: isMicrophoneOn))
         if prepareReader != nil { Task { [weak self] in await self?.getReady() } }
         listening = Task { [weak self] in
             do {
-                for try await words in phrases {
+                for try await (words, isSpoken) in phrases {
                     guard let self, !Task.isCancelled else { return }
                     switch words {
                     case .unfinished(let words): self.show(unfinished: self.withoutKeptWords(words) ?? "")
-                    case .phrase(let phrase): await self.receive(phrase)
+                    case .phrase(let phrase): await self.receive(phrase, isSpoken: isSpoken)
                     case .ending(let punctuation): if self.mode == .dictation { self.writer.add(ending: punctuation) }
                     }
                 }
@@ -138,19 +187,21 @@ public final class VoiceSession {
                 self.finishListening()
                 self.feedback = Feedback(kind: .refused, message: error.localizedDescription)
                 self.hasFailed = true
+                self.report(.failed(error.localizedDescription))
             }
         }
     }
 
     public func dismissFailure() { hasFailed = false }
 
-    /// Phrases from all streams, in the order they arrive. It ends when any of them does.
-    private static func merged(_ streams: [AsyncThrowingStream<SpokenWords, any Error>]) -> AsyncThrowingStream<SpokenWords, any Error> {
+    /// Phrases from all streams, in the order they arrive, and whether they were spoken. It ends when any
+    /// of them does.
+    private static func merged(_ streams: [(AsyncThrowingStream<SpokenWords, any Error>, isSpoken: Bool)]) -> AsyncThrowingStream<(SpokenWords, isSpoken: Bool), any Error> {
         AsyncThrowingStream { continuation in
-            let tasks = streams.map { stream in
+            let tasks = streams.map { stream, isSpoken in
                 Task {
                     do {
-                        for try await phrase in stream { continuation.yield(phrase) }
+                        for try await phrase in stream { continuation.yield((phrase, isSpoken)) }
                         continuation.finish()
                     } catch {
                         continuation.finish(throwing: error)
@@ -200,6 +251,7 @@ public final class VoiceSession {
     }
 
     private func finishListening() {
+        let wasListening = isListening
         listening = nil
         isListening = false
         isMicrophoneOn = false
@@ -208,6 +260,7 @@ public final class VoiceSession {
         if mode == .dictation { keepUnfinishedWords() }
         show(unfinished: "")
         keptWords = []
+        if wasListening { report(.stoppedListening) }
     }
 
     /// Forgets a question that waits for an answer, and a command that is not understood yet.
@@ -242,7 +295,7 @@ public final class VoiceSession {
     }
 
     /// Handles one finished phrase. Phrases have to come one after the other.
-    func receive(_ phrase: String) async {
+    func receive(_ phrase: String, isSpoken: Bool = false) async {
         // A phrase can be a line break, and nothing else.
         let phrase = phrase.trimmingCharacters(in: .whitespaces)
         show(unfinished: "")
@@ -250,17 +303,31 @@ public final class VoiceSession {
         keptWords = []
         guard let phrase = new, !phrase.isEmpty, !isPaused || VoiceControl.resumes(phrase) else { return }
         lastPhrase = phrase
-        let spokenIn = mode
-        var readings: [Reading] = []
+        let start = ContinuousClock.now
+        let spokenIn = mode, asked = pending
+        var readings: [Reading] = [], commands: [Reading] = []
         let result: Feedback
+        var outcome: Outcome?, answers: String?
         if let control = VoiceControl.matching(phrase, in: mode, isAsking: pending != nil) {
             writer.startOver()
-            result = run(control, count: control.count(in: Words(phrase).texts))
+            switch control {
+            case .yes, .no, .cancel:
+                commands = asked?.readings ?? []
+                answers = asked?.phrase
+                if control != .yes, asked != nil { outcome = .declined }
+            case .again: commands = lastReadings
+            // They always work, and have something to say afterwards.
+            case .startDictation, .startCommands, .pause, .resume: outcome = .done
+            case .help, .undo, .redo: break
+            }
+            result = run(control, phrase: phrase, count: control.count(in: Words(phrase).texts))
         } else if mode == .dictation {
             writer.write(reader.marks.text(from: phrase))
+            outcome = .dictated
             result = Feedback(kind: .done, message: "Wrote “\(phrase.replacing("\n", with: "↵"))”")
         } else if let correction = VoiceControl.correction(for: phrase) {
             pending = nil
+            outcome = .notUnderstood
             result = Feedback(kind: .refused, message: correction)
         } else {
             pending = nil
@@ -270,28 +337,34 @@ public final class VoiceSession {
                 readings = try await reader.read(phrase)
                 // Stopping has to stop everything, also what was said just before.
                 guard before == interruptions else { return }
-                result = decide(on: readings)
+                commands = readings
+                result = decide(on: readings, phrase: phrase)
             } catch {
                 guard before == interruptions else { return }
+                outcome = .error
                 result = Feedback(kind: .info, message: "Commands are not working: \(error.localizedDescription)")
             }
         }
         feedback = result
-        log.append(LogEntry(id: (log.last?.id ?? 0) + 1, mode: spokenIn, phrase: phrase, readings: readings, feedback: result))
+        let entry = LogEntry(
+            id: (log.last?.id ?? 0) + 1, mode: spokenIn, phrase: phrase, readings: readings, feedback: result, outcome: outcome ?? result.kind.outcome,
+            commands: commands, answers: answers, isSpoken: isSpoken, duration: ContinuousClock.now - start, model: reader.model.name)
+        log.append(entry)
         if log.count > 500 { log.removeFirst() }
+        if entry.outcome != .dictated { report(.command(entry)) }
     }
 
-    private func run(_ control: VoiceControl, count: Int) -> Feedback {
+    private func run(_ control: VoiceControl, phrase: String, count: Int) -> Feedback {
         let waiting = pending
         pending = nil
         switch control {
         case .yes:
-            return perform(waiting ?? [])
+            return perform(waiting?.readings ?? [])
         case .no, .cancel:
             return Feedback(kind: .info, message: waiting == nil ? "Nothing to cancel." : "Canceled.")
         case .again:
             if lastReadings.isEmpty { return Feedback(kind: .refused, message: "There is nothing to repeat.") }
-            return decide(on: lastReadings)
+            return decide(on: lastReadings, phrase: phrase)
         case .help:
             return Feedback(kind: .info, message: "Try “go to the end”, “select last word”, “bold”, “delete that”, or “scratch that” to undo. Say “dictation mode” to write.")
         case .startDictation:
@@ -318,14 +391,14 @@ public final class VoiceSession {
 
     // MARK: Commands
 
-    private func decide(on readings: [Reading]) -> Feedback {
+    private func decide(on readings: [Reading], phrase: String) -> Feedback {
         guard !readings.isEmpty, readings.allSatisfy(\.isUnderstood) else {
             // Doing half of what was asked would be confusing.
             return Feedback(kind: .notUnderstood, message: "I didn’t understand that. Say “what can I say?” for ideas.")
         }
         let isUnsure = readings.contains { $0.confidence < reader.tuning.askBelow }
         if isUnsure || readings.contains(where: \.deletesDocument) {
-            pending = readings
+            pending = OpenQuestion(phrase: phrase, readings: readings)
             return Feedback(kind: .question, message: readings.map(\.summary).joined(separator: ", then ") + "? Say yes or no.")
         }
         return perform(readings)
@@ -369,6 +442,18 @@ public final class VoiceSession {
                 return time == 0 ? Refusals.reason(for: command) : nil
             }
             return nil
+        }
+    }
+}
+
+extension VoiceSession.Feedback.Kind {
+    fileprivate var outcome: VoiceSession.Outcome {
+        switch self {
+        case .done: .done
+        case .refused: .refused
+        case .notUnderstood: .notUnderstood
+        case .question: .asked
+        case .info: .info
         }
     }
 }
