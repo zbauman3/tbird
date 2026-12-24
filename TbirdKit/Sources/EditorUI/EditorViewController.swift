@@ -297,12 +297,13 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
         textView.isApplyingChange = true
         storage.beginEditing()
-        storage.update(NSRange(location: start, length: end - start), to: text)
+        let changed = storage.update(NSRange(location: start, length: end - start), to: text)
         storage.endEditing()
         textView.isApplyingChange = false
         shown = new
         showSelection()
         textView.didChangeText()
+        if let changed, !checkingEverything { textView.recheckSpelling(around: changed) }
     }
 
     private func showSelection() {
@@ -335,12 +336,14 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
 private extension NSTextStorage {
     /// Changes a range to match new text while touching as few characters as possible, so that
-    /// layout, scrolling, and spelling marks elsewhere are left alone.
-    func update(_ range: NSRange, to new: NSAttributedString) {
+    /// layout, scrolling, and spelling marks elsewhere are left alone. Returns where characters
+    /// changed, or `nil` if only their looks did.
+    func update(_ range: NSRange, to new: NSAttributedString) -> NSRange? {
         let old = Array((string as NSString).substring(with: range).utf16), text = Array(new.string.utf16)
         let prefix = zip(old, text).prefix { $0 == $1 }.count
         let suffix = min(zip(old.reversed(), text.reversed()).prefix { $0 == $1 }.count, min(old.count, text.count) - prefix)
-        if prefix + suffix < max(old.count, text.count) {
+        let isChanged = prefix + suffix < max(old.count, text.count)
+        if isChanged {
             replaceCharacters(
                 in: NSRange(location: range.location + prefix, length: old.count - prefix - suffix),
                 with: new.attributedSubstring(from: NSRange(location: prefix, length: text.count - prefix - suffix))
@@ -352,5 +355,6 @@ private extension NSTextStorage {
             let current = self.attributes(at: target.location, longestEffectiveRange: &effective, in: target)
             if effective != target || !(current as NSDictionary).isEqual(to: attributes) { setAttributes(attributes, range: target) }
         }
+        return isChanged ? NSRange(location: range.location + prefix, length: text.count - prefix - suffix) : nil
     }
 }

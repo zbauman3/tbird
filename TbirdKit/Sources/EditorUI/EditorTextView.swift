@@ -102,8 +102,8 @@ final class EditorTextView: NSTextView {
     }
     override func insertLineBreak(_ sender: Any?) { session.perform(.insertParagraph) }
     override func insertNewlineIgnoringFieldEditor(_ sender: Any?) { session.perform(.insertParagraph) }
-    override func deleteBackward(_ sender: Any?) { session.perform(.delete(.backward, .character)) }
-    override func deleteForward(_ sender: Any?) { session.perform(.delete(.forward, .character)) }
+    override func deleteBackward(_ sender: Any?) { whileTyping { session.perform(.delete(.backward, .character)) } }
+    override func deleteForward(_ sender: Any?) { whileTyping { session.perform(.delete(.forward, .character)) } }
 
     override func insertTab(_ sender: Any?) {
         if session.perform(.moveToCell(.forward)) { return }
@@ -171,6 +171,71 @@ final class EditorTextView: NSTextView {
         return super.becomeFirstResponder()
     }
 
+    // The system checks spelling where someone types, and leaves the word at the cursor alone until it
+    // is finished. It does not notice other changes, such as voice commands, replacing, and undo, so
+    // those are checked here.
+
+    private var isTypingText = false
+    private var spellingCheck: Task<Void, Never>?
+    /// Where `checkMarkedParagraphs` waits for results.
+    private var checkedRanges: [NSRange] = []
+
+    private func whileTyping(_ change: () -> Void) {
+        isTypingText = true
+        defer { isTypingText = false }
+        change()
+    }
+
+    /// Checks the paragraphs of a change again, soon after the last change.
+    func recheckSpelling(around change: NSRange) {
+        guard !isTypingText, !isComposing, let layoutManager, isContinuousSpellCheckingEnabled || isGrammarCheckingEnabled else { return }
+        // Marked in the text, so that the ranges stay right while more changes come in.
+        layoutManager.addTemporaryAttribute(.needsSpellingCheck, value: true, forCharacterRange: (string as NSString).paragraphRange(for: change))
+        spellingCheck?.cancel()
+        spellingCheck = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            if !Task.isCancelled { self?.checkMarkedParagraphs() }
+        }
+    }
+
+    private func checkMarkedParagraphs() {
+        guard let layoutManager else { return }
+        let all = NSRange(location: 0, length: (string as NSString).length)
+        var ranges: [NSRange] = [], position = 0
+        while position < all.length {
+            var range = NSRange()
+            if layoutManager.temporaryAttribute(.needsSpellingCheck, atCharacterIndex: position, longestEffectiveRange: &range, in: all) != nil { ranges.append(range) }
+            position = NSMaxRange(range)
+        }
+        layoutManager.removeTemporaryAttribute(.needsSpellingCheck, forCharacterRange: all)
+        var types: NSTextCheckingResult.CheckingType = []
+        if isContinuousSpellCheckingEnabled { types.insert(.spelling) }
+        if isGrammarCheckingEnabled { types.insert(.grammar) }
+        for range in ranges {
+            // A corrected word can keep the mark on the letters that did not change.
+            layoutManager.removeTemporaryAttribute(.spellingState, forCharacterRange: range)
+            checkedRanges.append(range)
+            checkText(in: range, types: types.rawValue)
+        }
+    }
+
+    /// The system checks only the changed letters, so it may clear a part of a marked word. Then the
+    /// rest of that mark has to stay.
+    override func setSpellingState(_ value: Int, range charRange: NSRange) {
+        var range = charRange
+        let all = NSRange(location: 0, length: (string as NSString).length)
+        if value == 0, range.location > 0, range.length > 0, NSMaxRange(range) <= all.length {
+            var mark = NSRange()
+            let state = layoutManager?.temporaryAttribute(.spellingState, atCharacterIndex: range.location, longestEffectiveRange: &mark, in: all)
+            if state as? Int ?? 0 != 0, mark.location < range.location {
+                let end = NSMaxRange(range)
+                range.location = min(NSMaxRange(mark), end)
+                range.length = end - range.location
+            }
+        }
+        if range.length > 0 || charRange.length == 0 { super.setSpellingState(value, range: range) }
+    }
+
     /// The system marks mistakes. `TypingAssistant` makes the changes, as commands.
     override func handleTextCheckingResults(
         _ results: [NSTextCheckingResult], forRange range: NSRange, types: NSTextCheckingTypes,
@@ -181,6 +246,14 @@ final class EditorTextView: NSTextView {
             results.filter { marks.contains($0.resultType) }, forRange: range, types: types,
             options: options, orthography: orthography, wordCount: wordCount
         )
+        // The system leaves out the word at the cursor, but here nobody is in the middle of typing it.
+        if let index = checkedRanges.firstIndex(of: range) {
+            checkedRanges.remove(at: index)
+            let length = (string as NSString).length
+            for result in results where result.resultType == .spelling && NSMaxRange(result.range) <= length {
+                setSpellingState(NSAttributedString.SpellingState.spelling.rawValue, range: result.range)
+            }
+        }
     }
 
     private var assistant: TypingAssistant {
@@ -400,7 +473,7 @@ final class EditorTextView: NSTextView {
         if isComposing, !isUnmarking {
             finishComposing(with: (string as? NSAttributedString)?.string ?? string as? String ?? "")
         } else {
-            super.insertText(string, replacementRange: replacementRange)
+            whileTyping { super.insertText(string, replacementRange: replacementRange) }
             // Only single typed characters. Longer text, such as a paste or dictation, is left alone.
             if !isUnmarking, (string as? String ?? (string as? NSAttributedString)?.string)?.count == 1 {
                 apply(assistant.changes(afterTyping: textBeforeCursor))
@@ -585,4 +658,8 @@ final class EditorTextView: NSTextView {
         guard item.paragraph.format.list?.kind == .checklist, let rect = layoutManager.markerRect(forParagraphAt: item.start) else { return nil }
         return rect.offsetBy(dx: textContainerOrigin.x, dy: textContainerOrigin.y).contains(point) ? item.start : nil
     }
+}
+
+private extension NSAttributedString.Key {
+    static let needsSpellingCheck = NSAttributedString.Key("TbirdNeedsSpellingCheck")
 }
