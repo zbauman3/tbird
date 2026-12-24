@@ -1,0 +1,3 @@
+// The version of tbird, and the only place that sets it. AGENTS.md says when to raise it.
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = $(MARKETING_VERSION)

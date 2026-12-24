@@ -19,6 +19,7 @@
 		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B1D0000000000000000043 /* TbirdKit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = TbirdKit; sourceTree = "<group>"; };
 		A1B1D0000000000000000041 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B1D0000000000000000046 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 		A1B1D0000000000000000044 /* VoiceModels */ = {isa = PBXFileReference; lastKnownFileType = folder; path = VoiceModels; sourceTree = "<group>"; };
 		A1B1D0000000000000000040 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
 		A1B1D0000000000000000003 = {
@@ -34,6 +35,7 @@
 			isa = PBXGroup;
 			children = (
 				A1B1D0000000000000000040,
+				A1B1D0000000000000000046,
 				A1B1D0000000000000000041,
 				A1B1D0000000000000000044,
 			);
@@ -80,6 +82,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B1D0000000000000000047 /* Record the Commit */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Record the Commit";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Build.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/tools/record-build.sh\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
 		A1B1D0000000000000000002 /* tbird */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1B1D000000000000000000A;
@@ -87,6 +105,7 @@
 				A1B1D0000000000000000006,
 				A1B1D0000000000000000007,
 				A1B1D0000000000000000008,
+				A1B1D0000000000000000047 /* Record the Commit */,
 			);
 			buildRules = (
 			);
@@ -170,19 +189,19 @@
 		};
 		A1B1D000000000000000000D /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1B1D0000000000000000046 /* Version.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_RESOURCE_ACCESS_PRINTING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zbauman3.tbird;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -190,19 +209,19 @@
 		};
 		A1B1D000000000000000000E /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1B1D0000000000000000046 /* Version.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_RESOURCE_ACCESS_PRINTING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
-				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.zbauman3.tbird;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};

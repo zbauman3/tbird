@@ -90,6 +90,14 @@ swift test --package-path TbirdKit
 
 In Xcode, the `tbird` scheme builds, runs, and tests everything.
 
+## Versions
+
+`App/Version.xcconfig` is the only place that sets the version. Every build also records its commit, and tbird > About tbird shows the version, the commit, and the voice model.
+
+- While the version starts with 0, raise the middle number for new features and the last one for fixes: 0.1.0, 0.1.1, 0.2.0.
+- Raise it when a build goes to the person who uses it, not with every commit. Commit the change by itself, and tag that commit: `git tag v0.2.0`, then `git push origin v0.2.0`.
+- "With changes" after the commit means that the build has edits that were never committed. Do not hand out such a build.
+
 ## Workflow
 
 - Commit each distinct piece of work separately.

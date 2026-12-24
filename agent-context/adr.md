@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0026: Number versions by hand, and record the commit in every build
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** We need to know exactly which copy of tbird someone uses, starting with 0.1.0.
+
+**Decision:** `App/Version.xcconfig` sets the version, and we raise it by hand. A build step, `tools/record-build.sh`, writes the commit into the app. The standard About window shows both, and the voice model in use.
+
+**Consequences:** Two builds with the same version can still be told apart. The build step reads the whole repository, so the app target turns off Xcode's sandbox for build scripts. The app itself stays sandboxed.
+
 ## ADR-0025: One phrase is one step to undo, and stopping stops everything
 
 - **Date:** 2026-12-24

@@ -10,14 +10,19 @@ public enum MainMenu {
     ///
     /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
     /// File, and `clipboardItems` go below Paste. `developerItems` go in Help > Developer Tools.
+    /// `about` replaces the action of the About item.
     public static func install(
-        in app: NSApplication, appName: String,
+        in app: NSApplication, appName: String, about: AboutPanel? = nil,
         exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
         voiceItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
         let services = NSMenu(title: "Services")
+        let aboutItem = item("About \(appName)", about == nil ? #selector(NSApplication.orderFrontStandardAboutPanel(_:)) : #selector(AboutPanel.show(_:)))
+        aboutItem.target = about
+        // A menu item does not keep its target.
+        aboutItem.representedObject = about
         let appMenu = NSMenu(appName, [
-            item("About \(appName)", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            aboutItem,
             .separator(),
             NSMenuItem(submenu: services),
             .separator(),
