@@ -38,8 +38,8 @@ private final class Drag: NSObject, NSDraggingInfo {
 }
 
 @MainActor
-@Test(arguments: [true, false])
-func draggedTextIsDropped(isFromSameDocument: Bool) async throws {
+@Test(arguments: [true, false], [true, false])
+func draggedTextIsDropped(isFromSameDocument: Bool, isSpeaking: Bool) async throws {
     let session = EditorSession(document: RichDocument(text: "one two three"))
     let controller = DocumentViewController(session: session)
     let window = NSWindow(contentViewController: controller)
@@ -57,6 +57,7 @@ func draggedTextIsDropped(isFromSameDocument: Bool) async throws {
     let drag = Drag(to: 13, in: view, from: isFromSameDocument ? view : nil, pasteboard)
     #expect(view.draggingEntered(drag) != [])
     #expect(view.draggingUpdated(drag) != [])
+    if isSpeaking { view.showSpeech("words that are longer than the rest") }
     #expect(view.prepareForDragOperation(drag))
     #expect(view.performDragOperation(drag))
     view.concludeDragOperation(drag)

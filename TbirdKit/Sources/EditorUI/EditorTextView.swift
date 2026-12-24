@@ -641,7 +641,8 @@ final class EditorTextView: NSTextView {
     }
 
     private func cell(at point: NSPoint) -> (NSRect, LocatedParagraph, row: Int, column: Int)? {
-        guard let layoutManager, let textContainer, storage.length > 0 else { return nil }
+        // Unfinished text is only on screen, so positions there do not match the document.
+        guard !isComposing, let layoutManager, let textContainer, storage.length > 0 else { return nil }
         let origin = textContainerOrigin
         let inside = NSPoint(x: point.x - origin.x, y: point.y - origin.y)
         let glyph = layoutManager.glyphIndex(for: inside, in: textContainer)
@@ -712,7 +713,7 @@ final class EditorTextView: NSTextView {
 
     /// The start of the checklist item whose checkbox is at a point.
     private func checkbox(at point: NSPoint) -> Int? {
-        guard let layoutManager = layoutManager as? EditorLayoutManager else { return nil }
+        guard !isComposing, let layoutManager = layoutManager as? EditorLayoutManager else { return nil }
         let position = characterIndexForInsertion(at: point)
         let item = session.document.paragraphs(touching: position..<position)[0]
         guard item.paragraph.format.list?.kind == .checklist, let rect = layoutManager.markerRect(forParagraphAt: item.start) else { return nil }

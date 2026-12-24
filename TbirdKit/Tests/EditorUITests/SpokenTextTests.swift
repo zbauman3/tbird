@@ -81,4 +81,13 @@ struct SpokenTextTests {
         view.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0))
         #expect(session.document.text == "Dear Samé")
     }
+
+    /// The words make the text on screen longer than the document. That once crashed when the mouse moved.
+    @Test func mouseOverSpokenWordsFindsNothing() throws {
+        window.setContentSize(NSSize(width: 700, height: 400))
+        controller.showSpeech(" how are you today and tomorrow")
+        view.layoutManager?.ensureLayout(for: try #require(view.textContainer))
+        for x in stride(from: 0.0, to: 700, by: 10) { #expect(view.tableEdge(at: NSPoint(x: x, y: 32)) == nil) }
+        #expect(view.string == "Dear Sam how are you today and tomorrow", "Moving the mouse leaves the words alone")
+    }
 }
