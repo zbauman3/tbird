@@ -177,7 +177,7 @@ enum CSS {
     static func points(_ text: String?, em: Double) -> Double? {
         guard let text = text?.lowercased().trimmingCharacters(in: .whitespaces) else { return nil }
         let digits = text.prefix { $0.isASCII && ($0.isNumber || "+-.".contains($0)) }
-        guard let number = Double(digits), number.isFinite else { return nil }
+        guard let number = Double(inFile: digits) else { return nil }
         switch text.dropFirst(digits.count) {
         case "pt": return number
         case "px": return number * 0.75
@@ -219,17 +219,16 @@ enum CSS {
         if text.hasPrefix("#") {
             var digits = String(text.dropFirst())
             if digits.count == 3 || digits.count == 4 { digits = digits.map { "\($0)\($0)" }.joined() }
-            guard digits.count == 6 || digits.count == 8, let value = Int(digits.prefix(6), radix: 16) else { return nil }
-            if digits.hasSuffix("00"), digits.count == 8 { return nil }
-            return DocumentColor(red: Double(value >> 16) / 255, green: Double(value >> 8 & 0xff) / 255, blue: Double(value & 0xff) / 255)
+            guard digits.count == 6 || digits.count == 8 && !digits.hasSuffix("00") else { return nil }
+            return DocumentColor(hex: digits.prefix(6))
         }
         if text.hasPrefix("rgb"), let open = text.firstIndex(of: "("), let close = text.firstIndex(of: ")") {
             let parts = text[text.index(after: open)..<close].split { $0 == "," || $0 == "/" || $0.isWhitespace }
             let values = parts.enumerated().compactMap { index, part -> Double? in
-                if part.hasSuffix("%") { return Double(part.dropLast()).map { $0 / 100 } }
-                return Double(part).map { index < 3 ? $0 / 255 : $0 }
+                if part.hasSuffix("%") { return Double(inFile: part.dropLast()).map { $0 / 100 } }
+                return Double(inFile: part).map { index < 3 ? $0 / 255 : $0 }
             }
-            guard values.count == parts.count, values.count >= 3, values.allSatisfy(\.isFinite) else { return nil }
+            guard values.count == parts.count, values.count >= 3 else { return nil }
             let alpha = min(max(values.count > 3 ? values[3] : 1, 0), 1)
             guard alpha > 0.02 else { return nil }
             // See-through colors look the way they would on white paper.

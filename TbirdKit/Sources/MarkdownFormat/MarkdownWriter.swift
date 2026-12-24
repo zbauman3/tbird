@@ -15,7 +15,8 @@ enum MarkdownWriter {
             case .paragraph(let paragraph):
                 let marker = markers[next]
                 next += 1
-                piece = text(paragraph.runs, isBold: paragraph.format.style.textFormat.bold == true)
+                // White space at the start would turn a paragraph into code.
+                piece = String(text(paragraph.runs, isBold: paragraph.format.style.textFormat.bold == true).drop(while: \.isWhitespace))
                 if let marker {
                     isInList = true
                     if !wasInList { widths = [:] }
@@ -28,13 +29,13 @@ enum MarkdownWriter {
                     widths = widths.filter { $0.key < level }
                     let indent = widths.values.reduce(0, +)
                     if case .number = marker { widths[level] = symbol.count } else { widths[level] = 2 }
-                    piece = String(repeating: " ", count: indent) + symbol + piece
+                    piece = String(repeating: " ", count: indent) + symbol + escapedStart(piece)
                 } else if piece.isEmpty {
                     // Markdown has no empty paragraphs.
                     wasInList = false
                     continue
                 } else if let level = paragraph.format.style == .title ? 1 : paragraph.format.style.headingLevel {
-                    piece = String(repeating: "#", count: level) + " " + piece
+                    piece = String(repeating: "#", count: level) + " " + escapedEnd(piece)
                 } else {
                     piece = escapedStart(piece)
                 }
@@ -69,40 +70,43 @@ enum MarkdownWriter {
 
     // MARK: Text
 
-    private struct Look: Hashable {
-        var link: String?
-        var isStruck = false, isBold = false, isItalic = false
+    /// A look that Markdown writes as marks around the text, from the outside in.
+    private enum Look: CaseIterable {
+        case link, struck, bold, italic
+
+        /// The marks for a format, or `nil` if it does not have this look.
+        func marks(for format: TextFormat) -> Marks? {
+            switch self {
+            case .link:
+                guard let link = format.link, !link.hasPrefix("#") else { return nil }
+                let isSimple = !link.contains { "()<> \\".contains($0) }
+                return Marks(before: "[", after: isSimple ? "](\(link))" : "](<" + link.replacingOccurrences(of: ">", with: "%3E") + ">)")
+            case .struck: return format.strikethrough == true ? Marks(before: "~~", after: "~~") : nil
+            case .bold: return format.bold == true ? Marks(before: "**", after: "**") : nil
+            case .italic: return format.italic == true ? Marks(before: "*", after: "*") : nil
+            }
+        }
     }
+
+    private struct Marks: Equatable { let before: String, after: String }
 
     /// `isBold` means the text is bold anyway, as in a heading, so it needs no marks.
     private static func text(_ runs: [Run], isBold: Bool) -> String {
-        let runs = runs.map { run in
-            let link = run.format.link.flatMap { $0.hasPrefix("#") ? nil : $0 }
-            return (text: run.text, look: Look(
-                link: link, isStruck: run.format.strikethrough == true,
-                isBold: !isBold && run.format.bold == true, isItalic: run.format.italic == true
-            ))
-        }
-        return wrapped(runs[...], in: [\.link, \.isStruck, \.isBold, \.isItalic])
+        wrapped(runs, in: Look.allCases.filter { $0 != .bold || !isBold })
     }
 
     /// Puts marks around neighbors that share a look, one kind of mark at a time.
-    private static func wrapped(_ runs: ArraySlice<(text: String, look: Look)>, in looks: [PartialKeyPath<Look>]) -> String {
-        guard let look = looks.first else { return runs.map { escaped($0.text) }.joined() }
+    private static func wrapped(_ runs: [Run], in looks: [Look]) -> String {
+        guard let look = looks.first else { return escaped(runs.map(\.text).joined()) }
+        let others = Array(looks.dropFirst())
         var result = "", start = runs.startIndex
         while start < runs.endIndex {
-            let value = runs[start].look[keyPath: look] as! AnyHashable
-            let end = runs[start...].firstIndex { $0.look[keyPath: look] as! AnyHashable != value } ?? runs.endIndex
+            let marks = look.marks(for: runs[start].format)
+            let end = runs[start...].firstIndex { look.marks(for: $0.format) != marks } ?? runs.endIndex
             var group = Array(runs[start..<end])
             start = end
-            let marks: (String, String)
-            switch value {
-            case let link as String:
-                let isSimple = !link.contains { "()<> \\".contains($0) }
-                marks = ("[", isSimple ? "](\(link))" : "](<" + link.replacingOccurrences(of: ">", with: "%3E") + ">)")
-            case true as Bool: marks = look == \Look.isStruck ? ("~~", "~~") : look == \Look.isBold ? ("**", "**") : ("*", "*")
-            default:
-                result += wrapped(group[...], in: Array(looks.dropFirst()))
+            guard let marks else {
+                result += wrapped(group, in: others)
                 continue
             }
             // Marks only work when they touch the text, so spaces go outside.
@@ -118,8 +122,8 @@ enum MarkdownWriter {
                 group[group.count - 1].text = String(kept)
                 if kept.isEmpty { group.removeLast() } else { break }
             }
-            let inside = wrapped(group[...], in: Array(looks.dropFirst()))
-            result += before + (inside.isEmpty ? "" : marks.0 + inside + marks.1) + after
+            let inside = wrapped(group, in: others)
+            result += before + (inside.isEmpty ? "" : marks.before + inside + marks.after) + after
         }
         return result
     }
@@ -129,6 +133,13 @@ enum MarkdownWriter {
             if "\\`*_[]<>~".contains(character) { result.append("\\") }
             result.append(character)
         }
+        // "&amp;" would turn into "&".
+        .replacing(/&(?=#?\w+;)/, with: "\\&")
+    }
+
+    /// Stops a heading that ends in " #" from losing it.
+    private static func escapedEnd(_ text: String) -> String {
+        text.replacing(/\ (#+\s*)$/) { " \\" + $0.1 }
     }
 
     /// Stops ordinary text such as "1. " or "# " from turning into a list or heading.

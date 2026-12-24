@@ -276,4 +276,25 @@ private func paragraphs(_ document: RichDocument) -> [Paragraph] { document.para
             _ = try? WordFile.document(from: good.prefix(index))
         }
     }
+
+    /// Such numbers would crash later, or make the document impossible to save.
+    @Test(arguments: ["nan", "inf", "-inf", "1e300"])
+    func ignoresImpossibleNumbers(_ number: String) throws {
+        let result = try imported("""
+        <w:p><w:pPr><w:spacing w:before="\(number)" w:line="\(number)"/><w:ind w:left="\(number)"/></w:pPr>
+        <w:r><w:rPr><w:sz w:val="\(number)"/><w:spacing w:val="\(number)"/></w:rPr><w:t>text</w:t></w:r></w:p>
+        """)
+        let plain = try imported("<w:p><w:r><w:t>text</w:t></w:r></w:p>")
+        #expect(result.document == plain.document)
+    }
+
+    @Test func linksToHeadingsHaveNamesThatWordAccepts() throws {
+        var format = ParagraphFormat(style: .heading1), link = TextFormat()
+        format.anchor = "1234-abc"
+        link.link = "#1234-abc"
+        let document = RichDocument([.paragraph(Paragraph("Head", format: format)), .paragraph(Paragraph([Run("go", link)]))])
+        let copy = try WordFile.document(from: WordFile.data(for: document)).document
+        #expect(copy.paragraphs[0].paragraph.format.anchor == "_1234_abc")
+        #expect(copy.paragraphs[1].paragraph.runs[0].format.link == "#_1234_abc")
+    }
 }

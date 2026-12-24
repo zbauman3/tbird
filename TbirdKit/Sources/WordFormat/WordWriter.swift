@@ -90,7 +90,7 @@ struct WordWriter {
 
         if let anchor = format.anchor {
             bookmarks += 1
-            content += "<w:bookmarkStart w:id=\"\(bookmarks)\" w:name=\"\(Self.escaped(anchor))\"/><w:bookmarkEnd w:id=\"\(bookmarks)\"/>"
+            content += "<w:bookmarkStart w:id=\"\(bookmarks)\" w:name=\"\(Self.bookmark(anchor))\"/><w:bookmarkEnd w:id=\"\(bookmarks)\"/>"
         }
         if case .checkbox(let isChecked) = marker {
             controls += 1
@@ -118,7 +118,7 @@ struct WordWriter {
 
     private mutating func linked(_ run: Run) -> String {
         guard let link = run.format.link else { return xml(run) }
-        if link.hasPrefix("#") { return "<w:hyperlink w:anchor=\"\(Self.escaped(String(link.dropFirst())))\">\(xml(run))</w:hyperlink>" }
+        if link.hasPrefix("#") { return "<w:hyperlink w:anchor=\"\(Self.bookmark(String(link.dropFirst())))\">\(xml(run))</w:hyperlink>" }
         let index = links.firstIndex(of: link) ?? links.count
         if index == links.count { links.append(link) }
         return "<w:hyperlink r:id=\"link\(index + 1)\">\(xml(run))</w:hyperlink>"
@@ -273,6 +273,12 @@ struct WordWriter {
             }
         }
         return result
+    }
+
+    /// Word only accepts short names of letters, digits, and underscores that do not start with a digit.
+    private static func bookmark(_ anchor: String) -> String {
+        let name = String(anchor.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(39))
+        return name.first?.isLetter == true || name.first == "_" ? name : "_" + name
     }
 
     private static func twips(_ points: Double) -> Int { Int((points * twipsPerPoint).rounded()) }

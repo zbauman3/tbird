@@ -64,7 +64,8 @@ struct WordReader {
         if sections.contains(where: { Int($0["w:cols"]?.attributes["w:num"] ?? "") ?? 1 > 1 }) {
             leftOut.add("Columns", note: "The text was kept in one column.")
         }
-        blocks = blocks.map(resolvingLinks)
+        let anchors = anchors
+        blocks = blocks.map { $0.mapParagraphs { $0.resolvingInternalLinks { anchors[$0] } } }
         return ImportedDocument(RichDocument(blocks), leftOut: leftOut)
     }
 
@@ -88,26 +89,6 @@ struct WordReader {
             linkedNames.insert(String(name.dropFirst()))
         }
         for child in element.children { findLinkedNames(in: child) }
-    }
-
-    private func resolvingLinks(_ block: Block) -> Block {
-        func resolve(_ paragraph: Paragraph) -> Paragraph {
-            Paragraph(paragraph.runs.map { run in
-                var run = run
-                if let link = run.format.link, link.hasPrefix("#") {
-                    run.format.link = anchors[String(link.dropFirst())].map { "#" + $0 }
-                }
-                return run
-            }, format: paragraph.format)
-        }
-        switch block {
-        case .paragraph(let paragraph): return .paragraph(resolve(paragraph))
-        case .table(let table):
-            return .table(Table(
-                cells: table.rows.map { $0.map { Cell($0.paragraphs.map(resolve), format: $0.format) } },
-                columnWidths: table.columnWidths, rowHeights: table.rowHeights
-            ))
-        }
     }
 
     /// The address in a field such as `HYPERLINK "https://example.com" \\l "part"`.
@@ -425,10 +406,10 @@ struct WordReader {
                 cells += Array(repeating: Cell(format: format), count: span - 1)
             }
             rows.append(cells)
-            heights.append((Double(row["w:trPr"]?["w:trHeight"]?.value ?? "") ?? 0) / twipsPerPoint)
+            heights.append((Double(inFile: row["w:trPr"]?["w:trHeight"]?.value) ?? 0) / twipsPerPoint)
         }
         let columns = rows.map(\.count).max() ?? 1
-        let widths = element["w:tblGrid"]?.all("w:gridCol").compactMap { Double($0.attributes["w:w"] ?? "") }
+        let widths = element["w:tblGrid"]?.all("w:gridCol").compactMap { Double(inFile: $0.attributes["w:w"]) }
         let usable = widths.flatMap { $0.count == columns && $0.reduce(0, +) > 0 ? $0 : nil }
         let total = usable?.reduce(0, +) ?? 1
         return Table(cells: rows.isEmpty ? [[Cell()]] : rows, columnWidths: usable?.map { $0 / total }, rowHeights: heights)
@@ -447,7 +428,7 @@ struct WordReader {
 
     private static func margin(_ element: Element?) -> Double? {
         let side = element?["w:left"] ?? element?["w:start"]
-        return side.flatMap { Double($0.attributes["w:w"] ?? "") }.map { min(max($0 / twipsPerPoint, 0), 72) }
+        return side.flatMap { Double(inFile: $0.attributes["w:w"]) }.map { min(max($0 / twipsPerPoint, 0), 72) }
     }
 
     private func read(_ properties: Element?, into format: inout CellFormat) {
@@ -471,7 +452,7 @@ struct WordReader {
             if !keepingWidth || found.first != nil { format.borderWidth = 0 }
             return
         }
-        format.borderWidth = min(max((Double(border.attributes["w:sz"] ?? "") ?? 4) / 8, 0.25), 20)
+        format.borderWidth = min(max((Double(inFile: border.attributes["w:sz"]) ?? 4) / 8, 0.25), 20)
         // A half-point line is Word's usual thin line, which is tbird's 1.
         if format.borderWidth == 0.5 { format.borderWidth = 1 }
         let color = DocumentColor(hex: border.attributes["w:color"])

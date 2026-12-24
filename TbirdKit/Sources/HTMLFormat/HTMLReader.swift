@@ -251,7 +251,7 @@ struct HTMLReader {
         // For tables, these describe the table instead of the text around it.
         if node.name == "table" { new.paragraph.alignment = parent.paragraph.alignment }
         if let height = style["line-height"] {
-            let multiple = Double(height) ?? CSS.points(height, em: new.fontSize).map { $0 / new.fontSize }
+            let multiple = Double(inFile: height) ?? CSS.points(height, em: new.fontSize).map { $0 / new.fontSize }
             new.paragraph.lineSpacing = multiple.flatMap { value in
                 let spacing = min(max((value / normalLineHeight * 100).rounded() / 100, 0.5), 10)
                 return value <= 0 || abs(spacing - ParagraphFormat.defaultLineSpacing) < 0.02 ? nil : spacing
@@ -288,7 +288,7 @@ struct HTMLReader {
         case "normal": 400
         case "bold", "bolder": 700
         case "lighter": 300
-        default: Double(value)
+        default: Double(inFile: value)
         }
         guard let number else { return }
         format.bold = (650..<750).contains(number)
@@ -406,7 +406,7 @@ struct HTMLReader {
         var widths: [Double] = []
         func width(_ node: Node) -> Double {
             let text = sheet.declarations(for: node)["width"] ?? node.attributes["width"] ?? ""
-            return Double(text.prefix { $0.isNumber || $0 == "." }) ?? 0
+            return Double(inFile: text.prefix { $0.isNumber || $0 == "." }) ?? 0
         }
         func collect(_ parent: Node, _ context: Context) {
             for child in parent.elements {
@@ -514,31 +514,15 @@ struct HTMLReader {
     }
 
     private mutating func resolvingLinks(_ block: Block) -> Block {
-        switch block {
-        case .paragraph(let paragraph): return .paragraph(resolvingLinks(paragraph))
-        case .table(let table):
-            var rows: [[Cell]] = []
-            for row in table.rows {
-                var cells: [Cell] = []
-                for cell in row {
-                    var paragraphs: [Paragraph] = []
-                    for paragraph in cell.paragraphs { paragraphs.append(resolvingLinks(paragraph)) }
-                    cells.append(Cell(paragraphs, format: cell.format))
-                }
-                rows.append(cells)
+        let anchors = anchors
+        var missing = 0
+        let result = block.mapParagraphs { paragraph in
+            paragraph.resolvingInternalLinks { name in
+                if anchors[name] == nil { missing += 1 }
+                return anchors[name]
             }
-            return .table(Table(cells: rows, columnWidths: table.columnWidths, rowHeights: table.rowHeights))
         }
-    }
-
-    private mutating func resolvingLinks(_ paragraph: Paragraph) -> Paragraph {
-        guard paragraph.runs.contains(where: { $0.format.link?.hasPrefix("#") == true }) else { return paragraph }
-        var runs = paragraph.runs
-        for index in runs.indices {
-            guard let link = runs[index].format.link, link.hasPrefix("#") else { continue }
-            runs[index].format.link = anchors[String(link.dropFirst())].map { "#" + $0 }
-            if runs[index].format.link == nil { leftOut.add("Links to other files or headings", note: "The text was kept.") }
-        }
-        return Paragraph(runs, format: paragraph.format)
+        for _ in 0..<missing { leftOut.add("Links to other files or headings", note: "The text was kept.") }
+        return result
     }
 }

@@ -25,9 +25,7 @@ let indentPoints = 36.0
 let normalLineHeight = 1.2
 
 extension DocumentColor {
-    var hex: String {
-        "#" + [red, green, blue].map { String(format: "%02x", Int((min(max($0, 0), 1) * 255).rounded())) }.joined()
-    }
+    var css: String { "#" + hex.lowercased() }
 
     var isNeutral: Bool { max(red, green, blue) - min(red, green, blue) <= 0.12 }
     /// Black, or a dark gray that a website uses as its ordinary text color.

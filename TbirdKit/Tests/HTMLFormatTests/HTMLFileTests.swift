@@ -94,7 +94,7 @@ import Testing
         #expect(found[5].format.list?.isChecked == true)
         let table = imported.document.table(at: 6)
         #expect(table?.columnWidths == [0.25, 0.75])
-        #expect(table?.rows[0][0].format.background?.hex == "#d9ead3")
+        #expect(table?.rows[0][0].format.background?.css == "#d9ead3")
         #expect(table?.rows[0][0].format.padding == 5)
         #expect(table?.rows[0][0].format.borderColor == nil)
     }
@@ -109,7 +109,7 @@ import Testing
         #expect(runs.map(\.text) == ["Hello\u{a0}", "there", "red"])
         #expect(runs[0].format == text { $0.fontSize = 12 })
         #expect(runs[1].format == text { $0.bold = true })
-        #expect(runs[2].format.color?.hex == "#c80000")
+        #expect(runs[2].format.color?.css == "#c80000")
     }
 
     @Test func followsStyleSheets() {
@@ -132,8 +132,8 @@ import Testing
         let found = paragraphs(imported.document)
         #expect(found.map(\.text) == ["one", "two", "three four", "deep", "Here", "there lost out"])
         #expect(found[0].runs[0].format.bold == true)
-        #expect(found[0].runs[0].format.color?.hex == "#00ff00")
-        #expect(found[1].runs[0].format.color?.hex == "#0000ff")
+        #expect(found[0].runs[0].format.color?.css == "#00ff00")
+        #expect(found[1].runs[0].format.color?.css == "#0000ff")
         #expect(found[2].format.alignment == .center)
         #expect(found[2].runs.last?.format.italic == true)
         #expect(found[3].format.list?.kind == .numbered && found[3].format.indent == 1)

@@ -80,4 +80,14 @@ import Testing
         #expect(MarkdownWriter.text(for: RichDocument()) == "")
         #expect(MarkdownFile.document(from: "").document == RichDocument())
     }
+
+    @Test(arguments: ["# a", "1. b", "- c", "a &amp; b", "\tindented", "AT&T #", "C#"])
+    func textStaysText(_ text: String) {
+        let list = ParagraphFormat(list: ListItem(.bulleted))
+        let document = RichDocument([.paragraph(Paragraph(text)), .paragraph(Paragraph(text, format: list)), .paragraph(Paragraph(text, format: ParagraphFormat(style: .heading1)))])
+        let copy = MarkdownFile.document(from: MarkdownWriter.text(for: document))
+        #expect(copy.leftOut.isEmpty)
+        #expect(copy.document.paragraphs.map(\.paragraph.text) == Array(repeating: text.trimmingCharacters(in: .whitespaces), count: 3))
+        #expect(copy.document.paragraphs.map(\.paragraph.format.style) == [.normal, .normal, .heading1])
+    }
 }

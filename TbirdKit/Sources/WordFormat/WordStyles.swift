@@ -21,9 +21,9 @@ struct WordLayout {
         default: break
         }
         if let spacing = properties["w:spacing"]?.attributes {
-            before = spacing["w:before"].flatMap(Double.init).map { $0 / twipsPerPoint } ?? before
-            after = spacing["w:after"].flatMap(Double.init).map { $0 / twipsPerPoint } ?? after
-            if let value = spacing["w:line"].flatMap(Double.init), value > 0 {
+            before = Double(inFile: spacing["w:before"]).map { $0 / twipsPerPoint } ?? before
+            after = Double(inFile: spacing["w:after"]).map { $0 / twipsPerPoint } ?? after
+            if let value = Double(inFile: spacing["w:line"]), value > 0 {
                 line = value
                 lineRule = spacing["w:lineRule"]
             }
@@ -33,8 +33,8 @@ struct WordLayout {
             listLevel = min(max(Int(list["w:ilvl"]?.value ?? "") ?? listLevel, 0), 8)
         }
         if let indent = properties["w:ind"]?.attributes {
-            left = (indent["w:left"] ?? indent["w:start"]).flatMap(Double.init) ?? left
-            firstLine = indent["w:firstLine"].flatMap(Double.init) ?? (indent["w:hanging"] == nil ? firstLine : 0)
+            left = Double(inFile: indent["w:left"] ?? indent["w:start"]) ?? left
+            firstLine = Double(inFile: indent["w:firstLine"]) ?? (indent["w:hanging"] == nil ? firstLine : 0)
         }
         if let value = properties["w:contextualSpacing"] { ignoresSpacing = WordStyles.isOn(value) }
         if let value = properties["w:pageBreakBefore"] { startsPage = WordStyles.isOn(value) }
@@ -142,8 +142,8 @@ struct WordStyles {
             let theme = (fonts["w:asciiTheme"] ?? fonts["w:hAnsiTheme"]).flatMap { themeFonts[String($0.prefix(5))] }
             format.fontName = theme ?? fonts["w:ascii"] ?? fonts["w:hAnsi"]
         }
-        format.fontSize = properties["w:sz"]?.value.flatMap(Double.init).map { min(max($0 / 2, 1), 400) }
-        format.letterSpacing = properties["w:spacing"]?.value.flatMap(Double.init).map { $0 / twipsPerPoint }
+        format.fontSize = Double(inFile: properties["w:sz"]?.value).map { min(max($0 / 2, 1), 400) }
+        format.letterSpacing = Double(inFile: properties["w:spacing"]?.value).map { $0 / twipsPerPoint }
         // Black is what "automatic" looks like on paper. Keeping it would hide text in dark mode.
         format.color = DocumentColor(hex: properties["w:color"]?.value).flatMap { $0 == DocumentColor(red: 0, green: 0, blue: 0) ? nil : $0 }
         format.highlight = properties["w:highlight"]?.value.flatMap { highlights[$0] }.flatMap { DocumentColor(hex: $0) }

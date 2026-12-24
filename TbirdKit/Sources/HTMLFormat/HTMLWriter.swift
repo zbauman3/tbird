@@ -51,7 +51,7 @@ enum HTMLWriter {
     private static func look(of style: NamedStyle) -> [String] {
         let format = style.textFormat
         return ["font-size: \(number(format.fontSize!))pt", "font-weight: \(format.bold == true ? "bold" : "normal")"]
-            + (format.italic == true ? ["font-style: italic"] : []) + (format.color.map { ["color: \($0.hex)"] } ?? [])
+            + (format.italic == true ? ["font-style: italic"] : []) + (format.color.map { ["color: \($0.css)"] } ?? [])
     }
 
     // MARK: Blocks
@@ -131,7 +131,7 @@ enum HTMLWriter {
             return
         }
         result += lists.start(list.kind, level: format.indent)
-        let marker = list.markerColor.map { ["--marker-color: \($0.hex)"] } ?? []
+        let marker = list.markerColor.map { ["--marker-color: \($0.css)"] } ?? []
         let box = list.kind == .checklist ? "<input type=\"checkbox\" disabled\(list.isChecked ? " checked" : "")>" : ""
         if isPlain {
             // An empty item needs a line of its own, or a list inside it would take its place.
@@ -149,10 +149,10 @@ enum HTMLWriter {
             for cell in row {
                 let format = cell.format
                 var style = [
-                    format.borderWidth > 0 ? "border: \(number(format.borderWidth))pt solid \(format.borderColor?.hex ?? "currentcolor")" : "border: none",
+                    format.borderWidth > 0 ? "border: \(number(format.borderWidth))pt solid \(format.borderColor?.css ?? "currentcolor")" : "border: none",
                     "padding: \(number(format.padding))pt", "vertical-align: \(format.verticalAlignment.rawValue)",
                 ]
-                if let color = format.background { style.append("background-color: \(color.hex)") }
+                if let color = format.background { style.append("background-color: \(color.css)") }
                 var lists = Lists(), content = ""
                 for paragraph in cell.paragraphs { add(paragraph, isInTable: true, to: &content, &lists) }
                 content += lists.closed(to: 0)
@@ -186,8 +186,8 @@ enum HTMLWriter {
             if format.smallCaps == true { style.append("font-variant: small-caps") }
             if let name = format.fontName { style.append("font-family: '\(name.filter { !"'\\;".contains($0) })'") }
             if let size = format.fontSize { style.append("font-size: \(number(size))pt") }
-            if let color = format.color { style.append("color: \(color.hex)") }
-            if let color = format.highlight { style.append("background-color: \(color.hex)") }
+            if let color = format.color { style.append("color: \(color.css)") }
+            if let color = format.highlight { style.append("background-color: \(color.css)") }
             if let spacing = format.letterSpacing { style.append("letter-spacing: \(number(spacing))pt") }
             if !style.isEmpty { tags.append("span" + attribute(style)) }
             return tags.map { "<\($0)>" }.joined() + escaped(run.text)

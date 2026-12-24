@@ -51,15 +51,3 @@ public enum WordFile {
 let twipsPerPoint = 20.0
 /// Word's usual indent of half an inch, in twentieths of a point.
 let indentTwips = 720.0
-
-extension DocumentColor {
-    /// Reads "RRGGBB". Returns `nil` for "auto" and anything else.
-    init?(hex: String?) {
-        guard let hex, hex.count == 6, let value = Int(hex, radix: 16) else { return nil }
-        self.init(red: Double(value >> 16) / 255, green: Double(value >> 8 & 0xff) / 255, blue: Double(value & 0xff) / 255)
-    }
-
-    var hex: String {
-        [red, green, blue].map { String(format: "%02X", Int((min(max($0, 0), 1) * 255).rounded())) }.joined()
-    }
-}
