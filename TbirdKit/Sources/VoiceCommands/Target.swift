@@ -5,6 +5,8 @@ import EditorCore
 public struct Target: Hashable, Sendable {
     public enum Unit: String, Hashable, Sendable, CaseIterable {
         case character, word, sentence, paragraph, document, line
+        /// Something the editor cannot find by itself, such as "the word banana".
+        case named
     }
 
     public enum Position: String, Hashable, Sendable, CaseIterable {
@@ -26,7 +28,7 @@ public struct Target: Hashable, Sendable {
         case .character: .word
         case .word: .sentence
         case .sentence: .paragraph
-        case .paragraph, .document, .line: .document
+        case .paragraph, .document, .line, .named: .document
         }
     }
 
@@ -44,10 +46,14 @@ public struct Target: Hashable, Sendable {
     }
 
     func steps(countingFrom side: Position) -> [VoiceStep] {
-        guard let textUnit else { return [Self.linesRefusal] }
+        guard let textUnit else { return [refusal] }
         return [.run(.selectUnit(textUnit, unit == .document ? .current : choice(countingFrom: side)))]
     }
 
+    /// Why the editor cannot use this target.
+    var refusal: VoiceStep { unit == .named ? Self.namedRefusal : Self.linesRefusal }
+
+    static let namedRefusal = VoiceStep.refuse("I can only do that with selected text. Say “select” and the words first.")
     static let linesRefusal = VoiceStep.refuse("Lines don’t work yet. Try “sentence” or “paragraph”.")
 
     /// A short, stable form for tests and logs, such as "word last 3 of paragraph".
@@ -56,6 +62,7 @@ public struct Target: Hashable, Sendable {
     }
 
     var description: String {
+        if unit == .named { return "the named text" }
         let name = unit.rawValue
         let number = count.map { $0 == 1 ? "" : "\($0) " } ?? ""
         let position = position.map { $0 == .current ? "this " : "the \($0.rawValue) " } ?? "the "
@@ -72,6 +79,8 @@ public enum TargetQuestions {
         Choice(id: "paragraph", meaning: "a paragraph or several paragraphs", phrases: ["paragraph", "paragraphs"]),
         Choice(id: "document", meaning: "the whole document, all the text", phrases: ["document", "everything", "all of it", "all text", "all the text", "select all", "delete all", "whole thing", "entire thing"]),
         Choice(id: "line", meaning: "a line or several lines", phrases: ["line", "lines"]),
+        // Only language models can tell. No wording leads here.
+        Choice(id: "named", meaning: "certain words or a thing that the user names, such as the word banana"),
     ])
 
     public static let position = Question(id: "target.position", prompt: "Which one does the user mean?", choices: [
@@ -82,7 +91,8 @@ public enum TargetQuestions {
         Choice(id: "last", meaning: "the last one of the sentence, paragraph, or document", phrases: ["last", "final"]),
     ])
 
-    public static let container = Question(id: "target.container", prompt: "First or last one of what?", choices: [
+    public static let container = Question(id: "target.container", prompt: "Of what does the user want the first or last one?", choices: [
+        Choice(id: "word", meaning: "of the word", phrases: ["of … word", "in … word"]),
         Choice(id: "sentence", meaning: "of the sentence", phrases: ["of … sentence", "in … sentence"]),
         Choice(id: "paragraph", meaning: "of the paragraph", phrases: ["of … paragraph", "in … paragraph"]),
         Choice(id: "document", meaning: "of the whole document", phrases: ["of … document", "in … document"]),

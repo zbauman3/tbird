@@ -50,6 +50,9 @@ public final class VoiceSession {
     public private(set) var lastPhrase: String?
 
     @ObservationIgnored public var reader: CommandReader
+    /// Provides the reader to use, if it can change or takes time to load. Called when listening
+    /// starts and before each command, so it has to be quick once the reader is there.
+    @ObservationIgnored public var prepareReader: (() async throws -> CommandReader)?
     /// Cut, copy, and paste belong to the text view. Returns `false` if it did nothing.
     @ObservationIgnored public var runClipboardAction: (ClipboardAction) -> Bool = { _ in false }
 
@@ -73,6 +76,7 @@ public final class VoiceSession {
         isListening = true
         feedback = nil
         let phrases = source()
+        if prepareReader != nil { Task { [weak self] in await self?.getReady() } }
         listening = Task { [weak self] in
             do {
                 for try await phrase in phrases {
@@ -84,6 +88,18 @@ public final class VoiceSession {
                 self?.feedback = Feedback(kind: .info, message: "Voice stopped: \(error.localizedDescription)")
                 self?.finishListening()
             }
+        }
+    }
+
+    /// Loads the reader early, so that the first command does not have to wait for it.
+    private func getReady() async {
+        let waiting = Feedback(kind: .info, message: "Getting ready for commands…")
+        feedback = waiting
+        do {
+            if let prepareReader { reader = try await prepareReader() }
+            if feedback == waiting { feedback = nil }
+        } catch {
+            feedback = Feedback(kind: .info, message: "Commands are not working: \(error.localizedDescription)")
         }
     }
 
@@ -116,6 +132,7 @@ public final class VoiceSession {
         } else {
             pending = nil
             do {
+                if let prepareReader { reader = try await prepareReader() }
                 readings = try await reader.read(phrase)
                 result = decide(on: readings)
             } catch {

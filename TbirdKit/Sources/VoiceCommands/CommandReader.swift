@@ -131,7 +131,7 @@ public struct CommandReader: Sendable {
         }
         let words = Words(phrase)
         // The unknown words of "select the word banana" are what to look for.
-        if let sibling = parent.child(node.searchSibling), !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
+        if tuning.knowsOnlyListedWords, let sibling = parent.child(node.searchSibling), !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
             node = sibling
             reading.path[reading.path.count - 1] = node.id
         }
@@ -142,11 +142,11 @@ public struct CommandReader: Sendable {
         } else {
             if !node.textAfter.isEmpty { reading.details.text = capturedText(node.textAfter, words) }
             let rest = node.phrasesNameTarget ? words : words.without(node.phrases)
-            if node.usesTarget { reading.details.target = try await target(in: rest.original, &reading) }
+            if node.usesTarget { reading.details.target = try await target(in: tuning.knowsOnlyListedWords ? rest.original : phrase, &reading) }
             if node.textAfter.isEmpty {
                 reading.details.number = number(in: rest, target: &reading.details.target)
                 if reading.details.target != nil { known.formUnion(TargetQuestions.vocabulary) }
-                if tuning.refusesUnknownWords, let unknown = unknownWords(in: words, known).first {
+                if tuning.knowsOnlyListedWords, let unknown = unknownWords(in: words, known).first {
                     reading.steps = [.refuse("I don’t know what “\(unknown)” means here.")]
                     return reading
                 }
@@ -169,7 +169,7 @@ public struct CommandReader: Sendable {
     private func target(in text: String, _ reading: inout Reading) async throws -> Target? {
         guard let unit = try await ask(TargetQuestions.unit, about: text, &reading).flatMap(Target.Unit.init) else { return nil }
         var target = Target(unit: unit)
-        if unit == .document { return target }
+        if unit == .document || unit == .named { return target }
         target.position = try await ask(TargetQuestions.position, about: text, &reading).flatMap(Target.Position.init)
         if target.position == .first || target.position == .last {
             let container = try await ask(TargetQuestions.container, about: text, &reading).flatMap(TextUnit.init)

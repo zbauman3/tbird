@@ -247,3 +247,4 @@ delete all => change.delete | document
 make everything bold => change.style.bold | document
 undo twice => history.undo | 2
 make the first word of the paragraph bold and red => change.style.bold | word first of paragraph ; change.color.red
+delete the last letter of the word => change.delete | character last of word

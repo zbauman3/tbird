@@ -55,7 +55,7 @@ extension CommandTree {
     private static func step(_ id: String, _ title: String, _ direction: Direction, _ phrases: [String]) -> CommandNode {
         .action(id, title, "\(title) by some amount", phrases, usesTarget: true) { details in
             guard let target = details.target else { return [.run(.move(direction, .character, extending: false), times: details.times)] }
-            guard let unit = target.textUnit else { return [Target.linesRefusal] }
+            guard let unit = target.textUnit else { return [target.refusal] }
             return [.run(.move(direction, unit, extending: false), times: target.count ?? 1)]
         }
     }
@@ -78,7 +78,7 @@ extension Details {
     /// Goes to the start or end of the target. With nothing named, that is the whole document.
     func movingToEdge(_ direction: Direction, extending: Bool) -> [VoiceStep] {
         guard let target else { return [.run(.moveToEdge(direction, .document, extending: extending))] }
-        guard let unit = target.textUnit else { return [Target.linesRefusal] }
+        guard let unit = target.textUnit else { return [target.refusal] }
         if !extending, let position = target.position, position != .current {
             return target.steps(countingFrom: .next) + [.run(.collapseSelection(direction))]
         }

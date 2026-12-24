@@ -22,7 +22,8 @@ extension CommandTree {
                 ["word", "words", "sentence", "sentences", "paragraph", "paragraphs", "character", "characters", "letter", "letters"]
                     .flatMap { ["add … \($0)", "also select … \($0)", "extend … \($0)", "include … \($0)", "select … more \($0)"] }, usesTarget: true, phrasesNameTarget: true
             ) { details in
-                guard let target = details.target, let unit = target.textUnit else { return [Target.linesRefusal] }
+                guard let target = details.target else { return [.refuse("Extend it by what? Try “add the next word”.")] }
+                guard let unit = target.textUnit else { return [target.refusal] }
                 return [.run(.move(target.position == .previous ? .backward : .forward, unit, extending: true), times: target.count ?? 1)]
             },
         ]),

@@ -25,9 +25,21 @@ import Testing
     for question in questions {
         #expect(Set(question.choices.map(\.id)).count == question.choices.count, "\(question.id)")
         for choice in question.choices {
-            #expect(!choice.meaning.isEmpty && !choice.phrases.isEmpty, "\(question.id).\(choice.id)")
+            #expect(!choice.meaning.isEmpty, "\(question.id).\(choice.id)")
+            // Only language models can tell that something is named.
+            #expect(!choice.phrases.isEmpty || choice.id == "named", "\(question.id).\(choice.id)")
         }
     }
+}
+
+/// Turning a phrase into training questions has to ask what the reader asks, with the right answers.
+@Test func trainingQuestionsFollowTheTree() async throws {
+    let example = try #require(try PhraseExample.parse("chuck the last word of the paragraph => change.delete | word last of paragraph").first)
+    let asked = try await example.answeredQuestions()
+    #expect(asked.map(\.question.id) == ["command", "command.change", "target.unit", "target.position", "target.container"])
+    #expect(asked.map(\.answer) == ["change", "delete", "word", "last", "paragraph"])
+    let other = try #require(try PhraseExample.parse("good morning => none").first)
+    #expect(try await other.answeredQuestions().map(\.answer) == [nil])
 }
 
 /// Every phrase in the tree has to lead to its own node, and not to another one.

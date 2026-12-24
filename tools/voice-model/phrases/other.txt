@@ -1,0 +1,117 @@
+# Phrases that are not commands, for training. {p} is a person. Many use the words of commands on
+# purpose. Requests for things that tbird cannot do by voice yet belong here too: move them to
+# paraphrases.txt when it can.
+
+{p} called this morning
+I need to call {p}
+tell {p} I'll be late
+can you hear me
+{p} is coming over later
+what did {p} say
+play some music
+turn the lights off
+set a timer for ten minutes
+how many words is this
+what's on my calendar
+open the settings
+close the window
+{p} moved to a new house
+{p} made a bold choice
+I cut the bread for lunch
+{p} was next in line
+the last train leaves at nine
+we marked the date on the calendar
+{p} removed the old shelf
+the first day was the hardest
+I highlighted my textbook in college
+{p} dropped the plates
+the end of the movie was sad
+we went to the top of the hill
+{p} erased the whiteboard
+he read the whole document out loud
+it was the first time I felt at home
+I forgot my keys again
+let's order pizza tonight
+are you ready to go
+just a minute
+the phone is ringing
+come here, {p}
+the weather turned cold
+{p} wrote me a long letter
+save this
+save the file
+share this with {p}
+check my spelling
+translate this into Spanish
+start a new document
+open another document
+close this document
+what does that word mean
+how do you spell necessary
+the garden looks lovely this spring
+I paid the bill last week
+{p} left the door open
+good morning
+I deleted that app from my phone
+we moved the table outside
+the title of the book was long
+I made a list for the store
+{p} is a man of few words
+that sentence made me laugh
+I had to go back for my coat
+the judge read the sentence
+everything is fine
+it was a normal day
+we were next to the lake
+this is the last one
+I changed my mind about the trip
+he underlined how important it was
+print two copies
+zoom in
+zoom out a bit
+make the window full screen
+insert a table
+insert a picture here
+add a link to the website
+new paragraph
+new line
+write this down
+put in a comma
+insert a page break
+add a horizontal line
+fix the grammar
+make this sound nicer
+rewrite this sentence
+summarize the document
+count the words
+switch to dark mode
+show the sidebar
+the red car was parked outside
+she wore a blue dress
+the paint on the wall was green
+{p} has a heavy suitcase
+the box was lighter than I thought
+the letters arrived on Tuesday
+he is a bigger fan than I am
+we copied the recipe from {p}
+she pasted the photos in her album
+the train was going forward slowly
+there is a column in front of the building
+we sat in the second row
+{p} checked the oven twice
+the doctor marked my chart
+we should center our lives on family
+{p} took the last word in the argument
+nobody could undo what had happened
+look at the size of that dog
+{p} read the paragraph to the class
+I selected a nice present for {p}
+the line at the bank was long
+she jumped to the next topic
+okay
+all right
+hmm let me think
+that sounds good
+no idea
+see you tomorrow
+maybe later

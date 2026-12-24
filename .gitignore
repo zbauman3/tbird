@@ -10,3 +10,11 @@ experiments/*/.venv/
 experiments/*/models/
 __pycache__/
 test-docs/
+# Conversion tools
+experiments/*/.uv/
+experiments/*/.python/
+experiments/*/.venv-convert/
+
+# Trained voice models, and what is needed to make them
+App/VoiceModels/*.layamodel/
+tools/voice-model/work/

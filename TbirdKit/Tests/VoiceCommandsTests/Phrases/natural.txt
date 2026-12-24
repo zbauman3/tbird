@@ -1,0 +1,115 @@
+# Loosely worded phrases, for comparing language models. The keyword model is not expected to know them.
+# Never train on these, and never copy them into the training phrases. Otherwise the score means nothing.
+# The format is the same as in commands.txt.
+
+# Navigate
+take me back two words => navigate.step.back | word 2
+hop ahead three sentences => navigate.step.forward | sentence 3
+nudge the cursor left a bit => navigate.step.back
+I want to be at the very beginning => navigate.edge.start
+bring me down to the bottom of the document => navigate.edge.end | document
+head to the end of this paragraph => navigate.edge.end | paragraph current
+cursor to the start of the sentence => navigate.edge.start | sentence
+let's go to the paragraph after this one => navigate.unit | paragraph next
+return to the previous sentence => navigate.unit | sentence previous
+show me the next section => navigate.heading.next
+back to the heading before this => navigate.heading.previous
+hop over to the next cell => navigate.cell.next
+
+# Select
+I need the last two sentences selected => select.unit | sentence last 2
+pick out the final word => select.unit | word last
+mark the paragraph I'm in => select.unit | paragraph current
+could you select the sentence that comes next => select.unit | sentence next
+select the whole lot => select.unit | document
+get the entire text selected => select.unit | document
+grab the first word of the paragraph => select.unit | word first of paragraph
+include the following word too => select.extend.unit | word next
+stretch the selection to the end of the paragraph => select.extend.end | paragraph
+let go of the selection => select.none
+I don't want anything selected => select.none
+
+# Change: text
+wipe out the last word => change.delete | word last
+I don't want that sentence => change.delete | sentence
+toss the previous paragraph => change.delete | paragraph previous
+kill the next three words => change.delete | word next 3
+just drop it => change.delete
+that word can go => change.delete | word
+chuck the last couple of sentences => change.delete | sentence last
+put this on the clipboard => change.clipboard.copy
+drop in what I copied => change.clipboard.paste
+paste just the words, no styling => change.clipboard.plain
+
+# Change: looks
+can you bold that for me => change.style.bold
+I'd like the last word in bold => change.style.bold | word last
+it shouldn't be bold => change.style.no-bold
+lose the bold => change.style.no-bold
+slant the previous word => change.style.italic | word previous
+put a line under this sentence => change.style.underline | sentence current
+draw a line through the last word => change.style.strikethrough | word last
+get rid of that underline => change.style.no-underline
+the letters should be a bit thicker => change.weight.heavy
+blow this up a little => change.size.bigger
+that's too big, shrink it => change.size.smaller
+back to the regular text size => change.size.normal
+give the last sentence a red color => change.color.red | sentence last
+paint this blue => change.color.blue
+I want this in green letters => change.color.green
+mark this with a yellow marker => change.highlight.yellow
+put a pink background behind the last word => change.highlight.pink | word last
+take the marker off => change.highlight.none
+strip all the styling from this => change.clear
+make it look ordinary again, no formatting => change.clear
+pick up the look of this text => change.copy-style.copy
+use that copied look here => change.copy-style.paste
+shout the last word in capitals => change.case.upper | word last
+no capital letters in this please => change.case.lower
+this shouldn't be a link anymore => change.unlink
+
+# Change: paragraphs
+this should be a big heading => change.paragraph-style.heading1
+use this line as the document's title => change.paragraph-style.title
+turn it back into an ordinary paragraph => change.paragraph-style.normal
+put this in the middle of the page => change.alignment.center
+push it over to the right side => change.alignment.right
+line it up on both sides => change.alignment.justified
+give me twice the room between lines => change.line-spacing.double
+move this paragraph in a step => change.indent.in | paragraph current
+bring it back out one level => change.indent.out
+make bullets out of this => change.list.bulleted
+I want these numbered => change.list.numbered
+this isn't a list => change.list.none
+I finished this one, tick it => change.check.on
+oh wait, that isn't done yet => change.check.off
+
+# Change: tables
+I need another row under this => change.table.row-below
+squeeze in a row on top => change.table.row-above
+one more column on the right => change.table.column-right
+this column has to go => change.table.delete-column
+throw the whole table away => change.table.delete-table
+
+# History
+oh no, bring it back how it was => history.undo
+that was a mistake => history.undo
+reverse the last two changes => history.undo | 2
+actually I did want that change, do it over => history.redo
+
+# Not commands
+I had a sandwich for lunch => none
+she underlined every word in her book => none
+the last word on the matter was his => none
+could you turn on the lights => none
+we went back to the start of the trail => none
+print this out => none
+email this to my brother => none
+what is the weather like => none
+add a picture of a cat => none
+we should paint the kitchen blue => none
+he moved to the next town over => none
+thanks, that looks great => none
+read it back to me => none
+start a new page => none
+the doctor removed the stitches on Monday => none
