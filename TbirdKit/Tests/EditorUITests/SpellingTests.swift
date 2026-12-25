@@ -60,4 +60,20 @@ struct SpellingTests {
         session.perform(.insertText("x"))
         try await expectMarks(["xanythingnobody", "lookng"])
     }
+
+    /// Checking takes a moment, and dictation moves the text meanwhile. Marks once ended up on other words.
+    @Test(arguments: [0, 20, 60, 215]) func marksStayOnTheirWordsWhileDictating(pause: Int) async throws {
+        for phrase in ["My first test with the new system", "\n\n", "For three decades, supermicro rose side by side", "\n\n", "It started supermicro that year in a garage"] {
+            var spoken = ""
+            for word in phrase.split(separator: " ") {
+                spoken += " " + word
+                view.showSpeech(spoken)
+                try await Task.sleep(for: .milliseconds(pause))
+            }
+            session.perform(.insertText(phrase))
+            try await Task.sleep(for: .milliseconds(pause))
+        }
+        session.perform(.replaceText([TextReplacement(0..<2, with: "This was myy")]))
+        try await expectMarks(["myy", "supermicro", "supermicro"])
+    }
 }

@@ -15,12 +15,16 @@ extension EditorTextView {
 
     /// Checks the paragraphs of some changes again, soon after the last change.
     func recheckSpelling(around changes: [NSRange]) {
-        guard !changes.isEmpty, !isTypingText, !isComposing, let layoutManager, isContinuousSpellCheckingEnabled || isGrammarCheckingEnabled else { return }
+        guard !changes.isEmpty, !isTypingText, let layoutManager, isContinuousSpellCheckingEnabled || isGrammarCheckingEnabled else { return }
         // Marked in the text, so that the ranges stay right while more changes come in.
         let text = string as NSString
         // Marking many places one by one takes far longer than checking what is between them.
         let places = changes.count < 20 ? changes : [changes.dropFirst().reduce(changes[0]) { $0.union($1) }]
         for change in places { layoutManager.addTemporaryAttribute(.needsSpellingCheck, value: true, forCharacterRange: text.paragraphRange(for: change)) }
+        checkMarkedParagraphsSoon()
+    }
+
+    private func checkMarkedParagraphsSoon() {
         spellingCheck?.cancel()
         spellingCheck = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
@@ -28,7 +32,9 @@ extension EditorTextView {
         }
     }
 
-    func checkMarkedParagraphs() {
+    private func checkMarkedParagraphs() {
+        // Spoken words that are not finished move the text, and are not checked themselves.
+        guard !isComposing else { return checkMarkedParagraphsSoon() }
         guard let layoutManager else { return }
         let all = NSRange(location: 0, length: (string as NSString).length)
         var ranges: [NSRange] = [], position = 0
@@ -37,16 +43,53 @@ extension EditorTextView {
             if layoutManager.temporaryAttribute(.needsSpellingCheck, atCharacterIndex: position, longestEffectiveRange: &range, in: all) != nil { ranges.append(range) }
             position = NSMaxRange(range)
         }
-        layoutManager.removeTemporaryAttribute(.needsSpellingCheck, forCharacterRange: all)
         var types: NSTextCheckingResult.CheckingType = []
         if isContinuousSpellCheckingEnabled { types.insert(.spelling) }
         if isGrammarCheckingEnabled { types.insert(.grammar) }
+        let kinds = types.rawValue
         for range in ranges {
-            // A corrected word can keep the mark on the letters that did not change.
-            layoutManager.removeTemporaryAttribute(.spellingState, forCharacterRange: range)
-            checkedRanges.append(range)
-            checkText(in: range, types: types.rawValue)
+            let text = (string as NSString).substring(with: range)
+            NSSpellChecker.shared.requestChecking(
+                of: text, range: NSRange(location: 0, length: range.length), types: kinds, options: nil, inSpellDocumentWithTag: spellCheckerDocumentTag
+            ) { @Sendable [weak self] _, results, orthography, wordCount in
+                // They are only read from here on.
+                nonisolated(unsafe) let results = results, orthography = orthography
+                Task { @MainActor in self?.show(results, for: text, at: range, types: kinds, orthography, wordCount) }
+            }
         }
+    }
+
+    /// Marks mistakes in a text, if it is still in the same place. Otherwise it stays marked for another check.
+    private func show(
+        _ results: [NSTextCheckingResult], for text: String, at range: NSRange, types: NSTextCheckingTypes,
+        _ orthography: NSOrthography, _ wordCount: Int
+    ) {
+        let all = string as NSString
+        guard !isComposing, NSMaxRange(range) <= all.length, all.substring(with: range) == text else { return checkMarkedParagraphsSoon() }
+        layoutManager?.removeTemporaryAttribute(.needsSpellingCheck, forCharacterRange: range)
+        // A corrected word can keep the mark on the letters that did not change.
+        layoutManager?.removeTemporaryAttribute(.spellingState, forCharacterRange: range)
+        let results = results.map { $0.adjustingRanges(offset: range.location) }
+        super.handleTextCheckingResults(results, forRange: range, types: types, options: [:], orthography: orthography, wordCount: wordCount)
+        // The system leaves out the word at the cursor, but here nobody is in the middle of typing it.
+        for result in results where result.resultType == .spelling {
+            setSpellingState(NSAttributedString.SpellingState.spelling.rawValue, range: result.range)
+        }
+    }
+
+    /// Whether a mistake that the system found is still there. The text can change before its results arrive.
+    private func isMistake(_ range: NSRange) -> Bool {
+        let text = string as NSString
+        guard range.length > 0, NSMaxRange(range) <= text.length else { return false }
+        func isLetter(_ position: Int) -> Bool {
+            guard position >= 0, position < text.length else { return false }
+            return text.substring(with: text.rangeOfComposedCharacterSequence(at: position)).first?.isLetter == true
+        }
+        let cutsWord = isLetter(range.location - 1) && isLetter(range.location) || isLetter(NSMaxRange(range) - 1) && isLetter(NSMaxRange(range))
+        guard !cutsWord else { return false }
+        let found = NSSpellChecker.shared.checkSpelling(
+            of: text.substring(with: range), startingAt: 0, language: nil, wrap: false, inSpellDocumentWithTag: spellCheckerDocumentTag, wordCount: nil)
+        return found.location == 0
     }
 
     /// The system checks only the changed letters, so it may clear a part of a marked word. Then the
@@ -54,13 +97,20 @@ extension EditorTextView {
     override func setSpellingState(_ value: Int, range charRange: NSRange) {
         var range = charRange
         let all = NSRange(location: 0, length: (string as NSString).length)
-        if value == 0, range.location > 0, range.length > 0, NSMaxRange(range) <= all.length {
+        if value == 0, range.length > 0, NSMaxRange(range) <= all.length {
             var mark = NSRange()
             let state = layoutManager?.temporaryAttribute(.spellingState, atCharacterIndex: range.location, longestEffectiveRange: &mark, in: all)
             if state as? Int ?? 0 != 0, mark.location < range.location {
                 let end = NSMaxRange(range)
                 range.location = min(NSMaxRange(mark), end)
                 range.length = end - range.location
+            }
+            // The same for a mark that goes on after the end, if the whole word is still wrong.
+            let end = NSMaxRange(range)
+            if range.length > 0, end < all.length,
+               layoutManager?.temporaryAttribute(.spellingState, atCharacterIndex: end, longestEffectiveRange: &mark, in: all) as? Int ?? 0 != 0,
+               mark.location < end, isMistake(mark) {
+                range.length = max(mark.location - range.location, 0)
             }
         }
         if range.length > 0 || charRange.length == 0 { super.setSpellingState(value, range: range) }
@@ -71,19 +121,15 @@ extension EditorTextView {
         _ results: [NSTextCheckingResult], forRange range: NSRange, types: NSTextCheckingTypes,
         options: [NSSpellChecker.OptionKey: Any] = [:], orthography: NSOrthography, wordCount: Int
     ) {
+        guard composition?.isSpeech != true, results.allSatisfy({ $0.resultType != .spelling || isMistake($0.range) }) else {
+            let all = NSRange(location: 0, length: (string as NSString).length)
+            return recheckSpelling(around: [NSIntersectionRange(range, all)])
+        }
         let marks: NSTextCheckingResult.CheckingType = [.spelling, .grammar, .orthography]
         super.handleTextCheckingResults(
             results.filter { marks.contains($0.resultType) }, forRange: range, types: types,
             options: options, orthography: orthography, wordCount: wordCount
         )
-        // The system leaves out the word at the cursor, but here nobody is in the middle of typing it.
-        if let index = checkedRanges.firstIndex(of: range) {
-            checkedRanges.remove(at: index)
-            let length = (string as NSString).length
-            for result in results where result.resultType == .spelling && NSMaxRange(result.range) <= length {
-                setSpellingState(NSAttributedString.SpellingState.spelling.rawValue, range: result.range)
-            }
-        }
     }
 
     var assistant: TypingAssistant {

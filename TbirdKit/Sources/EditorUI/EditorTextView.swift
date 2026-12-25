@@ -220,8 +220,6 @@ final class EditorTextView: NSTextView {
     /// EditorTextView+Spelling
     var isTypingText = false
     var spellingCheck: Task<Void, Never>?
-    /// Where `checkMarkedParagraphs` waits for results.
-    var checkedRanges: [NSRange] = []
     /// The last word that was fixed, before the fix.
     var lastFix: Fix?
     /// What came back when the user undid a fix. It is left alone for as long as it is there.
