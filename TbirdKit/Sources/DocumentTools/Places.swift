@@ -28,7 +28,7 @@ extension DocumentTools {
         var places: [Range<Int>]
         if place == .selection {
             guard cells == nil else { throw Problem(message: "Use either selection, or table, row, and column.") }
-            places = [session.selection.isEmpty ? session.selectedParagraphs[0].range : session.selection]
+            places = [session.selection.isEmpty ? session.firstParagraph.range : session.selection]
         } else {
             places = document.paragraphs.filter { place.contains($0) && cells?($0.location) != false }.map(\.range)
         }
