@@ -28,6 +28,8 @@ final class Document: NSDocument {
     private var toolbar: EditorToolbar?
     private weak var content: DocumentViewController?
     private var importedName: String?
+    /// Words in the file that the recognizer had not finished yet when it was saved.
+    private var savedUnfinishedText: String?
 
     override class var autosavesInPlace: Bool { true }
 
@@ -45,7 +47,11 @@ final class Document: NSDocument {
             }
         }
         voice.moveLine = { [weak editor = content.editor] in editor?.moveLine($0) ?? false }
-        voice.showUnfinishedText = { [weak editor = content.editor] in editor?.showSpeech($0) }
+        voice.showUnfinishedText = { [weak self, weak editor = content.editor] in
+            editor?.showSpeech($0)
+            // The file holds what is on screen. So when words appear or change, there is something to save.
+            if let self, self.voice.unfinishedText != self.savedUnfinishedText { self.updateChangeCount(.changeDone) }
+        }
         voice.recognitionChanged = { [speech] mode, isSpoken in speech.change(to: mode == .command ? .commands : .text, isSpoken: isSpoken) }
         voice.heardSpeech = { UserActivity.shared.declare() }
         Diagnostics.shared.recorder.follow(voice)
@@ -107,27 +113,9 @@ final class Document: NSDocument {
         if let mode = (sender.representedObject as? String).flatMap(VoiceMode.init) { voice.mode = mode }
     }
 
-    /// Writes the words down that are only on screen so far, and calls `next` once they can be saved.
-    func stopListening(then next: @escaping () -> Void) {
-        let before = session.moment
-        voice.stopListening()
-        guard session.moment != before else { return next() }
-        // AppKit notices changes only after this event, and looks at the file first. Saving before that
-        // is done would leave the words out, or wait forever.
-        updateChangeCount(.changeDone)
-        performActivity(withSynchronousWaiting: false) { done in
-            done()
-            DispatchQueue.main.async(execute: next)
-        }
-    }
-
-    /// Runs before the last save.
-    override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
-        stopListening { super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo) }
-    }
-
     override func close() {
-        voice.stopListening()
+        // A change now would make AppKit wait forever for the save that is just ending.
+        voice.stopListening(isClosing: true)
         super.close()
     }
 
@@ -223,7 +211,10 @@ final class Document: NSDocument {
 
     override func data(ofType typeName: String) throws -> Data {
         session.endTyping()
-        return try DocumentFile.data(for: session.document)
+        // Quitting saves first, and tells the app later. So words that were just said have to be in the file
+        // without being in the document.
+        savedUnfinishedText = voice.unfinishedText
+        return try DocumentFile.data(for: voice.documentOnScreen)
     }
 
     override func read(from data: Data, ofType typeName: String) throws {

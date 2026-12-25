@@ -13,6 +13,14 @@ final class DictationWriter {
     /// How the text would look at the cursor. Changes nothing.
     func preview(_ text: SpokenText) -> String { place(text, in: context).text }
 
+    /// The document as it would be with the text in it. Changes nothing.
+    func document(with text: SpokenText) -> RichDocument {
+        let copy = EditorSession(document: editor.document)
+        copy.perform(.select(editor.selection))
+        DictationWriter(editor: copy).write(text, in: context)
+        return copy.document
+    }
+
     /// The next phrase has nothing to do with the last one.
     func startOver() { lastWritten = nil }
 

@@ -433,6 +433,43 @@ private struct BrokenModel: DecisionModel {
         #expect(!voice.isPaused && recognition == .command)
     }
 
+    /// A document is saved with the words on screen, but only the recognizer decides when they are final.
+    @Test func unfinishedWordsCanBeSavedWithoutWritingThem() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        func show(_ words: String) async throws {
+            send?.yield(.unfinished(words))
+            for _ in 0..<200 where voice.unfinishedWords != words { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        editor.perform(.select(3..<3))
+        let before = editor.document, moment = editor.moment
+        voice.startListening()
+        #expect(voice.documentOnScreen == before)
+        try await show("and a half")
+        #expect(voice.unfinishedText == "and a half" && voice.documentOnScreen.text == "One and a half two. Three four five.")
+        #expect(editor.document == before && editor.moment == moment)
+        try await show("command mode")
+        #expect(voice.unfinishedText == nil && voice.documentOnScreen == before, "This is not going to be text")
+        try await show("and a half")
+        voice.stopListening(isClosing: true)
+        #expect(editor.document == before && editor.moment == moment && !voice.isListening, "Nothing may change anymore")
+    }
+
+    @Test func pausingTwiceInOnePhraseWritesItOnce() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        voice.startListening()
+        for (heard, new) in [("six", "six"), ("six seven", "seven")] {
+            send?.yield(.unfinished(heard))
+            for _ in 0..<200 where voice.unfinishedWords != new { try await Task.sleep(for: .milliseconds(10)) }
+            voice.pause()
+            voice.resume()
+        }
+        send?.yield(.phrase("six seven eight"))
+        for _ in 0..<200 where voice.log.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(editor.document.text == "One two. Three four five. Six seven eight")
+    }
+
     @Test func goesUpAndDownByLines() async {
         var moves: [Direction] = []
         voice.moveLine = { moves.append($0); return moves.count < 6 }

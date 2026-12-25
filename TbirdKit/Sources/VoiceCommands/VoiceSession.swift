@@ -235,8 +235,8 @@ public final class VoiceSession {
         guard isListening, !isPaused else { return }
         interrupt()
         if mode == .dictation {
-            // The recognizer goes on, so it will still finish the phrase.
-            keptWords = Words(unfinishedWords ?? "").texts
+            // The recognizer goes on, so it will still finish the phrase. It may have been paused before.
+            keptWords += Words(unfinishedWords ?? "").texts
             keepUnfinishedWords()
         }
         show(unfinished: "")
@@ -252,8 +252,10 @@ public final class VoiceSession {
         feedback = Feedback(kind: .info, message: "Listening again.")
     }
 
-    public func stopListening() {
+    /// Puts `unfinishedText` into the document, unless nothing may change anymore because it is closing.
+    public func stopListening(isClosing: Bool = false) {
         listening?.cancel()
+        if isClosing { show(unfinished: "") }
         finishListening()
     }
 
@@ -281,9 +283,19 @@ public final class VoiceSession {
     private func show(unfinished words: String) {
         guard !isPaused, unfinishedWords ?? "" != words else { return }
         unfinishedWords = words.isEmpty ? nil : words
+        showUnfinishedText(unfinishedText.map { writer.preview(reader.marks.text(from: $0)) })
+    }
+
+    /// Words that are only on screen so far, and are going to be text.
+    public var unfinishedText: String? {
+        guard mode == .dictation, let words = unfinishedWords else { return nil }
         // "Start commands" is not going to be text.
-        let isText = !words.isEmpty && mode == .dictation && VoiceControl.matching(words, in: mode, isAsking: false) == nil
-        showUnfinishedText(isText ? writer.preview(reader.marks.text(from: words)) : nil)
+        return VoiceControl.matching(words, in: mode, isAsking: false) == nil ? words : nil
+    }
+
+    /// The document with `unfinishedText` in it, to save everything that was said. Changes nothing.
+    public var documentOnScreen: RichDocument {
+        unfinishedText.map { writer.document(with: reader.marks.text(from: $0)) } ?? editor.document
     }
 
     /// Writes what is on screen but not final yet, so that it does not get lost when speech stops.

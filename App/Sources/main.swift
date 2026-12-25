@@ -4,7 +4,7 @@ import EditorUI
 // AI apps start tbird this way. Then it is only a helper without windows, and never gets past this line.
 if CommandLine.arguments.contains(AssistantHelper.argument) { AssistantHelper.run() }
 
-let app = Application.shared
+let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 // The first controller created becomes the shared one.
 _ = DocumentController()
