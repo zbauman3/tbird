@@ -7,7 +7,6 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 - [ ] AI apps (ADR-0029):
   - Try it with Claude Desktop and Claude Code in daily use, and tune the descriptions of the tools
   - More tools: add and remove table rows and columns, set their sizes, undo, open a recent document, and export
-- [ ] Publish Laya 4.1 (ADR-0031). Until then, `fetch.sh` gets Laya 4, which gives the same answers in twice the time
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 - [ ] Work on the UI. What to change is still to be decided
 
