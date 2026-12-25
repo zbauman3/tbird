@@ -19,8 +19,10 @@ struct SpokenTextTests {
     }
 
     @Test func spokenWordsAreOnlyShown() {
+        let usual = view.markedTextAttributes?[.backgroundColor] as? NSColor
         controller.showSpeech(" how")
         controller.showSpeech(" how are you")
+        #expect(view.markedTextAttributes?[.backgroundColor] == nil, "The system would make it yellow while the window is not in front")
         #expect(view.string == "Dear Sam how are you")
         #expect(session.document.text == "Dear Sam")
         let color = view.textStorage?.attribute(.foregroundColor, at: 12, effectiveRange: nil) as? NSColor
@@ -35,6 +37,7 @@ struct SpokenTextTests {
         controller.showSpeech(nil)
         #expect(view.string == "Dear Sam")
         #expect(session.selection == 8..<8)
+        #expect(view.markedTextAttributes?[.backgroundColor] as? NSColor == usual, "Accents and Japanese input look as usual")
     }
 
     @Test func finishedWordsReplaceThem() {

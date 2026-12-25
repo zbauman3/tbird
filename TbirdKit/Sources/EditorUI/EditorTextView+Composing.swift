@@ -68,6 +68,9 @@ extension EditorTextView {
         guard composition == nil || composition?.isSpeech == true else { return }
         composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, isSpeech: true)
         isComposing = true
+        // The system adds a yellow background while the window is not in front. Speech goes on there too.
+        if usualMarkedTextAttributes == nil { usualMarkedTextAttributes = .some(markedTextAttributes) }
+        markedTextAttributes = [.foregroundColor: NSColor.secondaryLabelColor]
         super.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         // The system uses the color and the underline of normal composing, whatever the text has.
         textStorage?.addAttributes([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0], range: markedRange())
@@ -115,6 +118,10 @@ extension EditorTextView {
         isUnmarking = false
         isComposing = false
         composition = nil
+        if let usual = usualMarkedTextAttributes {
+            markedTextAttributes = usual
+            usualMarkedTextAttributes = nil
+        }
         restoreText(range)
 
         let old = (string as NSString).substring(with: NSRange(range))

@@ -216,6 +216,8 @@ final class EditorTextView: NSTextView {
 
     /// EditorTextView+Composing
     var composition: Composition?
+    /// How the system draws unfinished text, kept while speech has its own look.
+    var usualMarkedTextAttributes: [NSAttributedString.Key: Any]??
     var isUnmarking = false
     /// EditorTextView+Spelling
     var isTypingText = false
