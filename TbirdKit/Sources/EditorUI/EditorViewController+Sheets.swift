@@ -142,7 +142,7 @@ extension EditorViewController {
         }
     }
 
-    private var selectedParagraphFormat: ParagraphFormat { session.selectedParagraphs[0].paragraph.format }
+    private var selectedParagraphFormat: ParagraphFormat { session.firstParagraph.paragraph.format }
 
     /// Asks for a number in a sheet, then runs a command with it.
     private func askForNumber(

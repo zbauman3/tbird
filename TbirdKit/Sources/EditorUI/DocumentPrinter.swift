@@ -50,8 +50,7 @@ private final class PageView: NSTextView {
         appearance = NSAppearance(named: .aqua)
         isVerticallyResizable = true
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
-        let renderer = DocumentRenderer()
-        for block in renderer.blocks(of: document) { storage.append(renderer.render(block)) }
+        storage.append(DocumentRenderer().render(document))
         fit(width)
     }
 

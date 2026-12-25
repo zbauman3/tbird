@@ -27,7 +27,8 @@ final class EditorLayoutManager: NSLayoutManager {
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage else { return }
-        let text = storage.string as NSString
+        // Unlike `string`, this makes no copy.
+        let text = storage.mutableString
         let characters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
         storage.enumerateAttribute(.listMarker, in: characters) { value, range, _ in
             guard let box = value as? MarkerBox else { return }

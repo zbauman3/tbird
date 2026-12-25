@@ -79,8 +79,12 @@ struct TypingAssistant {
         return fixed == word ? [] : [.replace(range, fixed)]
     }
 
+    /// Making one takes far longer than using it, and this runs after every word.
+    private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
     private static func address(in word: String) -> String? {
-        let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        // Without one of these, nothing is an address.
+        guard word.utf8.contains(where: { ".:@/".utf8.contains($0) }) else { return nil }
         let whole = NSRange(location: 0, length: word.utf16.count)
         guard let match = detector?.firstMatch(in: word, range: whole), match.range == whole else { return nil }
         return LinkAddress.completed(word)

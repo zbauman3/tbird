@@ -9,6 +9,7 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
     private(set) var buttons: [(button: NSButton, command: EditorCommand)] = []
     private(set) var menus: [NSPopUpButton] = []
     private let weightMenu = NSPopUpButton()
+    private var shown: EditorSession.Moment?
 
     init(editor: EditorViewController) {
         self.editor = editor
@@ -77,8 +78,8 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
         showFormat()
     }
 
-    // The bar keeps itself up to date after each event, as a toolbar does. The session does not
-    // report everything that matters here, such as a style copied in another window.
+    // The bar looks for changes after each event, as a toolbar does. The session does not report
+    // everything that matters here, such as a style copied in another window.
 
     override func viewDidAppear() {
         super.viewDidAppear()
@@ -97,11 +98,13 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
         if let toolbar = (notification.object as? NSWindow)?.toolbar, isHidden == toolbar.isVisible {
             isHidden = !toolbar.isVisible
         }
-        if !isHidden { showFormat() }
+        // This happens with every movement of the mouse, so it has to cost nothing.
+        if !isHidden, session.moment != shown { showFormat() }
     }
 
     /// Updates the controls to match the selection.
     func showFormat() {
+        shown = session.moment
         for (button, command) in buttons {
             let isEnabled = session.canPerform(command), state: NSControl.StateValue = session.isActive(command) ? .on : .off
             if button.isEnabled != isEnabled { button.isEnabled = isEnabled }

@@ -28,7 +28,8 @@ final class EditorTextView: NSTextView {
         storage.addLayoutManager(layoutManager)
         layoutManager.addTextContainer(container)
         self.storage = storage
-        super.init(frame: .zero, textContainer: container)
+        // The usual size of a new window. With no width, every letter would get a line of its own at first.
+        super.init(frame: NSRect(x: 0, y: 0, width: 820, height: 620), textContainer: container)
         allowsUndo = false
         usesFindBar = true
         isIncrementalSearchingEnabled = true

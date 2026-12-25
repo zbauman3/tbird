@@ -20,9 +20,7 @@ public enum RichTextFile {
     // MARK: Writing
 
     static func data(for document: RichDocument) -> Data? {
-        let text = NSMutableAttributedString()
-        let renderer = DocumentRenderer()
-        for block in renderer.blocks(of: document) { text.append(renderer.render(block)) }
+        let text = NSMutableAttributedString(attributedString: DocumentRenderer().render(document))
         // Files have no dark mode, so colors are the ones from light mode.
         NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance { prepare(text) }
         return text.rtf(from: NSRange(location: 0, length: text.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
@@ -30,14 +28,20 @@ public enum RichTextFile {
 
     /// Replaces what only tbird understands with its standard form.
     private static func prepare(_ text: NSMutableAttributedString) {
+        var standIns: [NSFont: NSFont?] = [:]
         text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, range, _ in
             for key in [NSAttributedString.Key.foregroundColor, .backgroundColor] {
                 if let color = (attributes[key] as? NSColor)?.usingColorSpace(.sRGB) { text.addAttribute(key, value: color, range: range) }
             }
             // The system font cannot leave the Mac. Its stand-in has no semibold, and would look too light.
-            if let font = attributes[.font] as? NSFont, font.familyName?.hasPrefix(".") == true, font.documentWeight == .semibold,
-               let bold = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(.bold), size: font.pointSize) {
-                text.addAttribute(.font, value: bold, range: range)
+            if let font = attributes[.font] as? NSFont {
+                let standIn = standIns[font] ?? {
+                    let needsOne = font.familyName?.hasPrefix(".") == true && font.documentWeight == .semibold
+                    let new = needsOne ? NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(.bold), size: font.pointSize) : nil
+                    standIns[font] = .some(new)
+                    return new
+                }()
+                if let standIn { text.addAttribute(.font, value: standIn, range: range) }
             }
             if let offset = attributes[.baselineOffset] as? CGFloat, let font = attributes[.font] as? NSFont {
                 text.removeAttribute(.baselineOffset, range: range)

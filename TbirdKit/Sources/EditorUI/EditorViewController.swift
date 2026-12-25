@@ -5,14 +5,17 @@ import EditorCore
 public final class EditorViewController: NSViewController, NSMenuItemValidation {
     public let session: EditorSession
     let textView: EditorTextView
+    private let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 820, height: 620))
     private let renderer = DocumentRenderer()
-    private var shown: [DocumentRenderer.RenderedBlock] = []
+    private var shown: DrawnDocument?
 
     /// `clipboardFormats` are outside formats to paste and copy, besides rich and plain text.
     public init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
         self.session = session
         textView = EditorTextView(session: session, clipboardFormats: clipboardFormats)
         super.init(nibName: nil, bundle: nil)
+        // Before there is any text. Outside of a scroll view, all of a document counts as visible, and is laid out.
+        prepareScrollView()
         session.finishInput = { [weak textView] in textView?.finishInput(for: $0) }
         textView.restoreText = { [weak self] in self?.showDocument(checkingEverything: true) }
         showDocument(checkingEverything: true)
@@ -57,8 +60,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         fatalError("init(coder:) is not supported")
     }
 
-    public override func loadView() {
-        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 820, height: 620))
+    public override func loadView() { view = scrollView }
+
+    private func prepareScrollView() {
         scrollView.hasVerticalScroller = true
         scrollView.allowsMagnification = true
         scrollView.minMagnification = Self.zoomLevels.first!
@@ -66,7 +70,6 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         textView.frame = NSRect(origin: .zero, size: scrollView.contentSize)
         scrollView.documentView = textView
         NotificationCenter.default.addObserver(self, selector: #selector(rememberZoom), name: NSScrollView.didEndLiveMagnifyNotification, object: scrollView)
-        view = scrollView
     }
 
     public override func viewDidAppear() {
@@ -81,9 +84,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
     /// How large the document looks. This never changes the document itself.
     var zoom: CGFloat {
-        get { (view as? NSScrollView)?.magnification ?? 1 }
+        get { scrollView.magnification }
         set {
-            (view as? NSScrollView)?.magnification = newValue
+            scrollView.magnification = newValue
             textView.scrollRangeToVisible(textView.selectedRange())
             rememberZoom()
         }
@@ -100,7 +103,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     public override func viewWillAppear() {
         super.viewWillAppear()
         let saved = EditorSettings.store.double(forKey: Self.zoomSetting)
-        if saved > 0, zoom == 1 { (view as? NSScrollView)?.magnification = saved }
+        if saved > 0, zoom == 1 { scrollView.magnification = saved }
     }
 
     // MARK: Commands
@@ -140,28 +143,29 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     /// Updates only the blocks that changed.
     private func showDocument(checkingEverything: Bool = false) {
         guard let storage = textView.textStorage else { return }
-        let new = renderer.blocks(of: session.document)
-        let old = checkingEverything ? [] : shown
-        let prefix = zip(old, new).prefix { $0 == $1 }.count
-        let suffix = min(zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count, min(old.count, new.count) - prefix)
-        let start = old[..<prefix].reduce(0) { $0 + $1.length }
-        let end = storage.length - old.suffix(suffix).reduce(0) { $0 + $1.length }
-        let text = NSMutableAttributedString()
-        for block in new[prefix..<(new.count - suffix)] { text.append(renderer.render(block)) }
+        let new = DrawnDocument(session.document)
+        var changes = [(text: 0..<storage.length, blocks: new.document.blocks.indices)], changed: [NSRange] = []
+        if let shown, !checkingEverything {
+            changes = new.changes(since: shown).map { (shown.start(of: $0.old.lowerBound)..<shown.start(of: $0.old.upperBound), $0.new) }
+        }
 
         textView.isApplyingChange = true
         storage.beginEditing()
-        let changed = storage.update(NSRange(location: start, length: end - start), to: text)
+        // From the end, so that earlier ranges stay right.
+        for change in changes.reversed() {
+            guard let part = storage.update(NSRange(change.text), to: renderer.render(change.blocks, of: new)) else { continue }
+            changed.append(NSRange(location: new.start(of: change.blocks.lowerBound) + part.location, length: part.length))
+        }
         storage.endEditing()
         textView.isApplyingChange = false
         shown = new
         showSelection()
         textView.didChangeText()
-        if let changed, !checkingEverything { textView.recheckSpelling(around: changed) }
+        if !checkingEverything { textView.recheckSpelling(around: changed) }
     }
 
     private func showSelection() {
-        let item = session.selectedParagraphs[0]
+        let item = session.firstParagraph
         let range = NSRange(session.selection)
         let isLast = item.end == session.document.length
         let cell: CellFormat? = if case .cell(let block, let row, let column, _) = item.location {
@@ -194,7 +198,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             layoutManager.lastLineAttributes = nil
             return
         }
-        let attributes = renderer.typingAttributes(TextFormat(), in: last.format, cell: nil, marker: shown.last?.markers.last ?? nil)
+        let attributes = renderer.typingAttributes(TextFormat(), in: last.format, cell: nil, marker: shown?.markers.last ?? nil)
         layoutManager.lastLineMarker = attributes[.listMarker] as? MarkerBox
         layoutManager.lastLineFont = (typed ?? attributes)[.font] as? NSFont
         layoutManager.lastLineAttributes = typed == nil ? attributes.filter { $0.key != .listMarker } : nil
@@ -203,18 +207,17 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
 private extension NSTextStorage {
     /// Changes a range to match new text while touching as few characters as possible, so that
-    /// layout, scrolling, and spelling marks elsewhere are left alone. Returns where characters
-    /// changed, or `nil` if only their looks did.
+    /// layout, scrolling, and spelling marks elsewhere are left alone. Returns where characters of the
+    /// new text differ, or `nil` if only their looks did.
     func update(_ range: NSRange, to new: NSAttributedString) -> NSRange? {
-        let old = Array((string as NSString).substring(with: range).utf16), text = Array(new.string.utf16)
-        let prefix = zip(old, text).prefix { $0 == $1 }.count
-        let suffix = min(zip(old.reversed(), text.reversed()).prefix { $0 == $1 }.count, min(old.count, text.count) - prefix)
-        let isChanged = prefix + suffix < max(old.count, text.count)
+        let current = mutableString.substring(with: range), isChanged = !(current as NSString).isEqual(to: new.string)
+        var changed = NSRange(location: 0, length: 0)
         if isChanged {
-            replaceCharacters(
-                in: NSRange(location: range.location + prefix, length: old.count - prefix - suffix),
-                with: new.attributedSubstring(from: NSRange(location: prefix, length: text.count - prefix - suffix))
-            )
+            let old = Array(current.utf16), text = Array(new.string.utf16)
+            let prefix = zip(old, text).prefix { $0 == $1 }.count
+            let suffix = min(zip(old.reversed(), text.reversed()).prefix { $0 == $1 }.count, min(old.count, text.count) - prefix)
+            changed = NSRange(location: prefix, length: text.count - prefix - suffix)
+            replaceCharacters(in: NSRange(location: range.location + prefix, length: old.count - prefix - suffix), with: new.attributedSubstring(from: changed))
         }
         new.enumerateAttributes(in: NSRange(location: 0, length: new.length)) { attributes, part, _ in
             let target = NSRange(location: range.location + part.location, length: part.length)
@@ -222,6 +225,6 @@ private extension NSTextStorage {
             let current = self.attributes(at: target.location, longestEffectiveRange: &effective, in: target)
             if effective != target || !(current as NSDictionary).isEqual(to: attributes) { setAttributes(attributes, range: target) }
         }
-        return isChanged ? NSRange(location: range.location + prefix, length: text.count - prefix - suffix) : nil
+        return isChanged ? changed : nil
     }
 }

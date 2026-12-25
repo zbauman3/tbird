@@ -55,7 +55,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         let format = session.visibleFormat
         if fontBox.currentEditor() == nil { fontBox.stringValue = format.fontName ?? Self.systemFontName }
         if sizeBox.currentEditor() == nil { sizeBox.stringValue = (format.fontSize ?? 14).formatted() }
-        let style = session.selectedParagraphs[0].paragraph.format.style
+        let style = session.firstParagraph.paragraph.format.style
         styleMenu.selectItem(at: NamedStyle.allCases.firstIndex(of: style) ?? 0)
         for (index, toggle) in Self.toggles.enumerated() {
             toggleGroup?.setSelected(session.isOn(toggle.0), at: index)

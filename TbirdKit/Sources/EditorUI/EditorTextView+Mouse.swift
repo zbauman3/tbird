@@ -75,11 +75,10 @@ extension EditorTextView {
         let inside = NSPoint(x: point.x - origin.x, y: point.y - origin.y)
         let glyph = layoutManager.glyphIndex(for: inside, in: textContainer)
         let character = min(layoutManager.characterIndexForGlyph(at: glyph), storage.length - 1)
-        let block = session.document.paragraphs(touching: character..<character)[0].location.block
-        guard session.document.table(at: block) != nil else { return nil }
+        guard case .cell(let block, _, _, _) = session.document.paragraph(at: character).location else { return nil }
         // The nearest character can be in a neighboring cell, so compare the cells' own rectangles.
-        for item in session.document.paragraphs {
-            guard case .cell(block, let row, let column, 0) = item.location else { continue }
+        for item in session.document.paragraphs(ofBlock: block) {
+            guard case .cell(_, let row, let column, 0) = item.location else { continue }
             let style = storage.attribute(.paragraphStyle, at: item.start, effectiveRange: nil) as? NSParagraphStyle
             guard let textBlock = style?.textBlocks.first else { continue }
             let range = layoutManager.glyphRange(

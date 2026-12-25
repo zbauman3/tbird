@@ -78,6 +78,54 @@ private let noRange = NSRange(location: NSNotFound, length: 0)
     #expect(view.textLayoutManager == nil)
 }
 
+/// The view only draws what changed. The result has to look as if all of it had been drawn.
+@MainActor
+@Test func viewLooksLikeTheDocumentAfterRandomCommands() throws {
+    var state: UInt64 = 5
+    func random(_ limit: Int) -> Int {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Int((state >> 33) % UInt64(limit))
+    }
+    let lines = (0..<12).map { "Line \($0) with some words" }
+    let (session, view) = try editor(lines.joined(separator: "\n"))
+    let commands: [EditorCommand] = [
+        .insertText("x"), .insertText("a\nb"), .toggle(.bold), .toggleList(.numbered), .toggleList(.bulleted), .insertTable(rows: 2, columns: 2),
+        .insertParagraph, .delete(.backward, .word), .undo, .undo, .redo, .formatParagraphs(.alignment(.center)), .formatText(.fontSize(22)),
+        .replaceAll(FindQuery("with"), with: "without"), .replaceAll(FindQuery("some"), with: "so"), .formatParagraphs(.style(.heading2)),
+        .formatText(.link("https://example.com")), .insertTableRow(.after), .deleteTableRows, .formatCells(.background(DocumentColor(red: 1, green: 0, blue: 0))),
+    ]
+    for step in 0..<250 {
+        let a = random(session.document.length + 1), b = random(3) == 0 ? random(session.document.length + 1) : a
+        session.perform(.select(min(a, b)..<max(a, b)))
+        let command = commands[random(commands.count)]
+        session.perform(command)
+        let storage = try #require(view.textStorage), expected = DocumentRenderer().render(session.document)
+        try #require(storage.string == expected.string, "after \(command), step \(step)")
+        for (index, difference) in differences(storage, expected).enumerated() where index < 3 {
+            Issue.record("after \(command), step \(step): \(difference)")
+        }
+    }
+}
+
+/// Where two texts look different. Tables are new objects each time, so only what they look like counts.
+@MainActor
+private func differences(_ a: NSAttributedString, _ b: NSAttributedString) -> [String] {
+    func look(_ text: NSAttributedString, _ position: Int) -> [String: String] {
+        text.attributes(at: position, effectiveRange: nil).reduce(into: [:]) { result, item in
+            if let style = item.value as? NSParagraphStyle {
+                let cells = style.textBlocks.map { block in
+                    let cell = block as? NSTextTableBlock
+                    return "\(cell?.startingRow ?? -1) \(cell?.startingColumn ?? -1) \(cell?.table.numberOfColumns ?? -1) \(block.backgroundColor?.description ?? "")"
+                }
+                result[item.key.rawValue] = "\(style.alignment.rawValue) \(style.headIndent) \(style.firstLineHeadIndent) \(style.paragraphSpacing) \(style.lineHeightMultiple) \(cells)"
+            } else {
+                result[item.key.rawValue] = (item.value as? MarkerBox).map { "\($0.marker)" } ?? "\(item.value)"
+            }
+        }
+    }
+    return (0..<a.length).compactMap { look(a, $0) == look(b, $0) ? nil : "\($0): \(look(a, $0)) instead of \(look(b, $0))" }
+}
+
 @MainActor
 @Test func typingStaysFastInALongDocument() throws {
     let line = "A paragraph with enough words in it to look like ordinary writing in a long document."

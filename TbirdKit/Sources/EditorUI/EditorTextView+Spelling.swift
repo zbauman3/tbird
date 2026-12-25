@@ -13,11 +13,14 @@ extension EditorTextView {
         change()
     }
 
-    /// Checks the paragraphs of a change again, soon after the last change.
-    func recheckSpelling(around change: NSRange) {
-        guard !isTypingText, !isComposing, let layoutManager, isContinuousSpellCheckingEnabled || isGrammarCheckingEnabled else { return }
+    /// Checks the paragraphs of some changes again, soon after the last change.
+    func recheckSpelling(around changes: [NSRange]) {
+        guard !changes.isEmpty, !isTypingText, !isComposing, let layoutManager, isContinuousSpellCheckingEnabled || isGrammarCheckingEnabled else { return }
         // Marked in the text, so that the ranges stay right while more changes come in.
-        layoutManager.addTemporaryAttribute(.needsSpellingCheck, value: true, forCharacterRange: (string as NSString).paragraphRange(for: change))
+        let text = string as NSString
+        // Marking many places one by one takes far longer than checking what is between them.
+        let places = changes.count < 20 ? changes : [changes.dropFirst().reduce(changes[0]) { $0.union($1) }]
+        for change in places { layoutManager.addTemporaryAttribute(.needsSpellingCheck, value: true, forCharacterRange: text.paragraphRange(for: change)) }
         spellingCheck?.cancel()
         spellingCheck = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(200))
@@ -108,12 +111,12 @@ extension EditorTextView {
     }
 
     var textBeforeCursor: String {
-        let item = session.selectedParagraphs[0]
+        let item = session.firstParagraph
         return (item.paragraph.text as NSString).substring(to: max(session.selection.lowerBound - item.start, 0))
     }
 
     func apply(_ changes: [TypingAssistant.Change]) {
-        let start = session.selectedParagraphs[0].start
+        let start = session.firstParagraph.start
         for change in changes {
             switch change {
             case .replace(let range, let text):
