@@ -65,6 +65,8 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `DocumentTools`: the tools that let AI apps read and change open documents, and `FormatMerge`, which keeps what Markdown cannot show
 - `VoiceUI`: the microphone button, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
 
+- `Benchmark`: a command line program that measures the speed of everything above
+
 **Key rule:** menus, shortcuts, voice, and AI apps all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
 
 Large types are split by topic into files such as `EditorTextView+Clipboard.swift`. What several outside formats need, such as reading numbers and colors, is in `EditorCore/FormatValues.swift`.
@@ -82,14 +84,16 @@ tools/voice-model/fetch.sh
 Build the app:
 
 ```bash
-xcodebuild -project tbird.xcodeproj -scheme tbird -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
+xcodebuild -project tbird.xcodeproj -scheme tbird -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
 ```
 
 Run it:
 
 ```bash
-open build/Build/Products/Debug/tbird.app
+open build/Build/Products/Release/tbird.app
 ```
+
+This is a Release build, which is what people should use. Debug builds, such as those Xcode runs, are for finding problems: long documents feel slower in them.
 
 Run all module tests:
 
@@ -100,8 +104,16 @@ swift test --package-path TbirdKit
 Try the tools for AI apps without an AI app. Each line of input is one request:
 
 ```bash
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | build/Build/Products/Debug/tbird.app/Contents/MacOS/tbird --assistant-tools
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | build/Build/Products/Release/tbird.app/Contents/MacOS/tbird --assistant-tools
 ```
+
+Measure how long everything takes, from typing to the tools for AI apps, in a long made-up document. Do this before and after a change that could make something slower:
+
+```bash
+swift run -c release --package-path TbirdKit benchmark
+```
+
+The start of `TbirdKit/Sources/Benchmark/main.swift` lists its options, such as `only=type` and `1500` for the number of paragraphs.
 
 In Xcode, the `tbird` scheme builds, runs, and tests everything.
 

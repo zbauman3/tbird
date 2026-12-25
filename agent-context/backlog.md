@@ -7,6 +7,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 - [ ] AI apps (ADR-0029):
   - Try it with Claude Desktop and Claude Code in daily use, and tune the descriptions of the tools
   - More tools: add and remove table rows and columns, set their sizes, undo, open a recent document, and export
+- [ ] Faster answers from the voice model. A wording that is not listed takes about 0.3 seconds, because each of its 4 or 5 questions is padded to 384 tokens. A Core ML file can hold one network for several lengths that share their weights, which might halve this. It has to be converted and published again
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 - [ ] Work on the UI. What to change is still to be decided
 

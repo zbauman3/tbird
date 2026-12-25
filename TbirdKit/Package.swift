@@ -22,6 +22,7 @@ let package = Package(
         .library(name: "MCPServer", targets: ["MCPServer"]),
         .library(name: "DocumentTools", targets: ["DocumentTools"]),
         .executable(name: "voice-model", targets: ["VoiceModelTool"]),
+        .executable(name: "benchmark", targets: ["Benchmark"]),
     ],
     targets: [
         .target(name: "EditorCore"),
@@ -40,6 +41,10 @@ let package = Package(
         .target(name: "MCPServer"),
         .target(name: "DocumentTools", dependencies: ["EditorCore", "MCPServer"]),
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
+        .executableTarget(name: "Benchmark", dependencies: [
+            "EditorCore", "EditorUI", "WordFormat", "MarkdownFormat", "HTMLFormat", "DocumentTools", "MCPServer", "SpeechInput", "SpokenText", "VoiceCommands",
+            "LayaModel", "DiagnosticLog",
+        ], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
         .testTarget(name: "EditorUITests", dependencies: ["EditorUI", "EditorCore"]),
         .testTarget(name: "WordFormatTests", dependencies: ["WordFormat", "EditorCore"]),

@@ -9,13 +9,13 @@ Requires macOS 27.3 or later and Xcode 27.3 or later. Open `tbird.xcodeproj` in 
 Build the app:
 
 ```bash
-xcodebuild -project tbird.xcodeproj -scheme tbird -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
+xcodebuild -project tbird.xcodeproj -scheme tbird -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath build build
 ```
 
 Run it:
 
 ```bash
-open build/Build/Products/Debug/tbird.app
+open build/Build/Products/Release/tbird.app
 ```
 
 Run all module tests:

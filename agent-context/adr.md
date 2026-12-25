@@ -17,6 +17,25 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0030: Only redo what changed, and measure it
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** Most work was done again for the whole document after every keystroke, command, and mouse movement. That is not noticeable in a letter, but in a long document it is. People also ran Debug builds, where typing was ten times slower.
+
+**Decision:** A `RichDocument` stays a plain value, and anything worked out from it is either remembered with that version or limited to what changed:
+
+- Each version keeps the places of its paragraphs once they are asked for. Use `paragraph(at:)` and `firstParagraph` for one paragraph, not all of them.
+- `DrawnDocument` compares versions, and the text view only draws blocks that differ. The renderer keeps fonts and styles.
+- Undo steps only keep the blocks that differ from the next version.
+- `EditorSession.moment` tells whether anything happened, so that toolbars do not have to look.
+- Converting documents for AI apps happens in the background. If someone writes in the meantime, the edit starts again with the new text.
+
+The `Benchmark` program measures all of it, and the documented build is a Release build.
+
+**Consequences:** The time for a keystroke hardly depends on the length of the document. Undo steps have to be undone in order, which random tests check. New features should be added to the benchmark if they run often or go through the whole document.
+
 ## ADR-0029: Let AI apps use open documents through a local MCP server
 
 - **Date:** 2026-12-24
