@@ -106,6 +106,25 @@ final class Document: NSDocument {
         if let mode = (sender.representedObject as? String).flatMap(VoiceMode.init) { voice.mode = mode }
     }
 
+    /// Writes the words down that are only on screen so far, and calls `next` once they can be saved.
+    func stopListening(then next: @escaping () -> Void) {
+        let before = session.moment
+        voice.stopListening()
+        guard session.moment != before else { return next() }
+        // AppKit notices changes only after this event, and looks at the file first. Saving before that
+        // is done would leave the words out, or wait forever.
+        updateChangeCount(.changeDone)
+        performActivity(withSynchronousWaiting: false) { done in
+            done()
+            DispatchQueue.main.async(execute: next)
+        }
+    }
+
+    /// Runs before the last save.
+    override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        stopListening { super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo) }
+    }
+
     override func close() {
         voice.stopListening()
         super.close()
