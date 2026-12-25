@@ -78,5 +78,13 @@ import Testing
     #expect(session.document.linkRange(at: 12) == 10..<21)
     #expect(session.document.linkRange(at: 23) == nil)
     #expect(session.selection.lowerBound == session.document.length)
+    // The same thing at the same place, but this time nobody undid it.
+    session.perform(.select(6..<7))
+    view.deleteBackward(nil)
+    type("\"")
+    #expect(session.document.text == "I say \u{201C}Hi example.com now")
+    view.deleteBackward(nil)
+    type("\"")
+    #expect(session.document.text == "I say \u{201C}Hi example.com now")
     withExtendedLifetime(controller) {}
 }

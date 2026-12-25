@@ -222,6 +222,8 @@ final class EditorTextView: NSTextView {
     var spellingCheck: Task<Void, Never>?
     /// Where `checkMarkedParagraphs` waits for results.
     var checkedRanges: [NSRange] = []
-    /// The last word that was fixed. If it comes back, the user undid the fix, so it is kept.
-    var lastFix: (position: Int, original: String)?
+    /// The last word that was fixed, before the fix.
+    var lastFix: Fix?
+    /// What came back when the user undid a fix. It is left alone for as long as it is there.
+    var rejectedFix: Fix?
 }

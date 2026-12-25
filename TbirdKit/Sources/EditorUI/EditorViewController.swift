@@ -167,6 +167,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         shown = new
         showSelection()
         textView.didChangeText()
+        textView.noticeRejectedFix()
         if !isFirst, restored == nil { textView.recheckSpelling(around: changed) }
     }
 

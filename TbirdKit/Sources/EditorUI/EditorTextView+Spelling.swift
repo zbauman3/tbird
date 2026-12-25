@@ -115,6 +115,23 @@ extension EditorTextView {
         return (item.paragraph.text as NSString).substring(to: max(session.selection.lowerBound - item.start, 0))
     }
 
+    /// A word that was fixed while typing.
+    struct Fix: Equatable {
+        let position: Int, original: String
+
+        func isShown(in text: NSString) -> Bool {
+            let range = NSRange(location: position, length: original.utf16.count)
+            return NSMaxRange(range) <= text.length && text.substring(with: range) == original
+        }
+    }
+
+    /// Call this after every change to the text.
+    func noticeRejectedFix() {
+        guard lastFix != nil, let text = textStorage?.mutableString else { return }
+        if session.undoManager.isUndoing, let lastFix, lastFix.isShown(in: text) { rejectedFix = lastFix }
+        if rejectedFix?.isShown(in: text) == false { rejectedFix = nil }
+    }
+
     func apply(_ changes: [TypingAssistant.Change]) {
         let start = session.firstParagraph.start
         for change in changes {
@@ -122,9 +139,9 @@ extension EditorTextView {
             case .replace(let range, let text):
                 let range = range.lowerBound + start..<range.upperBound + start
                 let original = (string as NSString).substring(with: NSRange(range))
-                if let lastFix, lastFix == (range.lowerBound, original) { continue }
-                guard session.document.linkRange(at: range.lowerBound + 1) == nil else { continue }
-                lastFix = (range.lowerBound, original)
+                let fix = Fix(position: range.lowerBound, original: original)
+                guard fix != rejectedFix, session.document.linkRange(at: range.lowerBound + 1) == nil else { continue }
+                lastFix = fix
                 session.perform(.replaceText([TextReplacement(range, with: text)]))
             case .link(let range, let address):
                 let range = range.lowerBound + start..<range.upperBound + start
