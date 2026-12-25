@@ -20,6 +20,15 @@ extension EditorSession {
         return first ?? TextFormat()
     }
 
+    /// The format of the selection's last character, without its link.
+    public var formatAtSelectionEnd: TextFormat {
+        let item = document.paragraph(at: selection.upperBound), offset = selection.upperBound - item.start
+        guard !selection.isEmpty, offset > 0 else { return directFormat }
+        var format = item.paragraph.textFormat(at: offset - 1)
+        format.link = nil
+        return format
+    }
+
     /// The format as it appears, including the paragraph style.
     public var visibleFormat: TextFormat {
         directFormat.filled(from: firstParagraph.paragraph.format.style.textFormat)

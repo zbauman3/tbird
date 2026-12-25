@@ -63,6 +63,8 @@ public enum EditorCommand: Hashable, Sendable {
     // Formatting
     case toggle(TextToggle)
     case formatText(TextFormatChange)
+    /// Sets the whole look of the next typed text, whatever is beside the cursor. Needs a cursor, not a selection.
+    case formatTyping(TextFormat)
     /// Formats many places in one pass, without moving the cursor. Each one gets all changes, in this order.
     case formatPlaces([Range<Int>], [FormatChange])
     /// Makes text larger or smaller by a number of points, keeping differences between sizes.
@@ -126,7 +128,7 @@ extension EditorCommand {
             }
         case .formatText(.clear): "Clear Formatting"
         case .formatText(.link): "Link"
-        case .formatText, .formatPlaces: "Text Formatting"
+        case .formatText, .formatTyping, .formatPlaces: "Text Formatting"
         case .changeFontSize(let points): points > 0 ? "Bigger" : "Smaller"
         case .copyFormat: "Copy Style"
         case .pasteFormat: "Paste Style"

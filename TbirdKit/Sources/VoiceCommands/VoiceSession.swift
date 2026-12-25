@@ -96,7 +96,7 @@ public final class VoiceSession {
             interrupt()
             if oldValue == .dictation { keepUnfinishedWords() }
             // The text was selected to change it, not to replace it.
-            if mode == .dictation, lastChange == editor.moment { editor.perform(.collapseSelection(.forward)) }
+            if mode == .dictation, let lastChange, lastChange.moment == editor.moment { goOn(after: lastChange) }
             writer.startOver()
             show(unfinished: "")
             recognitionChanged(recognition, isRunningControl)
@@ -153,9 +153,15 @@ public final class VoiceSession {
     /// Unfinished words that were written when voice was paused. Their phrase can still arrive.
     @ObservationIgnored private var keptWords: [String] = []
     @ObservationIgnored private var isRunningControl = false
-    /// When a command last changed something, such as making the selection bold. Any other moment means
-    /// that something else happened since.
-    @ObservationIgnored private var lastChange: EditorSession.Moment?
+    /// What commands changed last, such as making the selection bold.
+    private struct Change {
+        /// Any other moment means that something else happened since.
+        var moment: EditorSession.Moment
+        /// What was selected, and how its end looked before the first of these commands.
+        var selection: Range<Int>
+        var look: TextFormat
+    }
+    @ObservationIgnored private var lastChange: Change?
     /// Counts what ends a command that is still being understood: a pause, a new mode, or stopping.
     @ObservationIgnored private var interruptions = 0
 
@@ -445,18 +451,49 @@ public final class VoiceSession {
         lastReadings = readings
         let steps = readings.flatMap(\.steps)
         var refusal: String?
+        // More changes to the same text count as one.
+        var change = lastChange?.moment == editor.moment ? lastChange : nil
+        lastChange = nil
         func performAll() {
-            for step in steps {
-                refusal = perform(step)
-                if refusal != nil { return }
+            for reading in readings {
+                for step in reading.steps {
+                    if reading.path.first == "change", change?.selection != editor.selection {
+                        change = Change(moment: editor.moment, selection: editor.selection, look: editor.formatAtSelectionEnd)
+                    }
+                    refusal = perform(step)
+                    if refusal != nil { return }
+                }
             }
         }
         // One phrase is one step to undo, unless it is about undoing itself.
         let isHistory = steps.contains { [.run(.undo), .run(.redo)].contains($0.once) }
         if isHistory { performAll() } else { editor.performAsOneStep(performAll) }
         if let refusal { return Feedback(kind: .refused, message: refusal) }
-        lastChange = readings.last?.path.first == "change" ? editor.moment : nil
+        if readings.last?.path.first == "change", var change {
+            change.moment = editor.moment
+            lastChange = change
+        }
         return Feedback(kind: .done, message: readings.map(\.summary).joined(separator: ", then "))
+    }
+
+    /// Puts the cursor after text that was changed. New words look as that text did before, so that only
+    /// the text itself is bold, for example.
+    private func goOn(after change: Change) {
+        guard !editor.selection.isEmpty else { return }
+        let isSameText = editor.selection == change.selection
+        let new = editor.formatAtSelectionEnd, paragraphs = editor.selectedParagraphs
+        let isWhole = paragraphs.first.map { $0.start >= editor.selection.lowerBound } == true
+            && paragraphs.last.map { $0.end <= editor.selection.upperBound } == true
+        editor.perform(.collapseSelection(.forward))
+        guard isSameText else { return }
+        // What was taken away does not come back.
+        var look = change.look.keeping(new)
+        if isWhole {
+            // A font for whole paragraphs is meant for the text that follows, too.
+            look.fontName = new.fontName
+            look.fontSize = new.fontSize
+        }
+        if look != new { editor.perform(.formatTyping(look)) }
     }
 
     /// Returns why the step did not apply, or `nil` if it worked.
@@ -508,4 +545,23 @@ extension VoiceStep {
 extension Reading {
     /// Always worth asking about, however sure the model is.
     var deletesDocument: Bool { path == ["change", "delete"] && details.target?.unit == .document }
+}
+
+extension TextFormat {
+    /// This format without what `other` does not have at all.
+    fileprivate func keeping(_ other: TextFormat) -> TextFormat {
+        var result = self
+        func keep(_ isOn: WritableKeyPath<TextFormat, Bool?>) {
+            if other[keyPath: isOn] != true { result[keyPath: isOn] = other[keyPath: isOn] }
+        }
+        for isOn in [\TextFormat.bold, \.italic, \.underline, \.strikethrough, \.smallCaps] { keep(isOn) }
+        if other.script == nil || other.script == .normal { result.script = other.script }
+        if other.fontName == nil { result.fontName = nil }
+        if other.fontSize == nil { result.fontSize = nil }
+        if other.fontWeight == nil { result.fontWeight = nil }
+        if other.color == nil { result.color = nil }
+        if other.highlight == nil { result.highlight = nil }
+        if other.letterSpacing == nil { result.letterSpacing = nil }
+        return result
+    }
 }

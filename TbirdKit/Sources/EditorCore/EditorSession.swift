@@ -104,6 +104,7 @@ public final class EditorSession {
             return !selection.isEmpty || deletingRemovesFormat(direction, unit)
                 || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
         case .changeCase: return !selection.isEmpty
+        case .formatTyping: return selection.isEmpty
         case .moveSelection(let target):
             return !selection.isEmpty && (target < selection.lowerBound || target > selection.upperBound)
         case .toggleChecked: return selectedParagraphs.contains { $0.paragraph.format.list?.kind == .checklist }
@@ -140,6 +141,7 @@ public final class EditorSession {
         case .moveToCell(let direction): moveToCell(direction)
         case .toggle(let toggle): format(toggle.change(to: !isOn(toggle)), named: command.title)
         case .formatText(let change): format(change, named: command.title)
+        case .formatTyping(let format): type(in: format)
         case .find(let query, let direction): find(query, direction)
         case .changeFontSize(let points): changeFontSize(by: points)
         case .copyFormat: copyFormat()
@@ -379,18 +381,18 @@ public final class EditorSession {
     public func performAsOneStep(named name: String? = nil, _ commands: () -> Void) {
         guard step == nil else { return commands() }
         finishInput?(.command)
-        let before = (document: document, selection: selection)
+        let before = (document: document, selection: selection, format: pendingFormat)
         step = (false, "")
         commands()
         let finished = step
         step = nil
         if let finished, finished.needsUndo, document != before.document {
-            registerUndo(to: before.document, before.selection, named: name ?? finished.name)
+            registerUndo(to: before.document, before.selection, before.format, named: name ?? finished.name)
         }
     }
 
     func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
-        let before = (document: document, selection: selection)
+        let before = (document: document, selection: selection, format: pendingFormat)
         // Work on a copy, so that a change can still read the session's current document.
         var changed = document
         var cursor = selection
@@ -411,13 +413,14 @@ public final class EditorSession {
         } else if step != nil {
             step = (true, name)
         } else {
-            registerUndo(to: before.document, before.selection, named: name)
+            registerUndo(to: before.document, before.selection, before.format, named: name)
         }
         isTyping = joinsTyping
         notify(.contentChanged)
     }
 
-    private func registerUndo(to document: RichDocument, _ selection: Range<Int>, named name: String) {
+    /// `format` is the one that was set for the next typed text, so that text typed after undoing gets it, too.
+    private func registerUndo(to document: RichDocument, _ selection: Range<Int>, _ format: TextFormat?, named name: String) {
         latestStep?.shorten(followedBy: document)
         let step = UndoStep(document)
         latestStep = step
@@ -428,19 +431,19 @@ public final class EditorSession {
         defer { undoManager.groupsByEvent = groupsByEvent }
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { session in
-            MainActor.assumeIsolated { session.restore(step.document(before: session.document), selection, named: name) }
+            MainActor.assumeIsolated { session.restore(step.document(before: session.document), selection, format, named: name) }
         }
         undoManager.setActionName(name)
         undoManager.endUndoGrouping()
     }
 
-    private func restore(_ document: RichDocument, _ selection: Range<Int>, named name: String) {
+    private func restore(_ document: RichDocument, _ selection: Range<Int>, _ format: TextFormat?, named name: String) {
         // Undo does not always come through `perform`. Text that is only on screen has to go first.
         finishInput?(.saving)
-        registerUndo(to: self.document, self.selection, named: name)
+        registerUndo(to: self.document, self.selection, pendingFormat, named: name)
         self.document = document
         self.selection = selection
-        pendingFormat = nil
+        pendingFormat = format
         isTyping = false
         notify(.contentChanged)
     }

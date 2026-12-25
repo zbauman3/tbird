@@ -56,9 +56,11 @@ private struct BrokenModel: DecisionModel {
     @Test(arguments: ["Italic dictate", "italic, then go to dictation mode", "make it italic and then switch to the dictation mode please", "italic dictation mode"])
     func commandsCanEndWithDictationMode(phrase: String) async {
         await say("select the last word", phrase)
-        #expect(editor.isOn(.italic) && voice.mode == .dictation)
+        #expect(voice.mode == .dictation)
         #expect(voice.feedback == .init(kind: .done, message: "Italic, then dictation"))
         #expect(voice.log.last?.mode == .command)
+        editor.perform(.select(20..<24))
+        #expect(editor.selectedText == "five" && editor.isOn(.italic))
     }
 
     @Test func dictationGoesOnAfterTextThatWasChanged() async {
@@ -70,6 +72,34 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five six seven eight.")
         await say("command mode", "select this paragraph", "heading 1", "dictation mode", "Nine.")
         #expect(editor.document.text == "One two. Three four five six seven eight. Nine.")
+    }
+
+    @Test func dictationGoesOnInTheLookFromBeforeTheChange() async {
+        func isOn(_ toggle: TextToggle, _ word: String) -> Bool {
+            let before = editor.selection
+            defer { editor.perform(.select(before)) }
+            let start = editor.document.text.range(of: word)!.lowerBound.utf16Offset(in: editor.document.text)
+            editor.perform(.select(start..<start + word.utf16.count))
+            return editor.isOn(toggle)
+        }
+        await say("select the last word", "bold", "italic", "dictation mode", "six")
+        #expect(isOn(.bold, "five") && isOn(.italic, "five"))
+        #expect(!isOn(.bold, "six") && !isOn(.italic, "six"))
+        await say("command mode", "bold the last word, then dictation mode", "seven")
+        #expect(isOn(.bold, "six") && !isOn(.bold, "seven"))
+        await say("command mode", "underline the last word, then dictation mode", "eight", "scratch that", "nine")
+        #expect(isOn(.underline, "seven") && !isOn(.underline, "nine"), "Also after taking words back")
+        await say("command mode", "select the last word", "bold", "dictation mode", "command mode", "select the last word", "unbold", "dictation mode", "ten")
+        #expect(!isOn(.bold, "nine") && !isOn(.bold, "ten"), "What was taken away stays away")
+        await say("command mode", "bold", "dictation mode", "eleven")
+        #expect(isOn(.bold, "eleven"), "Nothing was selected, so it is for the next words")
+    }
+
+    @Test func aFontForWholeParagraphsStays() async {
+        editor.perform(.selectAll)
+        await say("command mode", "bigger", "bold", "dictation mode")
+        #expect(editor.directFormat.fontSize != nil)
+        #expect(!editor.isOn(.bold))
     }
 
     /// As when typing. This is how to correct a word.
