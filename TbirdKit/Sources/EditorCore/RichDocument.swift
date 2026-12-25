@@ -1,3 +1,5 @@
+import Synchronization
+
 public enum Block: Hashable, Sendable {
     case paragraph(Paragraph)
     case table(Table)
@@ -53,7 +55,10 @@ public struct LocatedParagraph: Sendable {
 ///
 /// The last block is always a paragraph, so there is always somewhere to type after a table.
 public struct RichDocument: Hashable, Sendable {
-    public private(set) var blocks: [Block]
+    public private(set) var blocks: [Block] {
+        didSet { index = ParagraphIndex() }
+    }
+    private var index = ParagraphIndex()
 
     public init(_ blocks: [Block] = []) {
         self.blocks = blocks
@@ -64,45 +69,39 @@ public struct RichDocument: Hashable, Sendable {
         self.init(Self.paragraphs(from: text).map { .paragraph($0) })
     }
 
+    /// Copies that nobody changed are equal without a look at their content.
+    public static func == (a: RichDocument, b: RichDocument) -> Bool { a.index === b.index || a.blocks == b.blocks }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(blocks) }
+
     // MARK: Reading
 
-    public var paragraphs: [LocatedParagraph] {
-        var result: [LocatedParagraph] = []
-        var start = 0
-        func add(_ paragraph: Paragraph, _ location: ParagraphLocation) {
-            let length = paragraph.length
-            result.append(LocatedParagraph(paragraph: paragraph, location: location, start: start, length: length))
-            start += length + 1
-        }
-        for (block, content) in blocks.enumerated() {
-            switch content {
-            case .paragraph(let paragraph):
-                add(paragraph, .body(block: block))
-            case .table(let table):
-                for (row, cells) in table.rows.enumerated() {
-                    for (column, cell) in cells.enumerated() {
-                        for (index, paragraph) in cell.paragraphs.enumerated() {
-                            add(paragraph, .cell(block: block, row: row, column: column, index: index))
-                        }
-                    }
-                }
-            }
-        }
-        return result
-    }
+    /// Every paragraph with its position. Asking again is free until the document changes.
+    public var paragraphs: [LocatedParagraph] { index.paragraphs(of: blocks) }
 
     public var text: String { paragraphs.map(\.paragraph.text).joined(separator: "\n") }
     public var length: Int { paragraphs.last!.end }
 
     /// The format set directly on the text at a position, or before it at the end of a paragraph.
     func textFormat(at position: Int) -> TextFormat {
-        let item = paragraphs(touching: position..<position)[0]
-        let following = item.paragraph.runs(in: (position - item.start)..<item.length)
-        return (following.first ?? item.paragraph.runs.last)?.format ?? TextFormat()
+        let item = paragraph(at: position)
+        return item.paragraph.textFormat(at: position - item.start)
     }
 
     public func clamped(_ range: Range<Int>) -> Range<Int> {
         range.clamped(to: 0..<length)
+    }
+
+    /// The paragraph that a position is in.
+    public func paragraph(at position: Int) -> LocatedParagraph {
+        let all = paragraphs
+        return all[min(all.firstIndex { $0.end >= position }, all.count - 1)]
+    }
+
+    /// The paragraphs of one block, which are several in a table.
+    public func paragraphs(ofBlock block: Int) -> ArraySlice<LocatedParagraph> {
+        let all = paragraphs
+        return all[all.firstIndex { $0.location.block >= block }..<all.firstIndex { $0.location.block > block }]
     }
 
     /// The paragraphs a range touches. An empty range touches the paragraph it is in.
@@ -114,12 +113,7 @@ public struct RichDocument: Hashable, Sendable {
     public func paragraphs(touching ranges: [Range<Int>]) -> [(item: LocatedParagraph, range: Range<Int>)] {
         let all = paragraphs
         return ranges.flatMap { range in
-            var low = 0, high = all.count
-            while low < high {
-                let middle = (low + high) / 2
-                if all[middle].end < range.lowerBound { low = middle + 1 } else { high = middle }
-            }
-            var touched = all[low...].prefix { $0.start <= range.upperBound }
+            var touched = all[all.firstIndex { $0.end >= range.lowerBound }...].prefix { $0.start <= range.upperBound }
             // A selection that ends at the very start of a paragraph does not include that paragraph.
             if touched.count > 1, touched.last!.start == range.upperBound { touched.removeLast() }
             return touched.map { ($0, range) }
@@ -167,9 +161,8 @@ public struct RichDocument: Hashable, Sendable {
         case (.body(let block), .paragraph(var paragraph)):
             change(&paragraph)
             blocks[block] = .paragraph(paragraph)
-        case (.cell(let block, let row, let column, let index), .table(var table)):
-            change(&table.rows[row][column].paragraphs[index])
-            blocks[block] = .table(table)
+        case (.cell(let block, let row, let column, let index), .table):
+            updateTable(at: block) { change(&$0.rows[row][column].paragraphs[index]) }
         default:
             preconditionFailure("The location does not match the document")
         }
@@ -177,8 +170,48 @@ public struct RichDocument: Hashable, Sendable {
 
     mutating func updateTable(at block: Int, _ change: (inout Table) -> Void) {
         guard case .table(var table) = blocks[block] else { return }
+        // While the document has the table, too, changing one cell would copy all others.
+        blocks[block] = .paragraph(Paragraph())
         change(&table)
         blocks[block] = .table(table)
+    }
+
+    /// The stretch of blocks to replace, so that this document becomes the other one.
+    func difference(to other: RichDocument) -> BlockReplacement {
+        let new = other.blocks, shorter = min(blocks.count, new.count)
+        var start = 0, end = 0
+        while start < shorter, blocks[start] == new[start] { start += 1 }
+        while end < shorter - start, blocks[blocks.count - 1 - end] == new[new.count - 1 - end] { end += 1 }
+        return BlockReplacement(start..<blocks.count - end, with: Array(new[start..<new.count - end]))
+    }
+
+    mutating func apply(_ difference: BlockReplacement) {
+        blocks.replaceSubrange(difference.range, with: difference.blocks)
+    }
+
+    /// Puts a text in many places in one pass, each time with the look of what it replaces. The ranges
+    /// are in order, and do not overlap. `position` stays at the same place in the text.
+    mutating func replace(_ ranges: [Range<Int>], with text: String, keeping position: inout Int) {
+        let all = paragraphs, isPlain = !text.contains(where: \.isNewline), start = position
+        // From the end, so that what is before each range stays where it was.
+        for range in ranges.reversed() {
+            let item = all[all.lastIndex { $0.start <= range.lowerBound }], growth: Int
+            if isPlain, range.upperBound <= item.end {
+                let local = range.lowerBound - item.start..<range.upperBound - item.start
+                updateParagraph(at: item.location) { $0.replace(local, with: text) }
+                growth = text.utf16.count - range.count
+            } else {
+                let before = length
+                let lines = Self.paragraphs(from: text, format: item.paragraph.format, textFormat: textFormat(at: range.lowerBound))
+                replace(range, with: text.isEmpty ? [] : lines.map { .paragraph($0) })
+                growth = length - before
+            }
+            if range.upperBound <= start {
+                position += growth
+            } else if range.lowerBound < start {
+                position = range.lowerBound
+            }
+        }
     }
 
     /// The replacements have to go from the end of the document to its start, so that each range stays right.
@@ -236,10 +269,11 @@ public struct RichDocument: Hashable, Sendable {
         restoreEnding()
     }
 
-    mutating func transformRuns(in range: Range<Int>, _ change: (inout Run) -> Void) {
+    /// `change` also gets the style of the paragraph that the run is in.
+    mutating func transformRuns(in range: Range<Int>, _ change: (inout Run, NamedStyle) -> Void) {
         for item in paragraphs(touching: range) {
             let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
-            if !local.isEmpty { updateParagraph(at: item.location) { $0.transform(local, change) } }
+            if !local.isEmpty { updateParagraph(at: item.location) { $0.transform(local) { change(&$0, item.paragraph.format.style) } } }
         }
     }
 
@@ -251,8 +285,8 @@ public struct RichDocument: Hashable, Sendable {
     mutating func replace(_ range: Range<Int>, with content: [Block]) -> Int {
         let range = clamped(range)
         let all = paragraphs
-        let first = all.last { $0.start <= range.lowerBound }!
-        let last = all.last { $0.start <= range.upperBound }!
+        let first = all[all.lastIndex { $0.start <= range.lowerBound }]
+        let last = all[all.lastIndex { $0.start <= range.upperBound }]
 
         guard Self.shareContainer(first.location, last.location) else {
             for part in separateParts(of: range, from: first, to: last, in: all).reversed() where !part.isEmpty {
@@ -291,8 +325,8 @@ public struct RichDocument: Hashable, Sendable {
     @discardableResult
     mutating func replace(_ range: Range<Int>, withFormatted content: [Block]) -> Int {
         let range = clamped(range), all = paragraphs
-        let first = all.last { $0.start <= range.lowerBound }!
-        let last = all.last { $0.start <= range.upperBound }!
+        let first = all[all.lastIndex { $0.start <= range.lowerBound }]
+        let last = all[all.lastIndex { $0.start <= range.upperBound }]
         guard case .paragraph(let pasted) = content.first else { return replace(range, with: content) }
         let old = first.paragraph.format
         let isEmpty = range.lowerBound == first.start && range.upperBound == last.end
@@ -380,4 +414,63 @@ public struct RichDocument: Hashable, Sendable {
         if case .paragraph = blocks.last { return }
         blocks.append(.paragraph(Paragraph()))
     }
+}
+
+/// Where each paragraph of one version of a document is.
+///
+/// Nearly everything starts by looking up a position, often many times for one key, so this is worked
+/// out once, when somebody asks. Copies of a document share it until one of them changes.
+private final class ParagraphIndex: Sendable {
+    private let known = Mutex<[LocatedParagraph]?>(nil)
+
+    func paragraphs(of blocks: [Block]) -> [LocatedParagraph] {
+        known.withLock { known in
+            if let known { return known }
+            let found = Self.find(in: blocks)
+            known = found
+            return found
+        }
+    }
+
+    private static func find(in blocks: [Block]) -> [LocatedParagraph] {
+        var result: [LocatedParagraph] = []
+        result.reserveCapacity(blocks.count)
+        var start = 0
+        func add(_ paragraph: Paragraph, _ location: ParagraphLocation) {
+            let length = paragraph.length
+            result.append(LocatedParagraph(paragraph: paragraph, location: location, start: start, length: length))
+            start += length + 1
+        }
+        for (block, content) in blocks.enumerated() {
+            switch content {
+            case .paragraph(let paragraph):
+                add(paragraph, .body(block: block))
+            case .table(let table):
+                for (row, cells) in table.rows.enumerated() {
+                    for (column, cell) in cells.enumerated() {
+                        for (index, paragraph) in cell.paragraphs.enumerated() {
+                            add(paragraph, .cell(block: block, row: row, column: column, index: index))
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }
+}
+
+/// Quick searches in paragraphs that are in order, as in a document.
+extension [LocatedParagraph] {
+    /// The first one that fits. Every paragraph after it has to fit, too.
+    func firstIndex(_ fits: (LocatedParagraph) -> Bool) -> Int {
+        var low = 0, high = count
+        while low < high {
+            let middle = (low + high) / 2
+            if fits(self[middle]) { high = middle } else { low = middle + 1 }
+        }
+        return low
+    }
+
+    /// The last one that fits. Every paragraph before it has to fit, too, and at least the first one.
+    func lastIndex(_ fits: (LocatedParagraph) -> Bool) -> Int { firstIndex { !fits($0) } - 1 }
 }

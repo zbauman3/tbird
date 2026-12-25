@@ -28,11 +28,23 @@ public final class EditorSession {
 
     public let undoManager: UndoManager
     private var observers: [(Event) -> Void] = []
+    /// The step that undoing goes back to next, if nothing was undone since.
+    private weak var latestStep: UndoStep?
     private var isTyping = false
     /// Whether commands belong to one undo step right now, and whether any of them needs one.
     private var step: (needsUndo: Bool, name: String)?
     /// Shared by every open document.
-    private static var copiedFormat: (text: TextFormat, paragraph: ParagraphFormat)?
+    private static var copiedFormat: (text: TextFormat, paragraph: ParagraphFormat)? { didSet { copyCount += 1 } }
+    private static var copyCount = 0
+    private var eventCount = 0
+
+    /// Compare this to find out whether anything happened. While it stays equal, `isActive`, the
+    /// formats, and `canPerform` give the same answers, except for undoing and redoing.
+    public struct Moment: Hashable, Sendable {
+        fileprivate let events: Int, copies: Int
+    }
+
+    public var moment: Moment { Moment(events: eventCount, copies: Self.copyCount) }
 
     public init(document: RichDocument = RichDocument(), undoManager: UndoManager = UndoManager()) {
         self.document = document
@@ -61,6 +73,10 @@ public final class EditorSession {
         isTyping = false
     }
 
+    /// Puts text that is still being entered into the document, as each command does. Call this before
+    /// working out a change from the document's content.
+    public func finishTyping() { finishInput?(.command) }
+
     // MARK: Describing the selection
 
     public var selectedText: String {
@@ -75,30 +91,39 @@ public final class EditorSession {
     /// It includes only what was set directly, not what comes from the paragraph style.
     public var directFormat: TextFormat {
         if selection.isEmpty { return pendingFormat ?? inheritedFormat }
-        return selectedRuns.first?.0.format ?? TextFormat()
+        var first: TextFormat?
+        _ = hasSelectedText { format, _ in
+            first = format
+            return true
+        }
+        return first ?? TextFormat()
     }
 
     /// The format as it appears, including the paragraph style.
     public var visibleFormat: TextFormat {
-        directFormat.filled(from: selectedParagraphs[0].paragraph.format.style.textFormat)
+        directFormat.filled(from: firstParagraph.paragraph.format.style.textFormat)
     }
 
     public func isOn(_ toggle: TextToggle) -> Bool {
         if selection.isEmpty { return toggle.isOn(in: visibleFormat) }
-        let runs = selectedRuns
-        return !runs.isEmpty && runs.allSatisfy { toggle.isOn(in: $0.0.format.filled(from: $0.1.textFormat)) }
+        var hasText = false
+        let hasOther = hasSelectedText { format, style in
+            hasText = true
+            return !toggle.isOn(in: format.filled(from: style.textFormat))
+        }
+        return hasText && !hasOther
     }
 
     /// The address of the link the selection starts in.
     public var selectedLink: String? {
         if !selection.isEmpty, let link = directFormat.link { return link }
         guard let range = document.linkRange(at: selection.lowerBound) else { return nil }
-        let item = document.paragraphs(touching: range)[0]
-        return item.paragraph.runs(in: (range.lowerBound - item.start)..<item.length).first?.format.link
+        return document.textFormat(at: range.lowerBound).link
     }
 
     /// The table cells the selection touches, or `nil` when it is not inside one table.
     public var selectedCells: (block: Int, rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
+        guard firstParagraph.location.isInTable else { return nil }
         var block: Int?, rows: [Int] = [], columns: [Int] = []
         for item in selectedParagraphs {
             guard case .cell(let itemBlock, let row, let column, _) = item.location, block ?? itemBlock == itemBlock else { return nil }
@@ -110,19 +135,25 @@ public final class EditorSession {
         return (block, rows.min()!...rows.max()!, columns.min()!...columns.max()!)
     }
 
-    private var selectedRuns: [(Run, NamedStyle)] {
-        selectedParagraphs.flatMap { item in
+    /// The paragraph that the selection starts in. Much faster than asking for all of them.
+    public var firstParagraph: LocatedParagraph { document.paragraph(at: selection.lowerBound) }
+
+    /// Whether any selected text has a format that fits. Goes through them in order, and stops at the first.
+    private func hasSelectedText(where fits: (TextFormat, NamedStyle) -> Bool) -> Bool {
+        let paragraphs = document.paragraphs
+        for item in paragraphs[paragraphs.firstIndex { $0.end >= selection.lowerBound }...] where !selection.isEmpty {
+            if item.start >= selection.upperBound { break }
             let local = max(selection.lowerBound - item.start, 0)..<max(min(selection.upperBound, item.end) - item.start, 0)
-            return item.paragraph.runs(in: local).map { ($0, item.paragraph.format.style) }
+            if item.paragraph.hasText(in: local, where: { fits($0, item.paragraph.format.style) }) { return true }
         }
+        return false
     }
 
     /// Typed text looks like the text before the cursor, except that links do not grow at their end.
     private var inheritedFormat: TextFormat {
-        let item = document.paragraphs(touching: selection.lowerBound..<selection.lowerBound)[0]
-        let offset = selection.lowerBound - item.start
-        let after = offset < item.length ? item.paragraph.runs(in: offset..<item.length).first?.format : nil
-        var format = offset > 0 ? item.paragraph.runs(in: 0..<offset).last!.format : after ?? TextFormat()
+        let item = firstParagraph, offset = selection.lowerBound - item.start
+        let after = offset < item.length ? item.paragraph.textFormat(at: offset) : nil
+        var format = offset > 0 ? item.paragraph.textFormat(at: offset - 1) : after ?? TextFormat()
         if format.link != after?.link || offset == 0 { format.link = nil }
         return format
     }
@@ -144,7 +175,7 @@ public final class EditorSession {
         case .insertPlainText(let text, _, _): return !text.isEmpty
         case .formatParagraphs(.checked): return canPerform(.toggleChecked)
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
-        case .find(let query, _), .replaceAll(let query, _): return !document.matches(for: query).isEmpty
+        case .find(let query, _), .replaceAll(let query, _): return document.match(for: query, .forward, of: 0..<0) != nil
         case .setLink(let address):
             return address.map { LinkAddress.completed($0) != nil } ?? (selectedLink != nil)
         case .addLink(let address, _): return LinkAddress.completed(address) != nil
@@ -195,7 +226,7 @@ public final class EditorSession {
         case .copyFormat:
             var text = directFormat
             text.link = nil
-            Self.copiedFormat = (text, selectedParagraphs[0].paragraph.format)
+            Self.copiedFormat = (text, firstParagraph.paragraph.format)
         case .pasteFormat: pasteFormat()
         default: edit(command)
         }
@@ -205,13 +236,15 @@ public final class EditorSession {
     /// Whether the selection already looks the way a command would make it. Menus show this as a
     /// checkmark.
     public func isActive(_ command: EditorCommand) -> Bool {
-        let paragraphs = selectedParagraphs.map(\.paragraph.format)
+        var paragraphs: some Collection<ParagraphFormat> { selectedParagraphs.lazy.map(\.paragraph.format) }
         switch command {
         case .toggle(let toggle): return isOn(toggle)
         case .formatText(let change):
-            var format = directFormat
+            guard change != .clear else { return false }
+            let old = directFormat
+            var format = old
             change.apply(to: &format)
-            return change != .clear && format == directFormat
+            return format == old
         case .formatParagraphs(let change):
             if case .indent = change { return false }
             return paragraphs.allSatisfy { format in
@@ -258,7 +291,7 @@ public final class EditorSession {
             notify(.selectionChanged)
         } else {
             commit(named: name) { document, _ in
-                document.transformRuns(in: selection) { change.apply(to: &$0.format) }
+                document.transformRuns(in: selection) { run, _ in change.apply(to: &run.format) }
             }
         }
     }
@@ -269,12 +302,9 @@ public final class EditorSession {
             return
         }
         commit(named: "Font Size") { document, _ in
-            for item in selectedParagraphs {
-                let base = item.paragraph.format.style.textFormat.fontSize ?? 14
-                let part = max(item.start, selection.lowerBound)..<max(item.start, min(item.end, selection.upperBound))
-                document.transformRuns(in: part) {
-                    TextFormatChange.fontSize(($0.format.fontSize ?? base) + points).apply(to: &$0.format)
-                }
+            document.transformRuns(in: selection) { run, style in
+                let size = run.format.fontSize ?? style.textFormat.fontSize ?? 14
+                TextFormatChange.fontSize(size + points).apply(to: &run.format)
             }
         }
     }
@@ -286,7 +316,7 @@ public final class EditorSession {
         let coversParagraphs = selection.isEmpty || selection.lowerBound <= items[0].start && selection.upperBound >= items.last!.end
         commit(named: "Paste Style") { document, _ in
             let range = selection.isEmpty ? items[0].range : selection
-            document.transformRuns(in: range) { run in
+            document.transformRuns(in: range) { run, _ in
                 let link = run.format.link
                 run.format = copied.text
                 run.format.link = link
@@ -332,7 +362,7 @@ public final class EditorSession {
             }
         case .replaceText(let range, let text):
             let range = document.clamped(range)
-            let item = document.paragraphs(touching: range)[0]
+            let item = document.paragraph(at: range.lowerBound)
             let format = document.textFormat(at: range.lowerBound)
             let content = text.isEmpty ? [] : RichDocument.paragraphs(from: text, format: item.paragraph.format, textFormat: format)
             commit(named: command.title) { document, cursor in
@@ -366,26 +396,15 @@ public final class EditorSession {
         case .replaceAll(let query, let text):
             let matches = document.matches(for: query)
             commit(named: command.title) { document, cursor in
-                // The cursor stays at the same place in the text.
                 var position = selection.lowerBound
-                for range in matches.reversed() {
-                    let before = document.length
-                    let format = document.paragraphs(touching: range)[0].paragraph.format
-                    let content = RichDocument.paragraphs(from: text, format: format, textFormat: document.textFormat(at: range.lowerBound))
-                    document.replace(range, with: text.isEmpty ? [] : content.map { .paragraph($0) })
-                    if range.upperBound <= selection.lowerBound {
-                        position += document.length - before
-                    } else if range.lowerBound < selection.lowerBound {
-                        position = range.lowerBound
-                    }
-                }
-                cursor = Range(at: min(position, document.length))
+                document.replace(matches, with: text, keeping: &position)
+                cursor = Range(at: position)
             }
         case .setLink(let address): setLink(address.flatMap(LinkAddress.completed))
         case .addLink(let address, let range):
             let range = document.clamped(range)
             let link = LinkAddress.completed(address)
-            commit(named: command.title) { document, _ in document.transformRuns(in: range) { $0.format.link = link } }
+            commit(named: command.title) { document, _ in document.transformRuns(in: range) { run, _ in run.format.link = link } }
         case .formatPlaces(let places, let changes):
             commit(named: command.title) { document, _ in document.format(places.map(document.clamped), changes) }
         case .linkToHeading(let position): link(toHeadingAt: position)
@@ -410,6 +429,7 @@ public final class EditorSession {
 
     /// A copied heading does not take over the links to the original.
     private func removingUsedAnchors(from content: [Block]) -> [Block] {
+        guard RichDocument(content).paragraphs.contains(where: { $0.paragraph.format.anchor != nil }) else { return content }
         let staying = document.paragraphs.filter { selection.isEmpty || $0.start < selection.lowerBound || $0.end > selection.upperBound }
         let used = Set(staying.compactMap(\.paragraph.format.anchor))
         return content.map { block in
@@ -423,12 +443,11 @@ public final class EditorSession {
 
     /// Text that looks like the selection, or like what would be typed at the cursor.
     private func paragraphsMatchingSelection(from text: String) -> [Paragraph] {
-        let format = selection.isEmpty ? directFormat : selectedRuns.first?.0.format ?? TextFormat()
-        return RichDocument.paragraphs(from: text, format: selectedParagraphs[0].paragraph.format, textFormat: format)
+        RichDocument.paragraphs(from: text, format: firstParagraph.paragraph.format, textFormat: directFormat)
     }
 
     private func insertParagraph() {
-        let item = selectedParagraphs[0]
+        let item = firstParagraph
         var format = item.paragraph.format
         // Return on an empty list item leaves the list, one level at a time.
         if selection.isEmpty, item.length == 0, format.list != nil {
@@ -466,7 +485,7 @@ public final class EditorSession {
     private static func add(_ spaces: (before: String, after: String), around cursor: inout Range<Int>, startingAt start: Int, in document: inout RichDocument) {
         // The end first, so that the start stays right.
         for (space, position) in [(spaces.after, cursor.upperBound), (spaces.before, start)] where !space.isEmpty {
-            let format = document.paragraphs(touching: position..<position)[0].paragraph.format
+            let format = document.paragraph(at: position).paragraph.format
             let content = RichDocument.paragraphs(from: space, format: format, textFormat: document.textFormat(at: position))
             document.replace(position..<position, with: content.map { .paragraph($0) })
             cursor = Range(at: cursor.upperBound + space.utf16.count)
@@ -475,7 +494,7 @@ public final class EditorSession {
 
     /// Deleting backward at the start of a list item or indented paragraph removes that first.
     private func deletingRemovesFormat(_ direction: Direction, _ unit: TextUnit) -> Bool {
-        let item = selectedParagraphs[0], format = item.paragraph.format
+        let item = firstParagraph, format = item.paragraph.format
         return selection.isEmpty && direction == .backward && unit == .character && selection.lowerBound == item.start
             && (format.list != nil || format.indent > 0)
     }
@@ -574,9 +593,12 @@ public final class EditorSession {
     }
 
     private func registerUndo(to document: RichDocument, _ selection: Range<Int>, named name: String) {
+        latestStep?.shorten(followedBy: document)
+        let step = UndoStep(document)
+        latestStep = step
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { session in
-            MainActor.assumeIsolated { session.restore(document, selection, named: name) }
+            MainActor.assumeIsolated { session.restore(step.document(before: session.document), selection, named: name) }
         }
         undoManager.setActionName(name)
         undoManager.endUndoGrouping()
@@ -594,7 +616,40 @@ public final class EditorSession {
     }
 
     private func notify(_ event: Event) {
+        eventCount += 1
         for observer in observers { observer(event) }
+    }
+}
+
+/// The document that an undo step goes back to.
+///
+/// The latest step keeps the whole document, because more typing can join it. When the next step
+/// starts, only the blocks that differ stay, so that a long history takes little memory.
+@MainActor
+private final class UndoStep {
+    private enum Content {
+        case all(RichDocument)
+        /// What to replace in the document that came after it.
+        case difference(BlockReplacement)
+    }
+
+    private var content: Content
+
+    init(_ document: RichDocument) { content = .all(document) }
+
+    func shorten(followedBy next: RichDocument) {
+        if case .all(let document) = content { content = .difference(next.difference(to: document)) }
+    }
+
+    /// Steps are undone in order, so the current document is always the one that came after this.
+    func document(before current: RichDocument) -> RichDocument {
+        switch content {
+        case .all(let document): return document
+        case .difference(let difference):
+            var document = current
+            document.apply(difference)
+            return document
+        }
     }
 }
 

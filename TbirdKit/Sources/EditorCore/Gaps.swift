@@ -2,13 +2,13 @@
 extension RichDocument {
     /// The character before a position, or `nil` at the start of a paragraph.
     public func character(before position: Int) -> Character? {
-        let paragraph = paragraphs(touching: position..<position)[0]
+        let paragraph = paragraph(at: position)
         return position > paragraph.start ? content(in: paragraph.start..<position).text.last : nil
     }
 
     /// The character after a position, or `nil` at the end of a paragraph.
     public func character(after position: Int) -> Character? {
-        let paragraph = paragraphs(touching: position..<position)[0]
+        let paragraph = paragraph(at: position)
         return position < paragraph.end ? content(in: position..<paragraph.end).text.first : nil
     }
 
@@ -48,7 +48,7 @@ extension RichDocument {
 
     /// Whether the next word is the first one of a paragraph or sentence.
     public func startsSentence(at position: Int) -> Bool {
-        let paragraph = paragraphs(touching: position..<position)[0]
+        let paragraph = paragraph(at: position)
         guard position > paragraph.start else { return true }
         return content(in: paragraph.start..<position).text.last { !$0.isWhitespace && !"“\"‘([".contains($0) }.map { ".!?".contains($0) } ?? true
     }

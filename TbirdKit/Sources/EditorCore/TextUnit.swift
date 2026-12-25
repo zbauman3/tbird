@@ -18,7 +18,7 @@ public struct TextNavigator {
 
     /// The unit around a position. Between two units, the one before the position is used.
     public func unit(_ unit: TextUnit, at position: Int) -> Range<Int> {
-        let paragraph = document.paragraphs(touching: position..<position)[0]
+        let paragraph = document.paragraph(at: position)
         switch unit {
         case .document: return 0..<document.length
         case .paragraph: return paragraph.range
@@ -36,7 +36,7 @@ public struct TextNavigator {
     public func neighbor(_ unit: TextUnit, _ direction: Direction, from position: Int) -> Range<Int> {
         let end = document.length
         if unit == .document { return direction == .backward ? 0..<position : position..<end }
-        let paragraph = document.paragraphs(touching: position..<position)[0]
+        let paragraph = document.paragraph(at: position)
         switch direction {
         case .backward:
             if position == paragraph.start {
@@ -90,12 +90,14 @@ public struct TextNavigator {
         var result: [Range<Int>] = []
         switch direction {
         case .backward:
-            for paragraph in paragraphs.reversed() where paragraph.start < position && result.count < count {
+            for paragraph in paragraphs[..<paragraphs.firstIndex { $0.start >= position }].reversed() {
+                if result.count >= count { break }
                 let found = units(unit, in: paragraph).filter { $0.upperBound <= position }
                 result = found.suffix(count - result.count) + result
             }
         case .forward:
-            for paragraph in paragraphs where paragraph.end > position && result.count < count {
+            for paragraph in paragraphs[paragraphs.firstIndex { $0.end > position }...] {
+                if result.count >= count { break }
                 let found = units(unit, in: paragraph).filter { $0.lowerBound >= position }
                 result += found.prefix(count - result.count)
             }

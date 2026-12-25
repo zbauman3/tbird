@@ -38,11 +38,6 @@ extension EditorSession {
     }
 
     func find(_ query: FindQuery, _ direction: Direction) {
-        let matches = document.matches(for: query)
-        let found = switch direction {
-        case .forward: matches.first { $0.lowerBound >= selection.upperBound } ?? matches.first
-        case .backward: matches.last { $0.upperBound <= selection.lowerBound } ?? matches.last
-        }
-        if let found { select(found) }
+        if let found = document.match(for: query, direction, of: selection) { select(found) }
     }
 }

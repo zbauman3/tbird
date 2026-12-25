@@ -36,6 +36,20 @@ extension RichDocument {
         return result
     }
 
+    /// The closest match on one side of a range, or else the farthest one on the other side.
+    func match(for query: FindQuery, _ direction: Direction, of range: Range<Int>) -> Range<Int>? {
+        guard !query.text.isEmpty else { return nil }
+        let text = text as NSString
+        var options: NSString.CompareOptions = query.matchesCase ? [] : [.caseInsensitive, .diacriticInsensitive]
+        if direction == .backward { options.insert(.backwards) }
+        let nearby = direction == .forward ? range.upperBound..<text.length : 0..<range.lowerBound
+        for part in [nearby, 0..<text.length] {
+            let found = text.range(of: query.text, options: options, range: NSRange(part))
+            if found.location != NSNotFound, found.length > 0 { return found.location..<NSMaxRange(found) }
+        }
+        return nil
+    }
+
     public var outline: [OutlineItem] {
         paragraphs.compactMap { item in
             let style = item.paragraph.format.style
@@ -54,7 +68,7 @@ extension RichDocument {
 
     /// The whole link around a position, even when its text has several formats.
     public func linkRange(at position: Int) -> Range<Int>? {
-        let item = paragraphs(touching: position..<position)[0]
+        let item = paragraph(at: position)
         var start = item.start
         var current: (link: String, range: Range<Int>)?
         for run in item.paragraph.runs {

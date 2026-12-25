@@ -383,6 +383,23 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "a cat, a cat")
     }
 
+    @Test func replacesAllAcrossLinesAndTables() {
+        let table = Block.table(Table(cells: [[Cell([Paragraph("cat")]), Cell([Paragraph("a cat"), Paragraph("cat cat")])]]))
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        let s = EditorSession(document: RichDocument([.paragraph(Paragraph("cat and cat")), table, .paragraph(Paragraph("the cat"))]), undoManager: undoManager)
+        let original = s.document, end = original.length
+        s.perform(.select(end..<end))
+        s.perform(.replaceAll(FindQuery("cat"), with: "big\ndog"))
+        #expect(s.document.text == original.text.replacing("cat", with: "big\ndog"))
+        #expect(s.document.blocks.count == 6)
+        #expect(s.selection == Range(at: s.document.length))
+        s.perform(.undo)
+        #expect(s.document == original)
+        s.perform(.replaceAll(FindQuery("cat"), with: ""))
+        #expect(s.document.text == original.text.replacing("cat", with: ""))
+    }
+
     @Test func replacingAllKeepsTheCursorInPlace() {
         let s = session("a cat, a cat end", 13..<13)
         s.perform(.replaceAll(FindQuery("cat"), with: "horse"))
@@ -423,6 +440,15 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         }
         #expect(LinkAddress.completed(" example.com/a ") == "https://example.com/a")
         #expect(LinkAddress.completed("http://example.com") == "http://example.com")
+    }
+
+    /// Swift takes "é" as one letter for the same text as "e" with an accent, but positions differ.
+    @Test func textIsOnlyTheSameIfItsPositionsAre() {
+        #expect(RichDocument(text: "caf\u{E9}") != RichDocument(text: "cafe\u{301}"))
+        let s = session("caf\u{E9} now", 0..<4)
+        s.perform(.insertText("cafe\u{301}"))
+        #expect(s.document.length == 9)
+        #expect(s.document.paragraph(at: 9).end == 9)
     }
 
     @Test func countsWords() {
@@ -538,6 +564,97 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
             for _ in 0..<steps { s.perform(.undo) }
             #expect(s.document == original)
         }
+    }
+
+    /// Undo steps only keep what differs, so each has to fit the document that is there when its turn comes.
+    @Test func undoAndRedoGoThroughEveryVersion() {
+        var generator = SeededGenerator(state: 11)
+        for _ in 0..<40 {
+            let s = withTable()
+            var versions = [s.document], current = 0
+            for _ in 0..<60 {
+                switch Int.random(in: 0..<10, using: &generator) {
+                case 0..<3 where current > 0:
+                    s.perform(.undo)
+                    current -= 1
+                case 3 where current < versions.count - 1:
+                    s.perform(.redo)
+                    current += 1
+                default:
+                    let a = Int.random(in: 0...s.document.length, using: &generator), b = Int.random(in: 0...s.document.length, using: &generator)
+                    // Otherwise, typing at the same place would join the step before.
+                    s.endTyping()
+                    s.perform(.select(min(a, b)..<max(a, b)))
+                    if Bool.random(using: &generator) {
+                        // Typing goes on in the same step.
+                        for letter in ["a", "b", "\n", "c"] { s.perform(.insertText(letter)) }
+                        s.endTyping()
+                        guard s.document != versions[current] else { continue }
+                        // A line break is its own step, so only the last version is known.
+                        for _ in 0..<4 where s.document != versions[current] { s.perform(.undo) }
+                        #expect(s.document == versions[current])
+                        versions = Array(versions[...current])
+                        continue
+                    }
+                    s.performAsOneStep {
+                        s.perform([.insertText("x\ny"), .toggle(.bold), .selectAll, .insertTable(rows: 1, columns: 1)].randomElement(using: &generator)!)
+                        s.perform([.insertText("z"), .toggleList(.bulleted), .delete(.backward, .word), .formatText(.fontSize(20))].randomElement(using: &generator)!)
+                    }
+                    guard s.document != versions[current] else { continue }
+                    versions = versions[...current] + [s.document]
+                    current += 1
+                }
+                #expect(s.document == versions[current])
+            }
+            while current > 0 {
+                s.perform(.undo)
+                current -= 1
+                #expect(s.document == versions[current])
+            }
+        }
+    }
+
+    @Test func positionsFitAfterEveryChange() {
+        let s = withTable()
+        func check() {
+            for position in 0...s.document.length {
+                #expect(s.document.paragraph(at: position).location == s.document.paragraphs.first { $0.end >= position }?.location)
+            }
+        }
+        check()
+        for command: EditorCommand in [.insertText("one\ntwo"), .insertTableRow(.after), .selectAll, .toggle(.bold), .undo, .undo, .insertParagraph] {
+            s.perform(command)
+            check()
+        }
+        for block in s.document.blocks.indices {
+            #expect(s.document.paragraphs(ofBlock: block).map(\.location) == s.document.paragraphs.map(\.location).filter { $0.block == block })
+        }
+    }
+}
+
+@MainActor
+@Suite struct WatchingTests {
+    @Test func aMomentLastsUntilSomethingHappens() {
+        let s = session("one two", 0..<3)
+        let moment = s.moment
+        _ = (s.isOn(.bold), s.canPerform(.copyFormat), s.directFormat)
+        s.perform(.select(0..<3))
+        #expect(s.moment == moment, "The same selection again is nothing new")
+        s.perform(.toggle(.bold))
+        #expect(s.moment != moment)
+        let bold = s.moment
+        s.perform(.select(4..<4))
+        #expect(s.moment != bold)
+        let cursor = s.moment
+        s.perform(.toggle(.italic))
+        #expect(s.moment != cursor, "The next typed text looks different")
+    }
+
+    @Test func copyingALookReachesOtherWindows() {
+        let s = session("one", 0..<3), other = session("two", 0..<3)
+        let moment = other.moment
+        s.perform(.copyFormat)
+        #expect(other.moment != moment, "Now it can be applied there")
     }
 }
 

@@ -9,12 +9,12 @@ extension EditorSession {
         commit(named: address == nil ? "Remove Link" : "Link") { document, cursor in
             prepare(&document)
             if let target {
-                document.transformRuns(in: target) { $0.format.link = address }
+                document.transformRuns(in: target) { run, _ in run.format.link = address }
             } else if let address {
                 var format = format
                 format.link = address
                 let title = headingTitle ?? address.replacingOccurrences(of: "mailto:", with: "")
-                let paragraph = document.paragraphs(touching: selection)[0].paragraph.format
+                let paragraph = document.paragraph(at: selection.lowerBound).paragraph.format
                 cursor = Range(at: document.replace(selection, with: [.paragraph(Paragraph([Run(title, format)], format: paragraph))]))
             }
         }
