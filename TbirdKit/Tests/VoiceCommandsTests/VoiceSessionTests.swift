@@ -1,6 +1,7 @@
 import Decisions
 import EditorCore
 import SpeechInput
+import SpokenText
 import Foundation
 import Testing
 @testable import VoiceCommands
@@ -483,4 +484,20 @@ private struct BrokenModel: DecisionModel {
         voice.stopListening()
         #expect(editor.document.text == "We ate again and again")
     }
+}
+
+/// An undo manager normally makes one step of all changes in one event, and several phrases can arrive in
+/// one. Punctuation that followed them once took back all of them, and only wrote the last one again.
+@MainActor
+@Test func latePunctuationKeepsPhrasesThatArrivedTogether() {
+    let editor = EditorSession(undoManager: UndoManager())
+    #expect(editor.undoManager.groupsByEvent)
+    let writer = DictationWriter(editor: editor)
+    for phrase in ["We ate.", "\n\n", "They slept.", "\n\n", "Then we left"] { writer.write(MarkList.standard.text(from: phrase)) }
+    writer.add(ending: ".")
+    #expect(editor.document.text == "We ate.\n\nThey slept.\n\nThen we left.")
+    editor.perform(.undo)
+    #expect(editor.document.text == "We ate.\n\nThey slept.\n\n", "Only the last phrase")
+    editor.perform(.redo)
+    #expect(editor.document.text == "We ate.\n\nThey slept.\n\nThen we left.")
 }

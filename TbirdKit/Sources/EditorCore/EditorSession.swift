@@ -421,6 +421,11 @@ public final class EditorSession {
         latestStep?.shorten(followedBy: document)
         let step = UndoStep(document)
         latestStep = step
+        // Otherwise, the undo manager makes one step of everything that happens in one event. Several spoken
+        // phrases can arrive in one, and undoing the last must not take back the others.
+        let groupsByEvent = undoManager.groupsByEvent
+        undoManager.groupsByEvent = false
+        defer { undoManager.groupsByEvent = groupsByEvent }
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { session in
             MainActor.assumeIsolated { session.restore(step.document(before: session.document), selection, named: name) }
