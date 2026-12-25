@@ -47,6 +47,9 @@ public enum EditorCommand: Hashable, Sendable {
     case delete(Direction, TextUnit, closingGap: Bool = false)
     /// Replaces text outside the selection, for spelling fixes and find and replace.
     case replaceText(Range<Int>, with: String)
+    /// Replaces whole blocks outside the selection, for changes made by other programs. The cursor
+    /// stays beside the same text.
+    case replaceBlocks(Range<Int>, with: [Block])
     /// Moves the selected content to another position, and keeps it selected.
     case moveSelection(to: Int)
     /// Selects the next or previous match, starting again from the other end if needed.
@@ -99,7 +102,7 @@ extension EditorCommand {
         case .insertText, .insertParagraph: "Typing"
         case .insertContent, .insertPlainText: "Paste"
         case .delete: "Delete"
-        case .replaceText: "Replace"
+        case .replaceText, .replaceBlocks: "Replace"
         case .moveSelection: "Move Text"
         case .find: "Find"
         case .replaceAll: "Replace All"

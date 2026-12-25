@@ -642,6 +642,22 @@ private struct SeededGenerator: RandomNumberGenerator {
         #expect(!s.perform(.move(.backward, .character, extending: false)))
     }
 
+    @Test func replacingBlocksKeepsTheCursorBesideItsText() {
+        let blocks = ["one", "two 👍", "three"].map { Block.paragraph(Paragraph($0)) }
+        // Text before, inside, and after the change.
+        for (selection, expected) in [(1..<2, 1..<2), (5..<6, 5..<6), (6..<10, 6..<11), (12..<14, 13..<15)] {
+            let s = session(blocks, selection)
+            s.perform(.replaceBlocks(1..<2, with: [.paragraph(Paragraph("two 👎x"))]))
+            #expect(s.document.text == "one\ntwo 👎x\nthree")
+            #expect(s.selection == expected)
+            s.perform(.undo)
+            #expect(s.selection == selection)
+        }
+        let s = session(blocks, 0..<0)
+        s.perform(.replaceBlocks(0..<99, with: [.table(Table(rows: 1, columns: 1))]))
+        #expect(s.document.blocks.count == 2, "Text can always follow a table")
+    }
+
     @Test func oneStepIsOneUndo() {
         let s = session([.paragraph(Paragraph("one"))], 3..<3)
         s.performAsOneStep(named: "Nothing") {}

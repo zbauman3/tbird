@@ -168,6 +168,11 @@ public struct RichDocument: Hashable, Sendable {
         blocks[block] = .table(table)
     }
 
+    mutating func replaceBlocks(_ range: Range<Int>, with content: [Block]) {
+        blocks.replaceSubrange(range.clamped(to: blocks.indices), with: content)
+        restoreEnding()
+    }
+
     mutating func removeBlock(at block: Int) {
         blocks.remove(at: block)
         restoreEnding()
