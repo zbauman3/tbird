@@ -7,7 +7,9 @@ final class DeveloperTools: NSObject, NSMenuItemValidation {
     static let shared = DeveloperTools()
 
     private let speechSimulator = SpeechSimulator {
-        guard let document = NSDocumentController.shared.currentDocument as? Document else { return nil }
+        // While a window without a document is in front, such as the debug log, the document behind it counts.
+        let front = NSDocumentController.shared.currentDocument ?? NSApp.orderedDocuments.first
+        guard let document = front as? Document else { return nil }
         return SpeechSimulator.Target(name: document.displayName, voice: document.voice, transcriber: document.transcriber)
     }
 
