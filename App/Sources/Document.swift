@@ -111,7 +111,11 @@ final class Document: NSDocument {
         super.close()
     }
 
-    private var baseName: String { (displayName as NSString).deletingPathExtension }
+    /// The name without ".tbird", which it only has if the Finder shows extensions. "Letter v1.2" stays whole.
+    private var baseName: String {
+        let name: String = displayName, ending = ".tbird"
+        return name.lowercased().hasSuffix(ending) ? String(name.dropLast(ending.count)) : name
+    }
 
     /// Saves a copy in the format the menu item stands for.
     @objc func exportCopy(_ sender: Any?) {
@@ -177,7 +181,7 @@ final class Document: NSDocument {
         case #selector(useVoiceMode(_:)):
             menuItem.state = menuItem.representedObject as? String == voice.mode.rawValue ? .on : .off
             return true
-        case #selector(pasteFromFormat(_:)): return NSPasteboard.general.string(forType: .string) != nil
+        case #selector(pasteFromFormat(_:)): return NSPasteboard.general.availableType(from: [.string]) != nil
         default: return super.validateMenuItem(menuItem)
         }
     }
