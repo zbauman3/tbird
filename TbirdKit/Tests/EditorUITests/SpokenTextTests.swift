@@ -40,6 +40,47 @@ struct SpokenTextTests {
         #expect(view.markedTextAttributes?[.backgroundColor] as? NSColor == usual, "Accents and Japanese input look as usual")
     }
 
+    /// Table cells came apart, and list markers went away, until the words were finished. The same goes for accents.
+    @Test(arguments: [true, false]) func staysInItsCellAndListItem(isSpeech: Bool) throws {
+        func expectSameLook(_ selection: Range<Int>, _ comment: Comment, sourceLocation: SourceLocation = #_sourceLocation) throws {
+            session.perform(.select(selection))
+            let storage = try #require(view.textStorage)
+            func look() -> (style: NSParagraphStyle?, hasMarker: Bool) {
+                let attributes = storage.attributes(at: selection.lowerBound, effectiveRange: nil)
+                return (attributes[.paragraphStyle] as? NSParagraphStyle, attributes[.listMarker] != nil)
+            }
+            let cell = selection.lowerBound < storage.length ? look().style?.textBlocks : []
+            let font = view.typingAttributes[.font] as? NSFont
+            if isSpeech {
+                controller.showSpeech("words")
+            } else {
+                view.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+            }
+            #expect(look().style?.textBlocks == cell, comment, sourceLocation: sourceLocation)
+            #expect(look().hasMarker == (cell?.isEmpty == true), comment, sourceLocation: sourceLocation)
+            #expect(storage.attribute(.font, at: selection.lowerBound, effectiveRange: nil) as? NSFont == font, comment, sourceLocation: sourceLocation)
+            if isSpeech { controller.showSpeech(nil) } else { view.setMarkedText("", selectedRange: NSRange(), replacementRange: NSRange(location: NSNotFound, length: 0)) }
+        }
+        session.perform(.toggleList(.bulleted))
+        try expectSameLook(0..<8, "All of the last list item")
+        try expectSameLook(0..<0, "The start of the last list item")
+        session.perform(.select(8..<8))
+        session.perform(.insertText("\n"))
+        try expectSameLook(9..<9, "An empty last list item")
+        try expectSameLook(0..<8, "All of another list item")
+
+        session.perform(.insertTable(rows: 2, columns: 2))
+        let start = session.selection.lowerBound
+        try expectSameLook(start..<start, "An empty cell")
+        session.perform(.insertText("abc"))
+        try expectSameLook(start..<start + 3, "All of a cell")
+        try expectSameLook(start..<start, "The start of a cell")
+        session.perform(.select(start..<start + 3))
+        session.perform(.formatParagraphs(.style(.heading1)))
+        try expectSameLook(start..<start + 3, "A heading in a cell")
+        try expectSameLook(start + 4..<start + 4, "Normal text after a heading")
+    }
+
     @Test func finishedWordsReplaceThem() {
         controller.showSpeech(" how are you")
         session.perform(.insertText(" How are you?"))

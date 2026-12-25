@@ -16,6 +16,8 @@ extension EditorTextView {
         var range: Range<Int>
         var text = ""
         var isSuggestion = false
+        /// The look of text typed at the cursor when this began.
+        var look: [NSAttributedString.Key: Any]
         /// Speech that is not finished. Like a suggestion, it goes away as soon as anything else happens.
         var isSpeech = false
     }
@@ -36,7 +38,7 @@ extension EditorTextView {
         if !isComposing, marked.length == 0, !replacesText || replacementRange.length == 0 { return }
 
         var current = composition ?? Composition(
-            range: replacesText ? replacementRange.location..<NSMaxRange(replacementRange) : session.selection
+            range: replacesText ? replacementRange.location..<NSMaxRange(replacementRange) : session.selection, look: typingAttributes
         )
         if marked.length == 0, current.isSuggestion { return unmarkText() }
         current.text = ""
@@ -50,7 +52,9 @@ extension EditorTextView {
         composition = current
         isComposing = true
         super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
-        if !hasMarkedText() {
+        if hasMarkedText() {
+            keepLook(current.look.filter { [.font, .baselineOffset].contains($0.key) })
+        } else {
             isComposing = false
             composition = nil
             restoreText(current.range)
@@ -66,15 +70,33 @@ extension EditorTextView {
         }
         // Someone may be typing an accent.
         guard composition == nil || composition?.isSpeech == true else { return }
-        composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, isSpeech: true)
+        let look = composition?.look ?? typingAttributes
+        composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, look: look, isSpeech: true)
         isComposing = true
         // The system adds a yellow background while the window is not in front. Speech goes on there too.
         if usualMarkedTextAttributes == nil { usualMarkedTextAttributes = .some(markedTextAttributes) }
         markedTextAttributes = [.foregroundColor: NSColor.secondaryLabelColor]
         super.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         // The system uses the color and the underline of normal composing, whatever the text has.
-        textStorage?.addAttributes([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0], range: markedRange())
+        textStorage?.setAttributes(look.merging([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0]) { $1 }, range: markedRange())
+        keepLook([:])
         scrollRangeToVisible(selectedRange())
+    }
+
+    /// The system can give unfinished text the look of the previous unfinished text, from anywhere in the
+    /// document. The paragraph would then leave its table cell or lose its list marker.
+    private func keepLook(_ textLook: [NSAttributedString.Key: Any]) {
+        guard let storage = textStorage, let look = composition?.look else { return }
+        let marked = markedRange(), text = storage.mutableString
+        storage.beginEditing()
+        storage.addAttributes(textLook, range: marked)
+        if let style = look[.paragraphStyle] { storage.addAttribute(.paragraphStyle, value: style, range: text.paragraphRange(for: marked)) }
+        // Later lines get a marker of their own once they are finished.
+        storage.removeAttribute(.listMarker, range: marked)
+        if let marker = look[.listMarker] {
+            storage.addAttribute(.listMarker, value: marker, range: text.paragraphRange(for: NSRange(location: marked.location, length: 0)))
+        }
+        storage.endEditing()
     }
 
     /// Keys such as the arrows act on the document, and not on words that are not in it.

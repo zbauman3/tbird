@@ -185,7 +185,15 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(range)
         }
-        let attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: cell, marker: nil)
+        let marker: ListMarker? = isLast ? shown?.markers.last ?? nil : nil
+        var attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: cell, marker: marker)
+        // Unfinished text looks like this too. It has to stay in its table cell and keep its list marker,
+        // which the line break at the end of the paragraph has.
+        if let storage = textView.textStorage, item.end < storage.length {
+            for key in [NSAttributedString.Key.paragraphStyle, .listMarker] {
+                attributes[key] = storage.attribute(key, at: item.end, effectiveRange: nil)
+            }
+        }
         textView.typingAttributes = attributes
         if let font = attributes[.font] as? NSFont, viewIfLoaded?.window?.isMainWindow == true {
             NSFontManager.shared.setSelectedFont(font, isMultiple: false)
