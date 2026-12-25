@@ -95,7 +95,7 @@ public final class VoiceSession {
             if oldValue == .dictation { keepUnfinishedWords() }
             writer.startOver()
             show(unfinished: "")
-            recognitionChanged(recognition)
+            recognitionChanged(recognition, isRunningControl)
         }
     }
     /// Whether phrases are taken in, from anywhere.
@@ -104,7 +104,7 @@ public final class VoiceSession {
     /// Voice still listens, but only for "resume listening". Everything else is dropped right away: it
     /// is not shown, kept, or logged.
     public private(set) var isPaused = false {
-        didSet { if isPaused != oldValue { recognitionChanged(recognition) } }
+        didSet { if isPaused != oldValue { recognitionChanged(recognition, isRunningControl) } }
     }
     /// The mode whose way of recognizing speech fits best. While paused, that is always dictation: the one
     /// for commands ends phrases early, and "resume listening" lost its start after other talk.
@@ -129,8 +129,8 @@ public final class VoiceSession {
 
     /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`.
     @ObservationIgnored public var showUnfinishedText: (String?) -> Void = { _ in }
-    /// Called when `recognition` may have changed, also by voice.
-    @ObservationIgnored public var recognitionChanged: (VoiceMode) -> Void = { _ in }
+    /// Called when `recognition` may have changed, and with whether a phrase asked for it.
+    @ObservationIgnored public var recognitionChanged: (_ recognition: VoiceMode, _ isSpoken: Bool) -> Void = { _, _ in }
 
     /// Called with everything worth writing down, to find out later what went wrong.
     @ObservationIgnored public var report: (Event) -> Void = { _ in }
@@ -145,6 +145,7 @@ public final class VoiceSession {
     @ObservationIgnored private let writer: DictationWriter
     /// Unfinished words that were written when voice was paused. Their phrase can still arrive.
     @ObservationIgnored private var keptWords: [String] = []
+    @ObservationIgnored private var isRunningControl = false
     /// Counts what ends a command that is still being understood: a pause, a new mode, or stopping.
     @ObservationIgnored private var interruptions = 0
 
@@ -355,6 +356,8 @@ public final class VoiceSession {
     }
 
     private func run(_ control: VoiceControl, phrase: String, count: Int) -> Feedback {
+        isRunningControl = true
+        defer { isRunningControl = false }
         let waiting = pending
         pending = nil
         switch control {

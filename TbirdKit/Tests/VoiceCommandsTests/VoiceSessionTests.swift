@@ -211,7 +211,7 @@ private struct BrokenModel: DecisionModel {
         var typed: AsyncThrowingStream<SpokenWords, any Error>.Continuation?, spoken: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor, source: { AsyncThrowingStream { typed = $0 } }, microphone: { AsyncThrowingStream { spoken = $0 } })
         var modes: [VoiceMode] = []
-        voice.recognitionChanged = { modes.append($0) }
+        voice.recognitionChanged = { mode, _ in modes.append(mode) }
         func wait(until isDone: () -> Bool) async throws {
             for _ in 0..<200 where !isDone() { try await Task.sleep(for: .milliseconds(10)) }
             #expect(isDone())
@@ -389,7 +389,7 @@ private struct BrokenModel: DecisionModel {
         voice.pause()
         #expect(voice.recognition == .dictation)
         var recognition: VoiceMode?
-        voice.recognitionChanged = { recognition = $0 }
+        voice.recognitionChanged = { mode, _ in recognition = mode }
         voice.stopListening()
         #expect(!voice.isPaused && recognition == .command)
     }

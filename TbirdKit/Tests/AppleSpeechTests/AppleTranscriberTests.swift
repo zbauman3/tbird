@@ -100,7 +100,7 @@ func styleCanChangeWhileListening() async throws {
             continue
         }
         phrases.append(phrase)
-        if ["start commands", "start command"].contains(plain(phrase)) { transcriber.style = .commands }
+        if ["start commands", "start command"].contains(plain(phrase)) { transcriber.change(to: .commands, isSpoken: true) }
         if plain(phrase) == "unbold" { break }
     }
     #expect(unfinished.contains("We had a wonderful"), "Words show up before the sentence ends")
@@ -151,4 +151,34 @@ func newParagraphsArriveWithOtherSentences() async throws {
         if case .phrase(let phrase) = words { text += phrase }
     }
     #expect(text.filter { $0.isNewline }.count == 3, "\(text)")
+}
+
+/// Ending a phrase early also ends a word that has just started. Another recognizer hears it again.
+@Test func halfHeardWordsAreTakenAway() {
+    func cut(_ item: Recognizer.Heard, after text: String, _ end: Double) -> String {
+        var item = item
+        let isCut = item.removeWords(after: .init(text: text, isFinal: false, end: end))
+        return item.text + (isCut ? "|" : "")
+    }
+    let scratch = heard(("scratch ", 1, 1.4), ("that", 1.4, 1.8), (".", 2.6, 2.6), (" or", 2.6, 2.8))
+    #expect(cut(scratch, after: "Scratch that", 2.7) == "scratch that.|", "It can start before the end that was reported")
+    #expect(cut(scratch, after: "scratch hat", 2.2) == "scratch that.|", "The words can still change")
+    #expect(cut(scratch, after: "scratch that or", 2.8) == "scratch that. or")
+    // Really sent for "dictation mode", and then "yesterday".
+    #expect(cut(heard(("dictation mode ", 0.81, 1.86), ("yesterday", 2.01, 2.7)), after: "Dictation mode", 2.16) == "dictation mode |")
+    #expect(cut(heard(("select ", 0, 0.4), ("last ", 0.4, 0.7), ("word", 0.7, 1.1)), after: "select last", 0.7) == "select last word", "It was only late")
+}
+
+/// Commands that follow each other quickly once lost their first word.
+@Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+func quickCommandsKeepTheirStart() async throws {
+    let file = try Recording.saying("select last word [[slnc 900]] bold [[slnc 900]] go to the end [[slnc 900]] undo [[slnc 1500]]")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var phrases: [String] = []
+    for try await words in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
+        guard case .phrase(let phrase) = words else { continue }
+        phrases.append(plain(phrase))
+        if phrases.count == 4 { break }
+    }
+    #expect(phrases == ["select last word", "bold", "go to the end", "undo"])
 }

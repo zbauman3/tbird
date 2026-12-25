@@ -41,19 +41,20 @@ public final class AppleTranscriber: Transcriber {
 
     private let audio: any AudioSource
     private let settings: Settings
-    private let currentStyle: Mutex<Style>
+    private let choice: Mutex<(style: Style, isSpoken: Bool)>
 
     public init(audio: any AudioSource = Microphone(), style: Style = .text, settings: Settings = Settings()) {
         self.audio = audio
         self.settings = settings
-        currentStyle = Mutex(style)
+        choice = Mutex((style, false))
     }
 
-    /// Can change at any time, also while transcribing.
-    public var style: Style {
-        get { currentStyle.withLock { $0 } }
-        set { currentStyle.withLock { $0 = newValue } }
-    }
+    public var style: Style { choice.withLock { $0.style } }
+
+    /// Can be called at any time, also while transcribing. `isSpoken` tells whether the phrase that just
+    /// arrived asked for it, as in "start commands", and then "undo". Then what was said after that phrase
+    /// already belongs to the new style. Otherwise, everything so far belongs to the old one.
+    public func change(to style: Style, isSpoken: Bool) { choice.withLock { $0 = (style, isSpoken) } }
 
     public func transcribe() -> AsyncThrowingStream<SpokenWords, any Error> {
         AsyncThrowingStream { continuation in
@@ -71,7 +72,7 @@ public final class AppleTranscriber: Transcriber {
 
     private func run(_ phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation) async throws {
         let settings = settings
-        // Loading a recognizer takes a moment, so there is always one ready for each style. Otherwise
+        // Loading a recognizer takes a moment, so there is always a new one ready for each style. Otherwise
         // the first words would pile up, and separate commands would run together.
         @Sendable func prepare(_ style: Style) -> Task<Recognizer, any Error> {
             Task { try await Recognizer(style: style, settings: settings, phrases: phrases) }
@@ -81,16 +82,13 @@ public final class AppleTranscriber: Transcriber {
         do {
             for recognizer in ready.values { _ = try await recognizer.value }
             for try await chunk in try await audio.record() {
-                let style = style
-                if recognizer?.style != style {
-                    let old = recognizer
-                    recognizer = try await ready[style]!.value
+                let (style, isSpoken) = choice.withLock { $0 }
+                if recognizer?.style != style || recognizer?.isDone == true {
+                    let old = recognizer, new = try await ready[style]!.value
+                    recognizer = new
+                    ready[style] = prepare(style)
                     if let old {
-                        // A phrase arrives up to a second after it was said. What followed it belongs
-                        // to the new style, as in "start commands", and then "undo". If the switch did
-                        // not come from a phrase, everything so far belongs to the old style.
-                        if old.hasJustDeliveredPhrase { for chunk in old.heardSinceLastPhrase { try recognizer?.hear(chunk) } }
-                        ready[old.style] = prepare(old.style)
+                        if old.style == style || isSpoken { for chunk in old.heardSinceLastWord { try new.hear(chunk) } }
                         await old.cancel()
                     }
                 }
@@ -99,6 +97,7 @@ public final class AppleTranscriber: Transcriber {
             try Task.checkCancellation()
             try await recognizer?.finish()
         } catch {
+            await recognizer?.cancel()
             await stop(ready)
             throw error
         }

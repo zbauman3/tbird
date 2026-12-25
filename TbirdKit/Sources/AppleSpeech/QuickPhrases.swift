@@ -24,8 +24,7 @@ struct QuickPhrases {
     func split(_ heard: Recognizer.Heard, atSilenceOf length: Double? = nil) -> [String] {
         var parts: [(text: String, end: Double, silence: Double, isBreak: Bool)] = []
         for word in heard.words {
-            // Punctuation that nobody said takes no time.
-            let isPunctuation = word.end - word.start < 0.05 && !word.text.contains { $0.isLetter || $0.isNumber || $0.isNewline }
+            let isPunctuation = word.isAddedPunctuation
             let isBreak = length != nil && word.text.allSatisfy(\.isWhitespace)
             if let last = parts.last, isPunctuation || !isBreak && !last.isBreak && word.start - last.end < Self.gap {
                 parts[parts.count - 1] = (last.text + word.text, isPunctuation ? last.end : word.end, last.silence, last.isBreak)
@@ -50,7 +49,7 @@ struct QuickPhrases {
         }
     }
 
-    private static func plain(_ text: String) -> String {
+    static func plain(_ text: String) -> String {
         text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.joined(separator: " ")
     }
 }
