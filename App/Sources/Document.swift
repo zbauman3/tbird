@@ -36,7 +36,7 @@ final class Document: NSDocument {
     override func makeWindowControllers() {
         let content = DocumentViewController(session: session, clipboardFormats: Formats.pasted)
         self.content = content
-        content.addBottomBar(VoiceViews.bar(for: voice))
+        content.addBottomBar(VoiceViews.bar(for: voice)) { [voice] in VoiceViews.needsBar(voice) }
         voice.runClipboardAction = { [weak editor = content.editor] action in
             guard let editor else { return false }
             return switch action {

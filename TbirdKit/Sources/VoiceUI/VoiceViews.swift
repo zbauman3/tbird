@@ -19,6 +19,9 @@ public enum VoiceViews {
     public static func bar(for voice: VoiceSession) -> NSSplitViewItemAccessoryViewController {
         VoiceBarController(voice: voice)
     }
+
+    /// Whether the bar has something to show. This is observable.
+    public static func needsBar(_ voice: VoiceSession) -> Bool { voice.isListening || voice.hasFailed }
 }
 
 private final class VoiceBarController: NSSplitViewItemAccessoryViewController {
@@ -27,8 +30,6 @@ private final class VoiceBarController: NSSplitViewItemAccessoryViewController {
     init(voice: VoiceSession) {
         self.voice = voice
         super.init(nibName: nil, bundle: nil)
-        isHidden = true
-        followListening()
     }
 
     @available(*, unavailable)
@@ -42,14 +43,5 @@ private final class VoiceBarController: NSSplitViewItemAccessoryViewController {
         host.sizingOptions = .minSize
         host.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view = host
-    }
-
-    private func followListening() {
-        withObservationTracking {
-            isHidden = !voice.isListening && !voice.hasFailed
-        } onChange: { [weak self] in
-            // This runs just before the change.
-            Task { @MainActor in self?.followListening() }
-        }
     }
 }
