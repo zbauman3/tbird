@@ -1,6 +1,9 @@
 import AppKit
 import EditorUI
 
+// AI apps start tbird this way. Then it is only a helper without windows, and never gets past this line.
+if CommandLine.arguments.contains(AssistantHelper.argument) { AssistantHelper.run() }
+
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 // The first controller created becomes the shared one.
@@ -9,9 +12,10 @@ let about = AboutPanel(build: Diagnostics.build) {
     ["Voice model: \(VoiceModels.shared.chosen.title)"]
 }
 MainMenu.install(
-    in: app, appName: "tbird", about: about, exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
+    in: app, appName: "tbird", about: about, appItems: [AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
     clipboardItems: Formats.clipboardItems(), voiceItems: VoiceMenu.items(),
     helpItems: [Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )
 AppAppearance.apply()
+AssistantAccess.shared.startIfAllowed()
 app.run()

@@ -16,19 +16,24 @@ final class DocumentController: NSDocumentController {
             if !imported.leftOut.isEmpty, !ImportScreen.confirm(imported.leftOut, fileName: url.lastPathComponent) {
                 return completionHandler(nil, false, CocoaError(.userCancelled))
             }
-            guard let document = try makeUntitledDocument(ofType: DocumentFile.typeIdentifier) as? Document else {
-                return completionHandler(nil, false, CocoaError(.fileReadUnknown))
-            }
-            document.load(imported.document, name: name)
-            addDocument(document)
-            if displayDocument {
-                document.makeWindowControllers()
-                document.showWindows()
-            }
+            let document = try create(imported.document, name: name, display: displayDocument)
             noteNewRecentDocumentURL(url)
             completionHandler(document, false, nil)
         } catch {
             completionHandler(nil, false, error)
         }
+    }
+
+    /// Opens a new, unsaved document with some content.
+    @discardableResult
+    func create(_ content: RichDocument, name: String, display: Bool = true) throws -> Document {
+        guard let document = try makeUntitledDocument(ofType: DocumentFile.typeIdentifier) as? Document else { throw CocoaError(.fileReadUnknown) }
+        document.load(content, name: name)
+        addDocument(document)
+        if display {
+            document.makeWindowControllers()
+            document.showWindows()
+        }
+        return document
     }
 }

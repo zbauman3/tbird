@@ -20,6 +20,9 @@ enum Formats {
     /// Formats that ordinary copy and paste understand, besides rich and plain text.
     static let pasted: [DocumentConverter] = [HTMLFile.converter]
 
+    /// The format AI apps read and write documents in.
+    static let assistant = MarkdownFile.converter
+
     /// The format to import a file with, or `nil` for tbird's own documents.
     static func importer(for url: URL) -> DocumentConverter? {
         let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType ?? UTType(filenameExtension: url.pathExtension)

@@ -1,0 +1,183 @@
+import EditorCore
+import Foundation
+import MarkdownFormat
+import MCPServer
+import Testing
+@testable import DocumentTools
+
+@MainActor
+private final class Library: DocumentLibrary {
+    var documents: [OpenDocument] = []
+
+    func create(named name: String, _ content: RichDocument) -> OpenDocument? {
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        let document = OpenDocument(id: "document-\(documents.count + 1)", name: name, session: EditorSession(document: content, undoManager: undoManager))
+        documents.insert(document, at: 0)
+        return document
+    }
+}
+
+private func text(_ change: (inout TextFormat) -> Void) -> TextFormat {
+    var format = TextFormat()
+    change(&format)
+    return format
+}
+
+private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (inout ParagraphFormat) -> Void = { _ in }) -> Block {
+    var format = ParagraphFormat(style: style)
+    change(&format)
+    return .paragraph(Paragraph(runs, format: format))
+}
+
+@MainActor
+@Suite struct DocumentToolsTests {
+    private let library = Library()
+    private let tools: DocumentTools
+    private let red = text { $0.color = DocumentColor(red: 1, green: 0, blue: 0); $0.fontName = "Georgia" }
+
+    init() { tools = DocumentTools(library: library, format: MarkdownFile.converter) }
+
+    private func open(_ blocks: Block...) -> EditorSession {
+        library.create(named: "Letter", RichDocument(blocks))!.session
+    }
+
+    private func edit(_ old: String, _ new: String, all: Bool = false) -> ToolResult {
+        tools.call(ToolCall("edit_document", ["document": "document-1", "old_text": .string(old), "new_text": .string(new), "replace_all": .bool(all)]))
+    }
+
+    private func rewrite(_ text: String) -> ToolResult {
+        tools.call(ToolCall("rewrite_document", ["document": "document-1", "text": .string(text)]))
+    }
+
+    @Test func everyToolIsAnswered() {
+        for tool in DocumentTools.tools(format: "Markdown") {
+            #expect(tools.call(ToolCall(tool.name)).texts.first?.contains("no tool") != true)
+        }
+        #expect(tools.call(ToolCall("nope")).isError)
+    }
+
+    @Test func readsDocumentsAndSelections() {
+        #expect(tools.call(ToolCall("list_documents")) == ToolResult("No documents are open."))
+        #expect(tools.call(ToolCall("read_document")).isError)
+        let session = open(paragraph(Run("Plan"), style: .heading1), paragraph(Run("One "), Run("two", text { $0.bold = true })))
+        #expect(tools.call(ToolCall("list_documents")).texts == ["document-1: Letter (3 words, in front)"])
+        #expect(tools.call(ToolCall("read_document")).texts == ["document-1 (Letter).", "# Plan\n\nOne **two**\n"])
+        #expect(tools.call(ToolCall("read_document", ["first_line": 3, "line_count": 1])).texts.last == "One **two**")
+        #expect(tools.call(ToolCall("read_document", ["first_line": 30])).isError)
+        session.perform(.select(9..<12))
+        #expect(tools.call(ToolCall("read_selection")).texts.last == "**two**\n")
+        session.perform(.select(6..<6))
+        #expect(tools.call(ToolCall("read_selection")).texts.last == "One **two**\n")
+        #expect(tools.call(ToolCall("read_document", ["document": "document-9"])).isError)
+    }
+
+    @Test func editsKeepWhatMarkdownCannotShow() {
+        let session = open(
+            paragraph(Run("Dear Sam", red), style: .title) { $0.alignment = .center },
+            paragraph(),
+            paragraph(Run("  I like "), Run("green apples", red), Run(" a lot.")) { $0.lineSpacing = 2 }, paragraph(Run("Bye", red)))
+        let before = session.document
+        session.perform(.select(session.document.length..<session.document.length))
+        #expect(!edit("green", "**ripe**").isError)
+        var bold = red
+        bold.bold = true
+        #expect(session.document == RichDocument([
+            before.blocks[0], before.blocks[1],
+            paragraph(Run("  I like "), Run("ripe", bold), Run(" apples", red), Run(" a lot.")) { $0.lineSpacing = 2 }, before.blocks[3],
+        ]))
+        #expect(session.selection == session.document.length..<session.document.length, "The cursor stays with its text")
+        #expect(session.undoManager.undoActionName == "AI Edit")
+        session.perform(.undo)
+        #expect(session.document == before)
+        #expect(!session.canPerform(.undo), "One call is one step")
+    }
+
+    @Test func rewritingKeepsParagraphsThatStay() {
+        let session = open(paragraph(Run("First one here", red)), paragraph(), paragraph(Run("Second", red)), paragraph(Run("Third", red)))
+        let blocks = session.document.blocks
+        #expect(!rewrite("A new start\n\nFirst one there\n\nThird\n\nThe end").isError)
+        #expect(session.document.blocks == [paragraph(Run("A new start")), paragraph(Run("First one there", red)), paragraph(), blocks[3], paragraph(Run("The end"))])
+        #expect(rewrite("A new start\n\nFirst one there\n\nThird\n\nThe end").texts[0].hasPrefix("Nothing changed"))
+        #expect(!rewrite("").isError)
+        #expect(session.document.text.trimmingCharacters(in: .newlines) == "")
+        #expect(!rewrite("Again").isError)
+        #expect(session.document == RichDocument(text: "Again"))
+    }
+
+    @Test func tablesKeepTheirLook() {
+        var gray = CellFormat()
+        gray.background = DocumentColor(red: 0.5, green: 0.5, blue: 0.5)
+        let rows = [["Plant", "When"], ["Peas", "May"]].map { $0.map { Cell([Paragraph([Run($0, red)])], format: gray) } }
+        let session = open(.table(Table(cells: rows, columnWidths: [0.7, 0.3], rowHeights: [40, 20])), paragraph(Run("End")))
+        #expect(!edit("| Peas | May |", "| Peas | June |\n| Corn | July |").isError)
+        guard case .table(let table) = session.document.blocks[0] else { return #expect(Bool(false)) }
+        #expect(table.rows.map { $0.map { $0.paragraphs[0].text } } == [["Plant", "When"], ["Peas", "June"], ["Corn", "July"]])
+        #expect(table.rows[1][1].paragraphs[0].runs[0].format == red)
+        #expect(table.rows.joined().allSatisfy { $0.format == gray })
+        #expect(table.columnWidths[0] == 0.7 && table.rowHeights == [40, 20, 0])
+        #expect(table.rows[0][0].paragraphs[0].runs[0].format == red, "Markdown shows headings in bold, but they were not made bold")
+    }
+
+    @Test func listsAndChecksCanChange() {
+        let session = open(
+            paragraph(Run("Milk")) { $0.list = ListItem(.checklist, markerColor: DocumentColor(red: 1, green: 0, blue: 0)) },
+            paragraph(Run("Eggs")) { $0.list = ListItem(.checklist) })
+        #expect(!edit("- [ ] Milk", "- [x] Milk\n- [ ] Bread").isError)
+        let found = session.document.paragraphs.map(\.paragraph)
+        #expect(found.map(\.text) == ["Milk", "Bread", "Eggs"])
+        #expect(found.map { $0.format.list?.isChecked } == [true, false, false])
+        #expect(found[0].format.list?.markerColor != nil)
+    }
+
+    @Test func unclearEditsAreRefused() {
+        let session = open(paragraph(Run("one one")))
+        #expect(edit("two", "x").isError)
+        #expect(edit("one", "x").isError)
+        #expect(edit("", "x").isError)
+        #expect(tools.call(ToolCall("edit_document", ["old_text": "one one", "new_text": "x"])).isError, "Changes have to name the document")
+        #expect(session.document.text == "one one")
+        #expect(!edit("one", "x", all: true).isError)
+        #expect(session.document.text == "x x")
+    }
+
+    @Test func createsDocumentsAndSaysWhatIsMissing() {
+        let result = tools.call(ToolCall("create_document", ["name": "New", "text": "# Hi\n\n![cat](cat.png) there"]))
+        #expect(result.texts[0].contains("Images"))
+        #expect(library.documents[0].name == "New")
+        #expect(library.documents[0].session.document.paragraphs[0].paragraph.format.style == .heading1)
+    }
+
+    /// Whatever the document looks like, an edit in one place leaves the rest alone.
+    @Test func randomEditsOnlyChangeTheirPlace() throws {
+        struct Dice: RandomNumberGenerator {
+            var state: UInt64
+            mutating func next() -> UInt64 {
+                state = state &* 6364136223846793005 &+ 1442695040888963407
+                return state ^ (state >> 31)
+            }
+        }
+        for seed in 0..<300 {
+            var dice = Dice(state: UInt64(seed))
+            let words = ["one", "two.", "a*b", "[z]", "👍🏽", "1.", "# x", "it's", "~~"]
+            func sentence() -> [Run] {
+                (0..<Int.random(in: 0...4, using: &dice)).map { _ in
+                    Run(words.randomElement(using: &dice)! + " ", [TextFormat(), red, text { $0.bold = true }, text { $0.underline = true }].randomElement(using: &dice)!)
+                }
+            }
+            var blocks: [Block] = (0..<8).map { _ in
+                var format = ParagraphFormat(style: [.normal, .normal, .title, .heading2].randomElement(using: &dice)!)
+                if format.style == .normal { format.list = [nil, ListItem(.bulleted), ListItem(.numbered)].randomElement(using: &dice)! }
+                format.alignment = [nil, .center].randomElement(using: &dice)!
+                return .paragraph(Paragraph(sentence(), format: format))
+            }
+            let place = Int.random(in: 0..<8, using: &dice)
+            blocks[place] = paragraph(Run("The MARKER is ", red), Run("here", text { $0.italic = true })) { $0.spaceAfter = 9 }
+            library.documents = []
+            let session = library.create(named: "Random", RichDocument(blocks))!.session
+            #expect(!edit("MARKER", "SIGN").isError)
+            blocks[place] = paragraph(Run("The SIGN is ", red), Run("here", text { $0.italic = true })) { $0.spaceAfter = 9 }
+            #expect(session.document == RichDocument(blocks), "Seed \(seed)")
+        }
+    }
+}

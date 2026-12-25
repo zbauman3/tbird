@@ -4,7 +4,11 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 ## Future work
 
-- [ ] Run a local MCP server in the app, so AI tools on the Mac can work with tbird. This is for later. It should use the same `EditorCore` commands as menus, shortcuts, and voice.
+- [ ] AI apps (ADR-0029):
+  - Try it with Claude Desktop and Claude Code in daily use, and tune the descriptions of the tools
+  - More tools: change formatting that Markdown cannot show, undo, open a recent document, and export
+  - Set it up with one click, as an extension for Claude Desktop
+  - Show in the window when an AI app changes something
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 - [ ] Work on the UI. What to change is still to be decided
 

@@ -10,7 +10,7 @@ import VoiceUI
 /// A tbird document. `DocumentFile` defines the file format.
 @objc(Document)
 final class Document: NSDocument {
-    private lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
+    private(set) lazy var session = EditorSession(undoManager: undoManager ?? UndoManager())
 
     /// Phrases typed in Help > Developer Tools > Simulate Speech.
     let transcriber = TypedTranscriber()

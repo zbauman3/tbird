@@ -33,6 +33,27 @@
          <TestableReference skipped="NO">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="DecisionsTests" BuildableName="DecisionsTests" BlueprintName="DecisionsTests" ReferencedContainer="container:TbirdKit"/>
          </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="WordFormatTests" BuildableName="WordFormatTests" BlueprintName="WordFormatTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="MarkdownFormatTests" BuildableName="MarkdownFormatTests" BlueprintName="MarkdownFormatTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="HTMLFormatTests" BuildableName="HTMLFormatTests" BlueprintName="HTMLFormatTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="SpokenTextTests" BuildableName="SpokenTextTests" BlueprintName="SpokenTextTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="DiagnosticLogTests" BuildableName="DiagnosticLogTests" BlueprintName="DiagnosticLogTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="MCPServerTests" BuildableName="MCPServerTests" BlueprintName="MCPServerTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
+         <TestableReference skipped="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="DocumentToolsTests" BuildableName="DocumentToolsTests" BlueprintName="DocumentToolsTests" ReferencedContainer="container:TbirdKit"/>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB">

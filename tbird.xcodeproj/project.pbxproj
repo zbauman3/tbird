@@ -15,6 +15,8 @@
 		A1B1D0000000000000000038 /* LayaModel in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000028 /* LayaModel */; };
 		A1B1D0000000000000000039 /* AppleSpeech in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000029 /* AppleSpeech */; };
 		A1B1D0000000000000000048 /* DiagnosticLog in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000049 /* DiagnosticLog */; };
+		A1B1D0000000000000000050 /* MCPServer in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000052 /* MCPServer */; };
+		A1B1D0000000000000000051 /* DocumentTools in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000053 /* DocumentTools */; };
 		A1B1D0000000000000000045 /* VoiceModels in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000044 /* VoiceModels */; };
 		A1B1D0000000000000000032 /* WordFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000022 /* WordFormat */; };
 		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -73,6 +75,8 @@
 				A1B1D0000000000000000038 /* LayaModel in Frameworks */,
 				A1B1D0000000000000000039 /* AppleSpeech in Frameworks */,
 				A1B1D0000000000000000048 /* DiagnosticLog in Frameworks */,
+				A1B1D0000000000000000050 /* MCPServer in Frameworks */,
+				A1B1D0000000000000000051 /* DocumentTools in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -129,6 +133,8 @@
 				A1B1D0000000000000000028 /* LayaModel */,
 				A1B1D0000000000000000029 /* AppleSpeech */,
 				A1B1D0000000000000000049 /* DiagnosticLog */,
+				A1B1D0000000000000000052 /* MCPServer */,
+				A1B1D0000000000000000053 /* DocumentTools */,
 			);
 			productName = tbird;
 			productReference = A1B1D0000000000000000005;
@@ -295,6 +301,14 @@
 		A1B1D0000000000000000049 /* DiagnosticLog */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = DiagnosticLog;
+		};
+		A1B1D0000000000000000052 /* MCPServer */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MCPServer;
+		};
+		A1B1D0000000000000000053 /* DocumentTools */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DocumentTools;
 		};
 	};
 	rootObject = A1B1D0000000000000000001 /* Project object */;

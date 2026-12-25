@@ -8,12 +8,13 @@ public enum MainMenu {
 
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     ///
+    /// `appItems` go below the About item.
     /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
     /// File, and `clipboardItems` go below Paste. `helpItems` go in Help, and `developerItems` in
     /// Help > Developer Tools.
     /// `about` replaces the action of the About item.
     public static func install(
-        in app: NSApplication, appName: String, about: AboutPanel? = nil,
+        in app: NSApplication, appName: String, about: AboutPanel? = nil, appItems: [NSMenuItem] = [],
         exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
         voiceItems: [NSMenuItem] = [], helpItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
@@ -25,6 +26,7 @@ public enum MainMenu {
         let appMenu = NSMenu(appName, [
             aboutItem,
             .separator(),
+        ] + (appItems.isEmpty ? [] : appItems + [.separator()]) + [
             NSMenuItem(submenu: services),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),

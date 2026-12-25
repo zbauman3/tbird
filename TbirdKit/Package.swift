@@ -19,6 +19,8 @@ let package = Package(
         .library(name: "SpokenText", targets: ["SpokenText"]),
         .library(name: "VoiceCommands", targets: ["VoiceCommands"]),
         .library(name: "VoiceUI", targets: ["VoiceUI"]),
+        .library(name: "MCPServer", targets: ["MCPServer"]),
+        .library(name: "DocumentTools", targets: ["DocumentTools"]),
         .executable(name: "voice-model", targets: ["VoiceModelTool"]),
     ],
     targets: [
@@ -35,6 +37,8 @@ let package = Package(
         .target(name: "SpokenText", dependencies: ["Decisions"]),
         .target(name: "VoiceCommands", dependencies: ["EditorCore", "Decisions", "SpeechInput", "SpokenText"]),
         .target(name: "VoiceUI", dependencies: ["DiagnosticLog", "SpeechInput", "VoiceCommands"]),
+        .target(name: "MCPServer"),
+        .target(name: "DocumentTools", dependencies: ["EditorCore", "MCPServer"]),
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
         .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
         .testTarget(name: "EditorUITests", dependencies: ["EditorUI", "EditorCore"]),
@@ -48,6 +52,8 @@ let package = Package(
         .testTarget(name: "DiagnosticLogTests", dependencies: ["DiagnosticLog"]),
         .testTarget(name: "DecisionsTests", dependencies: ["Decisions"]),
         .testTarget(name: "LayaModelTests", dependencies: ["LayaModel", "Decisions"]),
+        .testTarget(name: "MCPServerTests", dependencies: ["MCPServer"]),
+        .testTarget(name: "DocumentToolsTests", dependencies: ["DocumentTools", "MCPServer", "EditorCore", "MarkdownFormat"]),
         .testTarget(name: "VoiceUITests", dependencies: ["VoiceUI", "VoiceCommands", "DiagnosticLog", "Decisions", "EditorCore", "SpeechInput"]),
     ],
     swiftLanguageModes: [.v6]

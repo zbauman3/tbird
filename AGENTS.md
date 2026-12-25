@@ -61,9 +61,11 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `LayaModel`: answers such questions with Laya, a small model that runs in the app
 - `SpokenText`: finds punctuation and white space that is said by name, such as "comma" and "new line". Knows nothing about tbird
 - `VoiceCommands`: the command tree, `VoiceSession`, which turns phrases into text or editing commands, and `DictationWriter`, which fits text to its surroundings
+- `MCPServer`: offers tools to AI apps with the Model Context Protocol, and carries calls from a helper process to the running app. Knows nothing about tbird
+- `DocumentTools`: the tools that let AI apps read and change open documents, and `FormatMerge`, which keeps what Markdown cannot show
 - `VoiceUI`: the microphone button, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
 
-**Key rule:** menus, shortcuts, and voice all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
+**Key rule:** menus, shortcuts, voice, and AI apps all trigger the same commands in `EditorCore`. Never implement an editing action separately for one input method.
 
 Large types are split by topic into files such as `EditorTextView+Clipboard.swift`. What several outside formats need, such as reading numbers and colors, is in `EditorCore/FormatValues.swift`.
 
@@ -93,6 +95,12 @@ Run all module tests:
 
 ```bash
 swift test --package-path TbirdKit
+```
+
+Try the tools for AI apps without an AI app. Each line of input is one request:
+
+```bash
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | build/Build/Products/Debug/tbird.app/Contents/MacOS/tbird --assistant-tools
 ```
 
 In Xcode, the `tbird` scheme builds, runs, and tests everything.

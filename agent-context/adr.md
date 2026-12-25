@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0029: Let AI apps use open documents through a local MCP server
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** Claude and other AI apps on the Mac should be able to read and change documents. Claude Desktop starts local servers itself and talks to them over standard input. A server started that way does not have the open documents.
+
+**Decision:** The app's own program doubles as the server when it is started with `--assistant-tools`. That helper speaks MCP, and passes each call to the running app through a socket in the app's container. Tools list, read, edit, rewrite, and create documents, and read the selection. Documents are exchanged as Markdown. `FormatMerge` compares the Markdown before and after an edit, so fonts, colors, and spacing stay where the text stays. It is off until the user turns it on in tbird > AI Access.
+
+**Consequences:** There is no network port and no password, and other apps cannot reach the socket. Only documents that are open can be used. Edits run as `EditorCore` commands, appear at once, and are one step to undo each. Text that an AI app reads leaves the Mac. New paragraphs come in with the plain look of their style. The setup contains the path of the app, so it has to be copied again when tbird moves. The server supports the MCP revision of 2026-07-28 and the older ones that start with `initialize`.
+
 ## ADR-0028: Keep a debug log on the Mac, and export it by hand
 
 - **Date:** 2026-12-24
