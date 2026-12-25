@@ -46,8 +46,12 @@ public actor LayaModel: DecisionModel {
     private let tokenizer: Tokenizer
     /// Questions repeat all the time, so their tokens are kept.
     private var prepared: [Question: PreparedQuestion] = [:]
+    /// People say the same things over and over, and the answer to the same question never changes.
+    private var known: [Asked: Decision] = [:]
+    private static let knownLimit = 2_000
 
     private struct PreparedQuestion { let tokens: [Int32], marks: [Int] }
+    private struct Asked: Hashable { let question: Question, text: String }
 
     public init(contentsOf folder: URL) async throws {
         settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: folder.appending(path: "settings.json")))
@@ -66,6 +70,15 @@ public actor LayaModel: DecisionModel {
     }
 
     public func decide(_ question: Question, about text: String) async throws -> Decision {
+        let asked = Asked(question: question, text: text)
+        if let decision = known[asked] { return decision }
+        let decision = try answer(question, about: text)
+        if known.count >= Self.knownLimit { known = [:] }
+        known[asked] = decision
+        return decision
+    }
+
+    private func answer(_ question: Question, about text: String) throws -> Decision {
         let (tokens, marks) = try input(question, text)
         guard let length = settings.lengths.first(where: { $0 >= tokens.count }) else { throw Failure.questionTooLong(question.id) }
         let scores = try scores(tokens, length: length)

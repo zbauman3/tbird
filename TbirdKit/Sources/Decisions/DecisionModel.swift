@@ -6,7 +6,7 @@
 /// The contract:
 /// - The answer is one of the question's choices, or `nil` if none of them fits.
 /// - `confidence` goes from 0 to 1. Whoever asks decides what is sure enough.
-/// - A question holds everything the model may use. Models keep nothing between questions.
+/// - A question holds everything the model may use. Earlier questions never change an answer.
 /// - Throwing means that the model could not answer at all, such as when it is not running.
 public protocol DecisionModel: Sendable {
     /// A name for logs, including the version if there is one.
