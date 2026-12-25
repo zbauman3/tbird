@@ -36,3 +36,12 @@ extension Paragraph {
         }, format: format)
     }
 }
+
+extension String {
+    /// The text with a space for each line break, because a paragraph cannot hold any.
+    public var withoutLineBreaks: String {
+        // Nearly no text has any, and looking at characters takes far longer.
+        let hasBreak = unicodeScalars.contains { (0xA...0xD).contains($0.value) || $0.value == 0x85 || $0.value == 0x2028 || $0.value == 0x2029 }
+        return hasBreak ? String(map { $0.isNewline ? " " : $0 }) : self
+    }
+}

@@ -304,7 +304,7 @@ struct WordReader {
         func add(_ text: String, to position: inout Position) {
             // Text between a field's start and its result is an instruction, not content.
             if position.fields.contains(where: { !$0.isShowingResult }) { return }
-            let clean = String(text.map { $0.isNewline ? " " : $0 })
+            let clean = text.withoutLineBreaks
             position.paragraphs[position.paragraphs.count - 1].append(Run(isInCapitals ? clean.uppercased() : clean, format))
         }
         switch child.name {

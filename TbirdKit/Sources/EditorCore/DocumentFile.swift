@@ -27,27 +27,37 @@ public enum DocumentFile {
         }
     }
 
-    private struct Header: Decodable {
-        let version: Int
-    }
-
     private struct Contents: Codable {
-        var version: Int
-        var blocks: [Block]
+        let version: Int
+        let blocks: [Block]
+
+        init(blocks: [Block]) {
+            version = currentVersion
+            self.blocks = blocks
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            version = try container.decode(Int.self, forKey: .version)
+            // Before the rest, which can be different in a newer version.
+            guard version <= currentVersion else { throw ReadError.newerVersion }
+            guard version > 0 else { throw ReadError.damaged }
+            blocks = try container.decode([Block].self, forKey: .blocks)
+        }
     }
 
     public static func data(for document: RichDocument) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return try encoder.encode(Contents(version: currentVersion, blocks: document.blocks))
+        return try encoder.encode(Contents(blocks: document.blocks))
     }
 
     public static func document(from data: Data) throws -> RichDocument {
-        let decoder = JSONDecoder()
-        guard let header = try? decoder.decode(Header.self, from: data), header.version > 0 else { throw ReadError.damaged }
-        guard header.version <= currentVersion else { throw ReadError.newerVersion }
-        guard let contents = try? decoder.decode(Contents.self, from: data) else { throw ReadError.damaged }
-        return RichDocument(contents.blocks)
+        do {
+            return RichDocument(try JSONDecoder().decode(Contents.self, from: data).blocks)
+        } catch {
+            throw error as? ReadError ?? .damaged
+        }
     }
 }
 
@@ -85,7 +95,7 @@ extension Paragraph {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
         let runs = try container.decode([Run].self, forKey: .runs).map { run in
-            Run(String(run.text.map { $0.isNewline ? " " : $0 }), run.format)
+            Run(run.text.withoutLineBreaks, run.format)
         }
         var format = try container.decode(ParagraphFormat.self, forKey: .format)
         ParagraphChange.indent(by: 0).apply(to: &format)

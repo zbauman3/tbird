@@ -86,7 +86,11 @@ struct StyleSheet {
 
     /// Everything the page says about how an element looks, including its own `style`.
     func declarations(for node: Node) -> Declarations {
-        matchingDeclarations(for: node).mapValues { $0.localizedCaseInsensitiveContains("rem") ? resolvingRootSizes($0) : $0 }
+        matchingDeclarations(for: node).mapValues { value in
+            // Nearly no value has a digit and an "m", and that is quick to find out.
+            let mayFit = value.utf8.contains { $0 | 0x20 == UInt8(ascii: "m") } && value.utf8.contains { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
+            return mayFit && value.localizedCaseInsensitiveContains("rem") ? resolvingRootSizes(value) : value
+        }
     }
 
     /// The same, exactly as written.

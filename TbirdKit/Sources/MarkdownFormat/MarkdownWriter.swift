@@ -169,7 +169,9 @@ enum MarkdownWriter {
     }
 
     private static func escaped(_ text: String) -> String {
-        text.reduce(into: "") { result, character in
+        // Most text has nothing to escape, and this runs for every stretch of it.
+        guard text.utf8.contains(where: { "\\`*_[]<>~&".utf8.contains($0) }) else { return text }
+        return text.reduce(into: "") { result, character in
             if "\\`*_[]<>~".contains(character) { result.append("\\") }
             result.append(character)
         }
