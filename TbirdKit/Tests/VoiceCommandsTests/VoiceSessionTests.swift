@@ -52,6 +52,41 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five.")
     }
 
+    /// Said without a pause, the end of these once got lost. Then the text that followed ran as commands.
+    @Test(arguments: ["Italic dictate", "italic, then go to dictation mode", "make it italic and then switch to the dictation mode please", "italic dictation mode"])
+    func commandsCanEndWithDictationMode(phrase: String) async {
+        await say("select the last word", phrase)
+        #expect(editor.isOn(.italic) && voice.mode == .dictation)
+        #expect(voice.feedback == .init(kind: .done, message: "Italic, then dictation"))
+        #expect(voice.log.last?.mode == .command)
+    }
+
+    @Test func dictationModeStartsEvenIfTheCommandDoesNotApply() async {
+        await say("redo dictation mode")
+        #expect(voice.mode == .dictation && voice.feedback?.kind == .refused)
+        #expect(voice.feedback?.message.hasSuffix(" This is dictation mode now.") == true)
+        await say("command mode", "delete everything, then dictation mode")
+        #expect(voice.mode == .command && voice.feedback?.kind == .question)
+        await say("yes")
+        #expect(voice.mode == .dictation && editor.document.text.isEmpty)
+    }
+
+    /// These are about words that happen to mean a mode.
+    @Test(arguments: ["select the word dictation", "find dictation mode", "replace five with dictation", "select dictation", "delete the word dictate", "sing a song dictation mode"])
+    func wordsForModesCanBeLookedFor(phrase: String) async {
+        await say(phrase)
+        #expect(voice.mode == .command && !editor.document.text.isEmpty)
+    }
+
+    @Test func doesNotAskAboutWhatCannotWork() async {
+        voice.reader = CommandReader(model: UnsureModel())
+        await say("superscript the banana")
+        #expect(voice.log.last?.readings.contains(where: \.isRefused) == true)
+        #expect(voice.feedback?.kind == .notUnderstood)
+        await say("yes")
+        #expect(voice.feedback?.kind != .done)
+    }
+
     @Test func oneSentenceCanHoldSeveralCommands() async {
         await say("Select the last two words, make them italic and underline them")
         #expect(editor.selectedText == "four five")

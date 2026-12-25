@@ -58,6 +58,22 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
         }
     }
 
+    /// What comes before the words for dictation mode at the end of a phrase, in command mode.
+    /// `isSeparate` tells whether "then" sets the two apart.
+    static func commandBeforeDictation(in phrase: String) -> (text: String, isSeparate: Bool)? {
+        let words = Words(phrase), texts = words.texts
+        guard var end = texts.indices.dropFirst().first(where: { matching(words.text(from: $0), in: .command, isAsking: false) == .startDictation }) else { return nil }
+        let start = end
+        while end > 0, ["and", "then", "also"].contains(texts[end - 1]) { end -= 1 }
+        guard end > 0 else { return nil }
+        let isSeparate = texts[end..<start].contains("then")
+        // "Select the word dictation", but not "select the last word, dictation mode".
+        let isName = ["word", "words", "phrase", "text", "heading"].contains(texts[end - 1])
+            && !(end > 1 && (["first", "last", "next", "previous", "this", "that", "current"].contains(texts[end - 2]) || Double(texts[end - 2]) != nil))
+        guard isSeparate || !isName else { return nil }
+        return (String(words.original[..<words.words[end - 1].range.upperBound]), isSeparate)
+    }
+
     private static let wordsOfPhrases = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.phrases.map { Words($0).texts }) })
     private static let fromCommands = Set(ModePhrases.dictationFromCommands.map { Words($0).texts })
 

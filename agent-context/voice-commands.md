@@ -7,7 +7,7 @@
 1. Plain code checks for the [always available](#always-available) phrases. These never reach the model.
 2. The model answers one question at a time, starting with the branch. It always sees the same choices, whatever the state of the document.
 3. Plain code reads numbers, such as "3 words", and quoted or searched text, such as the word in "go to banana".
-4. The user is asked "yes or no?" if the model is unsure, and always before deleting the whole document.
+4. The user is asked "yes or no?" if the model is unsure, and always before deleting the whole document. An unsure guess that cannot work counts as not understood.
 5. The app asks the editor whether the command applies (`canPerform`). If it does, it runs. If not, nothing changes and the user is told why, and what to say instead.
 
 Phrases that only ask for [punctuation or white space](#punctuation-and-white-space) are also found by plain code, before the model.
@@ -51,6 +51,7 @@ The names are "dictation mode" and "command mode". Only these are suggested, but
 - **Other names:** "writing", "write", "text", "typing", or "speech" for dictation, and "edit" or "editing" for commands
 - **Without "mode":** "start dictating", "switch to writing", "start commands". In command mode, "dictate" and "dictation" are enough
 - **Misheard, only in command mode:** "right mode", "ride mode", "riding mode"
+- **After a command, without a pause:** "italic, dictation mode". Dictation starts even if the command did not apply, because text would follow. "Find dictation mode" and "select the word dictation" look for the words
 
 In command mode, other short phrases that end in "mode", and "right" or "write" by themselves, do nothing and get **feedback**. They never reach the model, because it takes them for "align right".
 

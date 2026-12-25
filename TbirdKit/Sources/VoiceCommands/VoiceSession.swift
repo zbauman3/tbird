@@ -23,7 +23,7 @@ public final class VoiceSession {
         }
 
         public let kind: Kind
-        public let message: String
+        public internal(set) var message: String
     }
 
     /// What came of a phrase.
@@ -83,6 +83,8 @@ public final class VoiceSession {
     private struct OpenQuestion {
         let phrase: String
         let readings: [Reading]
+        /// Whether dictation mode was asked for too.
+        let startsDictation: Bool
     }
 
     /// A place that phrases come from. It is called each time listening starts.
@@ -335,11 +337,12 @@ public final class VoiceSession {
             let before = interruptions
             do {
                 if let prepareReader { reader = try await prepareReader() }
-                readings = try await reader.read(phrase)
+                let beforeDictation = try await reader.readBeforeDictation(phrase)
+                if let beforeDictation { readings = beforeDictation } else { readings = try await reader.read(phrase) }
                 // Stopping has to stop everything, also what was said just before.
                 guard before == interruptions else { return }
                 commands = readings
-                result = decide(on: readings, phrase: phrase)
+                result = decide(on: readings, phrase: phrase, startsDictation: beforeDictation != nil)
             } catch {
                 guard before == interruptions else { return }
                 outcome = .error
@@ -362,7 +365,7 @@ public final class VoiceSession {
         pending = nil
         switch control {
         case .yes:
-            return perform(waiting?.readings ?? [])
+            return perform(waiting?.readings ?? [], startsDictation: waiting?.startsDictation ?? false)
         case .no, .cancel:
             return Feedback(kind: .info, message: waiting == nil ? "Nothing to cancel." : "Canceled.")
         case .again:
@@ -394,17 +397,27 @@ public final class VoiceSession {
 
     // MARK: Commands
 
-    private func decide(on readings: [Reading], phrase: String) -> Feedback {
-        guard !readings.isEmpty, readings.allSatisfy(\.isUnderstood) else {
-            // Doing half of what was asked would be confusing.
+    private func decide(on readings: [Reading], phrase: String, startsDictation: Bool = false) -> Feedback {
+        let isUnsure = readings.contains { $0.confidence < reader.tuning.askBelow }
+        guard !readings.isEmpty, readings.allSatisfy(\.isUnderstood), !isUnsure || !readings.contains(where: \.isRefused) else {
+            // Doing half of what was asked would be confusing, and so is asking about what cannot work.
             return Feedback(kind: .notUnderstood, message: "I didn’t understand that. Say “what can I say?” for ideas.")
         }
-        let isUnsure = readings.contains { $0.confidence < reader.tuning.askBelow }
         if isUnsure || readings.contains(where: \.deletesDocument) {
-            pending = OpenQuestion(phrase: phrase, readings: readings)
+            pending = OpenQuestion(phrase: phrase, readings: readings, startsDictation: startsDictation)
             return Feedback(kind: .question, message: readings.map(\.summary).joined(separator: ", then ") + "? Say yes or no.")
         }
-        return perform(readings)
+        return perform(readings, startsDictation: startsDictation)
+    }
+
+    /// The mode changes even if the command did not apply. Otherwise, the text that follows would be taken
+    /// for commands.
+    private func perform(_ readings: [Reading], startsDictation: Bool) -> Feedback {
+        var feedback = perform(readings)
+        guard startsDictation else { return feedback }
+        _ = run(.startDictation, phrase: "", count: 1)
+        feedback.message += feedback.kind == .done ? ", then dictation" : " This is dictation mode now."
+        return feedback
     }
 
     private func perform(_ readings: [Reading]) -> Feedback {

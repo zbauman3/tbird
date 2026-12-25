@@ -86,6 +86,9 @@ public struct Reading: Hashable, Sendable {
 
     public var isUnderstood: Bool { !steps.isEmpty }
 
+    /// Whether it was understood, but can never work.
+    public var isRefused: Bool { steps.contains { if case .refuse = $0 { true } else { false } } }
+
     /// How sure the model was of its least certain answer. "None of these" is an answer too.
     public var confidence: Double { answers.map(\.confidence).min() ?? 1 }
 
@@ -104,7 +107,6 @@ public struct Reading: Hashable, Sendable {
     /// "refused" means that it was understood, but can never work.
     public var code: String {
         guard isUnderstood else { return "none" }
-        let isRefused = steps.contains { if case .refuse = $0 { true } else { false } }
         var parts = [(isRefused ? "refused " : "") + path.joined(separator: ".")]
         if let direction = details.upOrDown { parts.append(direction == .backward ? "up" : "down") }
         if let target = details.target { parts.append(target.code) }
@@ -140,6 +142,16 @@ public struct CommandReader: Sendable {
             if let listed = try await listedReading(of: part) { result.append(listed) } else { result.append(try await readOne(part)) }
         }
         return result
+    }
+
+    /// Reads a command that ends with asking for dictation mode, such as "make that bold, then dictation
+    /// mode". Returns `nil` for anything else. "Select the word dictation" is only about a word.
+    func readBeforeDictation(_ phrase: String) async throws -> [Reading]? {
+        guard let command = VoiceControl.commandBeforeDictation(in: phrase) else { return nil }
+        let readings = try await read(command.text)
+        guard !readings.isEmpty, readings.allSatisfy({ $0.isUnderstood && !$0.isRefused }) else { return nil }
+        let endsWithText = readings.last.map { $0.details.text != nil || $0.details.replacement != nil } ?? false
+        return endsWithText && !command.isSeparate ? nil : readings
     }
 
     private func listedReading(of phrase: String) async throws -> Reading? {
@@ -190,10 +202,9 @@ public struct CommandReader: Sendable {
             if isUp != isDown { reading.details.upOrDown = isUp ? .backward : .forward }
         }
         reading.steps = node.build?(reading.details) ?? []
-        let isRefused = reading.steps.contains { if case .refuse = $0 { true } else { false } }
         // Words to look for can be anything.
         let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || Double($0) != nil }
-        reading.isListed = isDirect && reading.isUnderstood && !isRefused && reading.confidence == 1 && hasOnlyKnownWords
+        reading.isListed = isDirect && reading.isUnderstood && !reading.isRefused && reading.confidence == 1 && hasOnlyKnownWords
         return reading
     }
 
