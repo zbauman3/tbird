@@ -104,6 +104,22 @@
 			shellPath = /bin/sh;
 			shellScript = "\"$SRCROOT/tools/record-build.sh\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
 		};
+		A1B1D0000000000000000054 /* Pack the Claude Extension */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Pack the Claude Extension";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/tbird.mcpb",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/tools/build-extension.sh\" \"$SCRIPT_OUTPUT_FILE_0\" \"$MARKETING_VERSION\"\n";
+		};
 		A1B1D0000000000000000002 /* tbird */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A1B1D000000000000000000A;
@@ -112,6 +128,7 @@
 				A1B1D0000000000000000007,
 				A1B1D0000000000000000008,
 				A1B1D0000000000000000047 /* Record the Commit */,
+				A1B1D0000000000000000054 /* Pack the Claude Extension */,
 			);
 			buildRules = (
 			);

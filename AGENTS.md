@@ -69,7 +69,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 
 Large types are split by topic into files such as `EditorTextView+Clipboard.swift`. What several outside formats need, such as reading numbers and colors, is in `EditorCore/FormatValues.swift`.
 
-The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voice-model/` trains the models for voice commands. Only `App/Sources/VoiceModels.swift` knows which models exist.
+`tools/claude-extension/` is what tbird > AI Access > Add to Claude Desktop… installs. The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voice-model/` trains the models for voice commands. Only `App/Sources/VoiceModels.swift` knows which models exist.
 
 ## Build, run, and test
 

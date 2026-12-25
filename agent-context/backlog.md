@@ -6,9 +6,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 - [ ] AI apps (ADR-0029):
   - Try it with Claude Desktop and Claude Code in daily use, and tune the descriptions of the tools
-  - More tools: change formatting that Markdown cannot show, undo, open a recent document, and export
-  - Set it up with one click, as an extension for Claude Desktop
-  - Show in the window when an AI app changes something
+  - More tools: read formatting that Markdown cannot show, change table cells, undo, open a recent document, and export
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
 - [ ] Work on the UI. What to change is still to be decided
 

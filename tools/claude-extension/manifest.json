@@ -1,0 +1,16 @@
+{
+  "manifest_version": "0.3",
+  "name": "tbird",
+  "display_name": "tbird",
+  "version": "VERSION",
+  "description": "Read and change the documents that are open in tbird.",
+  "long_description": "Lets Claude read, edit, and format the documents that are open in tbird on this Mac. You see each change at once, and can undo it.\n\nIt only works while tbird is open and **tbird > AI Access > Let AI Apps Use Open Documents** is on.",
+  "author": { "name": "tbird", "url": "https://github.com/zbauman3/tbird" },
+  "server": {
+    "type": "binary",
+    "entry_point": "server/tbird.sh",
+    "mcp_config": { "command": "/bin/sh", "args": ["${__dirname}/server/tbird.sh"], "env": {} }
+  },
+  "tools_generated": true,
+  "compatibility": { "platforms": ["darwin"] }
+}
