@@ -501,3 +501,19 @@ private struct BrokenModel: DecisionModel {
     editor.perform(.redo)
     #expect(editor.document.text == "We ate.\n\nThey slept.\n\nThen we left.")
 }
+
+/// Adding it undoes the last step. That has to be the phrase, and not what someone typed after it.
+@MainActor
+@Test func latePunctuationLeavesOtherChangesAlone() {
+    let editor = EditorSession(undoManager: UndoManager())
+    let writer = DictationWriter(editor: editor)
+    writer.write(MarkList.standard.text(from: "We ate"))
+    editor.perform(.insertText("x"))
+    editor.endTyping()
+    editor.perform(.delete(.backward, .character))
+    writer.add(ending: ".")
+    #expect(editor.document.text == "We ate")
+    writer.write(MarkList.standard.text(from: "then we left"))
+    writer.add(ending: ".")
+    #expect(editor.document.text == "We ate then we left.")
+}

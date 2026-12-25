@@ -20,8 +20,9 @@ final class DictationWriter {
     /// text: punctuation for this phrase can come at the start of the next one, or by itself.
     private struct LastWritten {
         let text: SpokenText
-        let document: RichDocument
-        let cursor: Range<Int>
+        /// While this stays the same, undoing takes back exactly this text. The same document is not
+        /// enough, because someone may have typed something and deleted it again.
+        let moment: EditorSession.Moment
         /// How the text before it ended.
         let context: Context
     }
@@ -34,7 +35,7 @@ final class DictationWriter {
     }
 
     private var context: Context {
-        guard let lastWritten, lastWritten.cursor == editor.selection, lastWritten.document == editor.document else { return .separate }
+        guard let lastWritten, lastWritten.moment == editor.moment else { return .separate }
         // Punctuation at the end of words may come from the recognizer, but a mark by itself was said.
         guard case .words(let words) = lastWritten.text.parts.last else { return .continued(endsAutomatically: false) }
         return .continued(endsAutomatically: words.last.map(SpokenText.automatic.contains) ?? false)
@@ -83,7 +84,7 @@ final class DictationWriter {
             }
         }
         editor.endTyping()
-        lastWritten = LastWritten(text: text, document: editor.document, cursor: editor.selection, context: context)
+        lastWritten = LastWritten(text: text, moment: editor.moment, context: context)
     }
 
     /// Adds punctuation to the end of the last phrase, as if it had been there from the start.
