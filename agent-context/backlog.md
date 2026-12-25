@@ -6,6 +6,7 @@ Open work, open decisions, and research in progress. Items usually start in [fea
 
 - [ ] Run a local MCP server in the app, so AI tools on the Mac can work with tbird. This is for later. It should use the same `EditorCore` commands as menus, shortcuts, and voice.
 - [ ] Quick Look previews and Spotlight search for `.tbird` files (ADR-0013)
+- [ ] Work on the UI. What to change is still to be decided
 
 The editor itself is finished: every Core feature in [google-docs-features.md](google-docs-features.md) works. Keep building every feature so voice can use it: each action is an `EditorCore` command that can be run, checked for availability, and described without the UI.
 
