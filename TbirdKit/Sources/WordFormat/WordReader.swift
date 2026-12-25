@@ -193,9 +193,7 @@ struct WordReader {
         }
         let standard = style.named.textFormat
         return position.paragraphs.enumerated().map { index, runs in
-            var format = format
-            if index > 0 { format.anchor = nil }
-            return Paragraph(runs.map { Run($0.text, Self.differences($0.format, from: standard)) }, format: format)
+            Paragraph(runs.map { Run($0.text, Self.differences($0.format, from: standard)) }, format: index == 0 ? format : format.forLaterLines)
         }
     }
 

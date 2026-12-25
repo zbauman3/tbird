@@ -46,6 +46,15 @@ private func sample() -> RichDocument {
 }
 
 @MainActor
+@Test func lineBreaksInRichTextStartNewParagraphs() throws {
+    let text = #"{\rtf1\ansi one\line {\b two}\par\par three\page four\page\par\page five}"#
+    let imported = try #require(try RichTextFile.converter.read?(Data(text.utf8)))
+    let paragraphs = imported.document.paragraphs.map(\.paragraph)
+    #expect(paragraphs.map(\.text) == ["one", "two", "", "three", "four", "five"])
+    #expect(paragraphs[1].runs.map(\.format.bold) == [true])
+}
+
+@MainActor
 @Test func copyingAndPastingRichText() throws {
     let session = EditorSession(document: sample())
     let controller = EditorViewController(session: session)

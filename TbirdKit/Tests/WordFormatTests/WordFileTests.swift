@@ -239,6 +239,18 @@ private func paragraphs(_ document: RichDocument) -> [Paragraph] { document.para
         #expect(result.leftOut.map(\.name) == ["Numbering that continues after other text"])
     }
 
+    @Test func aLineBreakInAnItemDoesNotStartAnother() throws {
+        let numbering = """
+        <w:abstractNum w:abstractNumId="5"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="5"/></w:num>
+        """
+        let item = "<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>one</w:t><w:br/><w:t>more</w:t></w:r></w:p>"
+        let found = paragraphs(try imported(item + item, numbering: numbering).document)
+        #expect(found.map(\.text) == ["one", "more", "one", "more"])
+        #expect(found.map(\.format.list?.kind) == [.numbered, nil, .numbered, nil])
+        #expect(found.map(\.format.indent) == [0, 1, 0, 1])
+    }
+
     @Test func splitsMergedCellsAndUsesTableStyles() throws {
         let styles = """
         <w:style w:type="table" w:styleId="Fancy"><w:name w:val="Fancy"/>

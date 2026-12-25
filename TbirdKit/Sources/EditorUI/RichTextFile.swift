@@ -111,10 +111,10 @@ public enum RichTextFile {
             position = NSMaxRange(range)
             let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle ?? .default
             let cell = style.textBlocks.first as? NSTextTableBlock
-            let paragraph = paragraph(text.attributedSubstring(from: range), style, isInTable: cell != nil, &leftOut)
+            let paragraphs = paragraphs(text.attributedSubstring(from: range), style, isInTable: cell != nil, &leftOut)
             guard let cell, cell.startingRow >= 0, cell.startingRow < 10_000, cell.startingColumn >= 0, cell.startingColumn < 64 else {
                 finishTable()
-                blocks.append(.paragraph(paragraph))
+                blocks += paragraphs.map { .paragraph($0) }
                 continue
             }
             if table?.source !== cell.table { finishTable() }
@@ -122,15 +122,16 @@ public enum RichTextFile {
             if cell.rowSpan > 1 || cell.columnSpan > 1, table?.cells[[cell.startingRow, cell.startingColumn]] == nil {
                 leftOut.add("Merged cells", note: "They were split into separate cells. Their text is in the first one.")
             }
-            table?.cells[[cell.startingRow, cell.startingColumn], default: ([], cell)].paragraphs.append(paragraph)
+            table?.cells[[cell.startingRow, cell.startingColumn], default: ([], cell)].paragraphs += paragraphs
         }
         finishTable()
         return ImportedDocument(RichDocument(blocks), leftOut: leftOut)
     }
 
-    private static func paragraph(
+    /// Several if there are line breaks inside.
+    private static func paragraphs(
         _ text: NSAttributedString, _ style: NSParagraphStyle, isInTable: Bool, _ leftOut: inout [LeftOutItem]
-    ) -> Paragraph {
+    ) -> [Paragraph] {
         var format = ParagraphFormat()
         let indent = style.headIndent / DocumentRenderer.indentWidth
         format.indent = min(max(Int(indent.rounded()), 0), ParagraphFormat.maximumIndent)
@@ -161,12 +162,22 @@ public enum RichTextFile {
         format.spaceAfter = style.paragraphSpacing == usual.after ? nil : style.paragraphSpacing
 
         var runs: [Run] = []
-        content.enumerateAttributes(in: NSRange(location: 0, length: content.length)) { attributes, range, _ in
+        content.enumerateAttributes(in: innerRange(of: content.string as NSString)) { attributes, range, _ in
             if attributes[.attachment] != nil { return leftOut.add("Images") }
-            let part = (content.string as NSString).substring(with: range).filter { !$0.isNewline }
+            let part = (content.string as NSString).substring(with: range)
             runs.append(Run(part, textFormat(attributes, isChecked: format.list?.isChecked == true)))
         }
-        return Paragraph(runs, format: format)
+        return runs.lines.enumerated().map { Paragraph($1, format: $0 == 0 ? format : format.forLaterLines) }
+    }
+
+    /// A paragraph without the break after it, and without page breaks at its edges, which add no line.
+    private static func innerRange(of paragraph: NSString) -> NSRange {
+        let pageBreak: unichar = 0xC
+        var start = 0, end = 0
+        paragraph.getParagraphStart(nil, end: nil, contentsEnd: &end, for: NSRange(location: 0, length: 0))
+        while start < end, paragraph.character(at: start) == pageBreak { start += 1 }
+        while start < end, paragraph.character(at: end - 1) == pageBreak { end -= 1 }
+        return NSRange(location: start, length: end - start)
     }
 
     private static func textFormat(_ attributes: [NSAttributedString.Key: Any], isChecked: Bool) -> TextFormat {

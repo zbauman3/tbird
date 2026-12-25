@@ -104,7 +104,7 @@ struct MarkdownReader {
             return
         }
         finishTable()
-        var paragraphs = Self.lines(runs)
+        var paragraphs = runs.lines
         if case .codeBlock = intent.components.first?.kind, paragraphs.last?.isEmpty == true { paragraphs.removeLast() }
         if let isNumbered = lists.first {
             format.indent = min(lists.count - 1, ParagraphFormat.maximumIndent)
@@ -123,11 +123,7 @@ struct MarkdownReader {
         }
         lastItem = item
         for (index, runs) in paragraphs.enumerated() {
-            if index > 0, format.list != nil {
-                format.list = nil
-                format.indent = min(format.indent + 1, ParagraphFormat.maximumIndent)
-            }
-            blocks.append(.paragraph(Paragraph(runs, format: format)))
+            blocks.append(.paragraph(Paragraph(runs, format: index == 0 ? format : format.forLaterLines)))
         }
     }
 
@@ -145,7 +141,7 @@ struct MarkdownReader {
                     default: break
                     }
                 }
-                return Cell(Self.lines(table.rows[row]?[column] ?? []).map { runs in
+                return Cell((table.rows[row]?[column] ?? []).lines.map { runs in
                     Paragraph(runs.map { run in
                         var run = run
                         // The first row is always a heading in Markdown.
@@ -155,17 +151,5 @@ struct MarkdownReader {
                 })
             }
         })))
-    }
-
-    /// Splits runs into lines, because a tbird paragraph cannot hold a line break.
-    private static func lines(_ runs: [Run]) -> [[Run]] {
-        var result: [[Run]] = [[]]
-        for run in runs {
-            for (index, part) in run.text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
-                if index > 0 { result.append([]) }
-                if !part.isEmpty { result[result.count - 1].append(Run(String(part), run.format)) }
-            }
-        }
-        return result
     }
 }

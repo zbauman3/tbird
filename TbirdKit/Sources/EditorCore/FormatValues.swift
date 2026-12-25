@@ -25,6 +25,35 @@ extension DocumentColor {
     }
 }
 
+// A tbird paragraph cannot hold a line break, so each line of an outside paragraph gets its own.
+
+extension [Run] {
+    /// The runs of each line, without the breaks between them.
+    public var lines: [[Run]] {
+        var result: [[Run]] = [[]]
+        for run in self {
+            for (index, part) in run.text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated() {
+                if index > 0 { result.append([]) }
+                if !part.isEmpty { result[result.count - 1].append(Run(String(part), run.format)) }
+            }
+        }
+        return result
+    }
+}
+
+extension ParagraphFormat {
+    /// The format for the lines after the first one. In a list, they line up with the first one, without a marker.
+    public var forLaterLines: ParagraphFormat {
+        var format = self
+        format.anchor = nil
+        if format.list != nil {
+            format.list = nil
+            format.indent = Swift.min(format.indent + 1, Self.maximumIndent)
+        }
+        return format
+    }
+}
+
 extension Paragraph {
     /// Points links to other places in the document to the anchor that `resolve` returns for a name.
     /// A link without one becomes ordinary text.
