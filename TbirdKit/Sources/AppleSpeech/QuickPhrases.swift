@@ -19,25 +19,27 @@ struct QuickPhrases {
     }
 
     /// Makes separate phrases of the quick ones that have silence around them. Other words are only
-    /// cut at a silence of a given length.
+    /// cut at a silence of a given length, and then at line breaks too, so that undoing takes back no more
+    /// than a paragraph.
     func split(_ heard: Recognizer.Heard, atSilenceOf length: Double? = nil) -> [String] {
-        var parts: [(text: String, end: Double, silence: Double)] = []
+        var parts: [(text: String, end: Double, silence: Double, isBreak: Bool)] = []
         for word in heard.words {
             // Punctuation that nobody said takes no time.
             let isPunctuation = word.end - word.start < 0.05 && !word.text.contains { $0.isLetter || $0.isNumber || $0.isNewline }
-            if let last = parts.last, isPunctuation || word.start - last.end < Self.gap {
-                parts[parts.count - 1] = (last.text + word.text, isPunctuation ? last.end : word.end, last.silence)
+            let isBreak = length != nil && word.text.allSatisfy(\.isWhitespace)
+            if let last = parts.last, isPunctuation || !isBreak && !last.isBreak && word.start - last.end < Self.gap {
+                parts[parts.count - 1] = (last.text + word.text, isPunctuation ? last.end : word.end, last.silence, last.isBreak)
             } else {
-                parts.append((word.text, word.end, parts.last.map { word.start - $0.end } ?? 0))
+                parts.append((word.text, word.end, parts.last.map { word.start - $0.end } ?? 0, isBreak))
             }
         }
-        var result: [(text: String, isQuick: Bool)] = []
+        var result: [(text: String, isQuick: Bool, isBreak: Bool)] = []
         for part in parts {
             let isQuick = phrases.contains(Self.plain(part.text))
-            if let last = result.last, !isQuick, !last.isQuick, part.silence < length ?? .infinity {
+            if let last = result.last, !isQuick, !last.isQuick, !part.isBreak, !last.isBreak, part.silence < length ?? .infinity {
                 result[result.count - 1].text += part.text
             } else {
-                result.append((part.text, isQuick))
+                result.append((part.text, isQuick, part.isBreak))
             }
         }
         guard result.count > 1 else { return [heard.text] }

@@ -118,7 +118,37 @@ private func heard(_ words: (String, Double, Double)...) -> Recognizer.Heard {
     #expect(quick.split(heard(("I ", 0, 0.5), ("undo", 0.6, 1))) == ["I undo"], "There is no silence before it")
     #expect(quick.split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3))) == ["one two three"])
     #expect(quick.split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3)), atSilenceOf: 0.7) == ["one two", "three"])
+    let paragraphs = heard(("one ", 0, 0.5), ("two", 0.5, 1), ("\n\n", 1, 1.5), ("three ", 1.5, 2), ("four", 2, 2.5))
+    #expect(quick.split(paragraphs, atSilenceOf: 0.7) == ["one two", "\n\n", "three four"], "Undoing takes back one at a time")
+    #expect(quick.split(paragraphs) == ["one two\n\nthree four"], "Commands belong together")
     #expect(quick.ending(of: "She left scratch that") == .complete)
     #expect(quick.ending(of: "She left, undo") == .canGoOn)
     #expect(quick.ending(of: "She undid that") == nil)
+}
+
+/// The recognizer often finishes several sentences at once. The breaks between them once got lost.
+@Test func lineBreaksSurviveCutting() {
+    func run(_ text: String, _ start: Double?, _ end: Double = 0) -> AttributedString {
+        var run = AttributedString(text)
+        if let start { run.audioTimeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 1000), end: CMTime(seconds: end, preferredTimescale: 1000)) }
+        return run
+    }
+    // What it really sent for "The lake was quiet, new paragraph, my sister came, new line, and we ate".
+    let text = run("The ", 0, 0.12) + run("lake ", 0.12, 0.36) + run("was ", 0.36, 0.54) + run("quiet", 0.54, 1.08) + run(".", 1.95, 1.95) + run("\n\n", 1.95, 2.97)
+        + run("My ", 3.84, 4.08) + run("sister ", 4.08, 4.53) + run("came", 4.53, 5.04) + run(".", 5.79, 5.79) + run("\n", 5.79, 6.57)
+        + run("And", 7.32, 7.53) + run(" ", nil) + run("we", 7.53, 7.71) + run(" ", 7.71, 7.71) + run("ate", 7.71, 8.1)
+    let heard = Recognizer.Heard(text, isFinal: true, end: 8.1)
+    #expect(heard.words.map(\.text).joined() == heard.text)
+    #expect(QuickPhrases([]).split(heard, atSilenceOf: 0.7) == ["The lake was quiet.", "\n\n", "My sister came.", "\n", "And we ate"])
+}
+
+@Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+func newParagraphsArriveWithOtherSentences() async throws {
+    let file = try Recording.saying("We ate lunch period new paragraph They slept period [[slnc 900]] new line [[slnc 900]] Then we left [[slnc 2500]]")
+    defer { try? FileManager.default.removeItem(at: file) }
+    var text = ""
+    for try await words in AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings).transcribe() {
+        if case .phrase(let phrase) = words { text += phrase }
+    }
+    #expect(text.filter { $0.isNewline }.count == 3, "\(text)")
 }

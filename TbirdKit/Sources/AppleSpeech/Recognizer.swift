@@ -108,13 +108,14 @@ final class Recognizer: @unchecked Sendable {
             if item.isFinal {
                 ending?.cancel()
                 // A period can follow by itself, long after the sentence. A spoken one is unfinished first.
-                let isExtra = latest.isEmpty && !item.text.contains { $0.isLetter || $0.isNumber }
+                let isExtra = latest.isEmpty && !item.text.contains { $0.isLetter || $0.isNumber || $0.isNewline }
                 latest = ""
                 lastPhraseEnd.seconds.withLock { $0 = item.end }
                 let found = isExtra ? [] : quickPhrases.split(item, atSilenceOf: style == .text ? settings.textGap : nil).map(clean).filter { !$0.isEmpty }
                 guard !Task.isCancelled else { continue }
                 if isExtra {
-                    phrases.yield(.ending(clean(item.text)))
+                    let ending = clean(item.text)
+                    if !ending.isEmpty { phrases.yield(.ending(ending)) }
                 } else if found.isEmpty {
                     phrases.yield(.unfinished(""))
                 }
@@ -178,11 +179,21 @@ private final class LastPhraseEnd: Sendable {
 }
 
 extension Recognizer.Heard {
+    /// The words hold all of the text, in order: line breaks are words too, and what has no time of its own
+    /// belongs to the word before it.
     init(_ text: AttributedString, isFinal: Bool, end: Double) {
-        self.init(text: String(text.characters), isFinal: isFinal, end: end, words: text.runs.compactMap { run in
-            let word = String(text[run.range].characters)
-            guard let time = run.audioTimeRange, word.contains(where: { !$0.isWhitespace }) else { return nil }
-            return Word(text: word, start: time.start.seconds, end: time.end.seconds)
-        })
+        var words: [Word] = [], opening = ""
+        for run in text.runs {
+            let part = String(text[run.range].characters)
+            if let time = run.audioTimeRange, part.contains(where: { !$0.isWhitespace || $0.isNewline }) {
+                words.append(Word(text: opening + part, start: time.start.seconds, end: time.end.seconds))
+                opening = ""
+            } else if let last = words.last {
+                words[words.count - 1] = Word(text: last.text + part, start: last.start, end: last.end)
+            } else {
+                opening += part
+            }
+        }
+        self.init(text: String(text.characters), isFinal: isFinal, end: end, words: words)
     }
 }
