@@ -8,7 +8,8 @@ import Foundation
 /// network. Everything that training decides is in there, so a retrained model needs no new code.
 public actor LayaModel: DecisionModel {
     public struct Settings: Codable, Sendable {
-        /// Has to be `supportedFormat`. Raise both when the way of asking changes.
+        /// Has to be one of `supportedFormats`. Add one when the files or the way of asking change.
+        /// 1 has a network for a single length. 2 has a function for each length, such as "length128".
         public var format: Int
         public var name: String
         /// Makes the confidence honest. Found during training.
@@ -37,12 +38,13 @@ public actor LayaModel: DecisionModel {
         }
     }
 
-    public static let supportedFormat = 1
+    public static let supportedFormats = 1...2
     public static let fileExtension = "layamodel"
 
     public nonisolated let name: String
     public nonisolated let settings: Settings
-    private let network: MLModel
+    /// The network for each length. Short ones answer much faster, but each has its own copy of the weights in memory.
+    private let networks: [Int: MLModel]
     private let tokenizer: Tokenizer
     /// Questions repeat all the time, so their tokens are kept.
     private var prepared: [Question: PreparedQuestion] = [:]
@@ -55,13 +57,18 @@ public actor LayaModel: DecisionModel {
 
     public init(contentsOf folder: URL) async throws {
         settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: folder.appending(path: "settings.json")))
-        guard settings.format == Self.supportedFormat else { throw Failure.unsupportedFormat(settings.format) }
+        guard Self.supportedFormats.contains(settings.format) else { throw Failure.unsupportedFormat(settings.format) }
         name = settings.name
         tokenizer = try Tokenizer(contentsOf: folder.appending(path: "tokenizer.json"))
-        let configuration = MLModelConfiguration()
-        // The Neural Engine takes minutes to prepare a network of this size, and the GPU is fast enough.
-        configuration.computeUnits = .cpuAndGPU
-        network = try await MLModel.load(contentsOf: folder.appending(path: "network.mlmodelc"), configuration: configuration)
+        var networks: [Int: MLModel] = [:]
+        for length in settings.lengths {
+            let configuration = MLModelConfiguration()
+            // The Neural Engine takes minutes to prepare a network of this size, and the GPU is fast enough.
+            configuration.computeUnits = .cpuAndGPU
+            if settings.format >= 2 { configuration.functionName = "length\(length)" }
+            networks[length] = try await MLModel.load(contentsOf: folder.appending(path: "network.mlmodelc"), configuration: configuration)
+        }
+        self.networks = networks
     }
 
     /// The first answer for each length is slow. Asking for one early hides that.
@@ -117,7 +124,7 @@ public actor LayaModel: DecisionModel {
     private func scores(_ tokens: [Int32], length: Int) throws -> [Float] {
         let padded = tokens + Array(repeating: tokenizer.padding, count: length - tokens.count)
         let input = try MLDictionaryFeatureProvider(dictionary: ["tokens": MLMultiArray(MLShapedArray(scalars: padded, shape: [1, length]))])
-        guard let output = try network.prediction(from: input).featureValue(for: "scores")?.multiArrayValue else { throw Failure.badOutput }
+        guard let output = try networks[length]?.prediction(from: input).featureValue(for: "scores")?.multiArrayValue else { throw Failure.badOutput }
         return MLShapedArray<Float>(output).scalars
     }
 }

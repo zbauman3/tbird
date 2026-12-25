@@ -25,8 +25,9 @@ final class VoiceModels {
     private init() {
         let folder = Bundle.main.url(forResource: "VoiceModels", withExtension: nil)
         let files = folder.flatMap { try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil) } ?? []
-        // "Laya 10" comes before "Laya 9".
-        all = files.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedDescending }.compactMap(Self.trained)
+        // "Laya 10" comes before "Laya 9", and "Laya 4.1" before "Laya 4".
+        func name(_ file: URL) -> String { file.deletingPathExtension().lastPathComponent }
+        all = files.sorted { name($0).localizedStandardCompare(name($1)) == .orderedDescending }.compactMap(Self.trained)
             + [Model(id: "keywords", title: "Keywords Only") { CommandReader() }]
     }
 

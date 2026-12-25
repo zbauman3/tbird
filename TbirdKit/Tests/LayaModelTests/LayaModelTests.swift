@@ -3,9 +3,12 @@ import Foundation
 import Testing
 @testable import LayaModel
 
-/// Models are too large for git, so these tests need one that `tools/voice-model/build.sh` made.
-private let folder = URL(filePath: #filePath).appending(path: "../../../../App/VoiceModels/Laya.layamodel").standardizedFileURL
-private let hasModel = FileManager.default.fileExists(atPath: folder.path)
+/// Models are too large for git, so these tests need one from `tools/voice-model/fetch.sh` or `build.sh`.
+private let models = URL(filePath: #filePath).appending(path: "../../../../App/VoiceModels").standardizedFileURL
+private let found = (try? FileManager.default.contentsOfDirectory(at: models, includingPropertiesForKeys: nil))?
+    .first { $0.pathExtension == LayaModel.fileExtension }
+private let folder = found ?? models
+private let hasModel = found != nil
 
 private let question = Question(id: "test", prompt: "Which kind of text?", choices: [
     Choice(id: "word", meaning: "a word or several words"), Choice(id: "line", meaning: "a line, or 3 lines"),
@@ -31,6 +34,15 @@ struct LayaModelTests {
         let decision = try await LayaModel(contentsOf: folder).decide(question, about: "delete the last word")
         #expect(decision.choice == nil || question.choices.contains { $0.id == decision.choice })
         #expect((0.3...1).contains(decision.confidence))
+    }
+
+    /// Longer texts can need a longer input, which must not change what the model understands.
+    @Test func answersTextsOfEveryLength() async throws {
+        let model = try await LayaModel(contentsOf: folder)
+        for words in [1, 60, 200, 600] {
+            let decision = try await model.decide(question, about: "delete the last" + String(repeating: " word", count: words))
+            #expect(decision.confidence.isFinite)
+        }
     }
 }
 

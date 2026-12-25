@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0031: Give the voice model a function for each input length
+
+- **Date:** 2026-12-24
+- **Status:** Accepted
+
+**Context:** Every question was padded to 384 tokens, because switching the length of one flexible network took about a second. Most questions need less than 128 tokens, and a command asks 4 or 5 of them.
+
+**Decision:** The Core ML file has one function each for 128 and 384 tokens, and `LayaModel` picks the shortest one that fits. `LayaModel` also remembers its last 2,000 answers while the app runs. Laya 4.1 is Laya 4 converted this way, without new training. Its model format is 2, and the app still reads format 1.
+
+**Consequences:** A new phrase takes about 0.18 seconds instead of 0.33, with the same answers for all 268 loose test phrases. The file is not larger, but the model takes 1.6 GB of memory instead of 0.8 while it is loaded, because each length has its own copy of the weights. A third length of 256 tokens was no faster. For a Mac with little memory, taking 128 out of `lengths` in the model's `settings.json` brings back the old size and speed.
+
 ## ADR-0030: Only redo what changed, and measure it
 
 - **Date:** 2026-12-24

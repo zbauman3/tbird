@@ -63,7 +63,7 @@ When a model gets a phrase wrong, add several *similar* phrases, not that phrase
 
 ## Replace the model
 
-**Keep the input at one length.** Core ML needs about a second to switch between lengths, so `laya/settings.py` has only one.
+**Input lengths:** `laya/settings.py` lists them. Each one is a function of its own in the Core ML file. The file has the weights only once, but each length takes another 0.8 GB of memory. Do not use one network with flexible lengths instead: Core ML then needs about a second for each switch.
 
 **With another version of Laya:** change the revision in `laya/setup.sh`. If its input changed, update `LayaModel.swift` and `laya/settings.py` together, and raise the format number in both.
 
