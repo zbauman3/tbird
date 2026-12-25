@@ -247,6 +247,8 @@ private struct BrokenModel: DecisionModel {
         let voice = VoiceSession(editor: editor, source: { AsyncThrowingStream { typed = $0 } }, microphone: { AsyncThrowingStream { spoken = $0 } })
         var modes: [VoiceMode] = []
         voice.recognitionChanged = { mode, _ in modes.append(mode) }
+        var timesHeard = 0
+        voice.heardSpeech = { timesHeard += 1 }
         func wait(until isDone: () -> Bool) async throws {
             for _ in 0..<200 where !isDone() { try await Task.sleep(for: .milliseconds(10)) }
             #expect(isDone())
@@ -257,8 +259,10 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.isListening && voice.isMicrophoneOn)
         typed?.yield(.phrase("six"))
         try await wait { voice.log.count == 1 }
+        #expect(timesHeard == 0)
         spoken?.yield(.phrase("start commands"))
         try await wait { voice.mode == .command }
+        #expect(timesHeard == 1)
         #expect(modes == [.command])
         #expect(voice.isMicrophoneOn, "Ending the first round must not end the second")
         spoken?.finish(throwing: Unplugged())

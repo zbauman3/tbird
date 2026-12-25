@@ -134,6 +134,9 @@ public final class VoiceSession {
     /// Called when `recognition` may have changed, and with whether a phrase asked for it.
     @ObservationIgnored public var recognitionChanged: (_ recognition: VoiceMode, _ isSpoken: Bool) -> Void = { _, _ in }
 
+    /// Called while someone speaks into the microphone, often, but not while voice is paused.
+    @ObservationIgnored public var heardSpeech: () -> Void = {}
+
     /// Called with everything worth writing down, to find out later what went wrong.
     @ObservationIgnored public var report: (Event) -> Void = { _ in }
 
@@ -178,6 +181,7 @@ public final class VoiceSession {
             do {
                 for try await (words, isSpoken) in phrases {
                     guard let self, !Task.isCancelled else { return }
+                    if isSpoken, !self.isPaused { self.heardSpeech() }
                     switch words {
                     case .unfinished(let words): self.show(unfinished: self.withoutKeptWords(words) ?? "")
                     case .phrase(let phrase): await self.receive(phrase, isSpoken: isSpoken)
