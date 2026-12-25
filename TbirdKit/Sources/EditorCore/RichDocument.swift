@@ -189,14 +189,17 @@ public struct RichDocument: Hashable, Sendable {
         blocks.replaceSubrange(difference.range, with: difference.blocks)
     }
 
-    /// Puts a text in many places in one pass, each time with the look of what it replaces. The ranges
-    /// are in order, and do not overlap. `position` stays at the same place in the text.
-    mutating func replace(_ ranges: [Range<Int>], with text: String, keeping position: inout Int) {
-        let all = paragraphs, isPlain = !text.contains(where: \.isNewline), start = position
+    /// Replaces text in many places in one pass, each time with the look of what was there. The places
+    /// are in order, and do not overlap. `selection` stays at the same place in the text.
+    mutating func replace(_ replacements: [TextReplacement], keeping selection: inout Range<Int>) {
+        let all = paragraphs
+        var index = all.count - 1
         // From the end, so that what is before each range stays where it was.
-        for range in ranges.reversed() {
-            let item = all[all.lastIndex { $0.start <= range.lowerBound }], growth: Int
-            if isPlain, range.upperBound <= item.end {
+        for replacement in replacements.reversed() {
+            let range = replacement.range, text = replacement.text, growth: Int
+            while all[index].start > range.lowerBound { index -= 1 }
+            let item = all[index]
+            if range.upperBound <= item.end, !text.contains(where: \.isNewline) {
                 let local = range.lowerBound - item.start..<range.upperBound - item.start
                 updateParagraph(at: item.location) { $0.replace(local, with: text) }
                 growth = text.utf16.count - range.count
@@ -206,11 +209,10 @@ public struct RichDocument: Hashable, Sendable {
                 replace(range, with: text.isEmpty ? [] : lines.map { .paragraph($0) })
                 growth = length - before
             }
-            if range.upperBound <= start {
-                position += growth
-            } else if range.lowerBound < start {
-                position = range.lowerBound
+            func move(_ position: Int) -> Int {
+                position >= range.upperBound ? position + growth : position > range.lowerBound ? range.upperBound + growth : position
             }
+            selection = move(selection.lowerBound)..<move(selection.upperBound)
         }
     }
 

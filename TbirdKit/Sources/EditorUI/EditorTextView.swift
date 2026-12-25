@@ -84,19 +84,16 @@ final class EditorTextView: NSTextView {
     override func shouldChangeText(inRanges affectedRanges: [NSValue], replacementStrings: [String]?) -> Bool {
         if isComposing { return true }
         guard !isApplyingChange, let replacementStrings else { return false }
-        // Replacing every match at once is a single undo step.
-        session.performAsOneStep {
-            // Work from the end so earlier ranges stay correct.
-            for (range, text) in zip(affectedRanges.map(\.rangeValue), replacementStrings).reversed() {
-                let range = range.location..<NSMaxRange(range)
-                if range != session.selection {
-                    session.perform(.replaceText(range, with: text))
-                } else if text.isEmpty {
-                    if !range.isEmpty { session.perform(.delete(.backward, .character)) }
-                } else {
-                    session.perform(.insertText(text))
-                }
-            }
+        let replacements = zip(affectedRanges.map(\.rangeValue), replacementStrings).map { TextReplacement($0.location..<NSMaxRange($0), with: $1) }
+        // The find bar replaces every match at once.
+        guard let only = replacements.first, replacements.count == 1, only.range == session.selection else {
+            session.perform(.replaceText(replacements))
+            return false
+        }
+        if !only.text.isEmpty {
+            session.perform(.insertText(only.text))
+        } else if !only.range.isEmpty {
+            session.perform(.delete(.backward, .character))
         }
         return false
     }

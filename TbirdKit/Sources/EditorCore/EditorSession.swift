@@ -360,21 +360,9 @@ public final class EditorSession {
                 cursor = Range(at: document.replace(selection, with: content.map { .paragraph($0) }))
                 Self.add(spaces, around: &cursor, startingAt: selection.lowerBound, in: &document)
             }
-        case .replaceText(let range, let text):
-            let range = document.clamped(range)
-            let item = document.paragraph(at: range.lowerBound)
-            let format = document.textFormat(at: range.lowerBound)
-            let content = text.isEmpty ? [] : RichDocument.paragraphs(from: text, format: item.paragraph.format, textFormat: format)
-            commit(named: command.title) { document, cursor in
-                let end = document.replace(range, with: content.map { .paragraph($0) })
-                // Keep the cursor beside the same text when the change is before it.
-                if selection.lowerBound >= range.upperBound {
-                    let shift = end - range.upperBound
-                    cursor = (selection.lowerBound + shift)..<(selection.upperBound + shift)
-                } else if selection.upperBound > range.lowerBound {
-                    cursor = Range(at: end)
-                }
-            }
+        case .replaceText(let replacements):
+            let replacements = replacements.map { TextReplacement(document.clamped($0.range), with: $0.text) }
+            commit(named: command.title) { document, cursor in document.replace(replacements, keeping: &cursor) }
         case .replaceBlocks(let replacements):
             commit(named: command.title) { document, cursor in document.replaceBlocks(replacements, keeping: &cursor) }
         case .delete(let direction, let unit, let closingGap): delete(direction, unit, closingGap: closingGap)
@@ -394,11 +382,10 @@ public final class EditorSession {
                 }
             }
         case .replaceAll(let query, let text):
-            let matches = document.matches(for: query)
+            let replacements = document.matches(for: query).map { TextReplacement($0, with: text) }
             commit(named: command.title) { document, cursor in
-                var position = selection.lowerBound
-                document.replace(matches, with: text, keeping: &position)
-                cursor = Range(at: position)
+                cursor = Range(at: selection.lowerBound)
+                document.replace(replacements, keeping: &cursor)
             }
         case .setLink(let address): setLink(address.flatMap(LinkAddress.completed))
         case .addLink(let address, let range):

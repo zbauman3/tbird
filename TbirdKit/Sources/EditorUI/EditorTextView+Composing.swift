@@ -119,7 +119,7 @@ extension EditorTextView {
             // Only the new letters are typing, so they join the same undo step.
             session.perform(.insertText(String(text.dropFirst(old.count))))
         } else {
-            session.perform(.replaceText(range, with: text))
+            session.perform(.replaceText([TextReplacement(range, with: text)]))
         }
     }
 }

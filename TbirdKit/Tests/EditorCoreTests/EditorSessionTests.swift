@@ -125,7 +125,7 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
 
     @Test func replacingTextKeepsTheCursorInPlace() {
         let s = session("teh cat")
-        s.perform(.replaceText(0..<3, with: "those"))
+        s.perform(.replaceText([TextReplacement(0..<3, with: "those")]))
         #expect(s.document.text == "those cat")
         #expect(s.selection == 9..<9)
     }
@@ -407,6 +407,20 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.selection == 17..<17)
     }
 
+    @Test func replacesManyPlacesInOneStep() {
+        let s = session("one two\nthree one", 4..<7)
+        s.perform(.replaceText([TextReplacement(0..<3, with: "first"), TextReplacement(4..<7, with: "second"), TextReplacement(14..<17, with: "")]))
+        #expect(s.document.text == "first second\nthree ")
+        #expect(s.selectedText == "second")
+        s.perform(.undo)
+        #expect(s.document.text == "one two\nthree one")
+        // A place that covers a line break, and one beyond the end.
+        s.perform(.select(8..<13))
+        s.perform(.replaceText([TextReplacement(4..<8, with: "+"), TextReplacement(14..<99, with: "1\n2")]))
+        #expect(s.document.text == "one +three 1\n2")
+        #expect(s.selectedText == "three")
+    }
+
     @Test func editsAndRemovesTheLinkAroundTheCursor() {
         let s = session("see site now", 4..<8)
         s.perform(.setLink("example.com"))
@@ -429,7 +443,7 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         s.perform(.select(9..<9))
         s.perform(.linkToHeading(at: 0))
         #expect(s.document.text == "Plan\ntextPlan")
-        s.perform(.replaceText(0..<4, with: "New name"))
+        s.perform(.replaceText([TextReplacement(0..<4, with: "New name")]))
         s.perform(.select(s.document.length..<s.document.length))
         #expect(s.document.position(ofLink: s.selectedLink ?? "") == 0)
     }

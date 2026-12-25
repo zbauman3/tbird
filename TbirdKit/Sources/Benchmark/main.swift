@@ -108,6 +108,11 @@ func measureEditing() {
     watch.measure("format: one word bold", times: 20) { test.perform(.toggle(.bold)) }
     watch.measure("undo: of one word", times: 10) { test.perform(.undo) }
     watch.measure("find: next", times: 10) { test.perform(.find(FindQuery("grandfather"), .forward)) }
+    let places = session.document.matches(for: FindQuery("river")).map { NSValue(range: NSRange($0)) }
+    watch.measure("replace: a common word with the find bar", times: 2) {
+        _ = test.textView.shouldChangeText(inRanges: places, replacementStrings: places.map { _ in "stream" })
+        test.show()
+    } reset: { test.perform(.undo) }
     watch.measure("replace: a common word everywhere", times: 2) { test.perform(.replaceAll(FindQuery("river"), with: "stream")) } reset: { test.perform(.undo) }
     test.moveToMiddle()
     let some = session.document.content(in: 0..<session.document.length / 5)

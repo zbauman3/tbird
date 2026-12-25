@@ -45,8 +45,9 @@ public enum EditorCommand: Hashable, Sendable {
     /// Deletes the selection, or the neighboring unit if nothing is selected. With `closingGap`, one
     /// of the two spaces around deleted whole words goes, too: "one two three" becomes "one three".
     case delete(Direction, TextUnit, closingGap: Bool = false)
-    /// Replaces text outside the selection, for spelling fixes and find and replace.
-    case replaceText(Range<Int>, with: String)
+    /// Replaces text in one or many places outside the selection, for spelling fixes and find and replace.
+    /// They go in order, and do not overlap. The cursor stays beside the same text.
+    case replaceText([TextReplacement])
     /// Replaces whole blocks outside the selection, for changes made by other programs. The cursor
     /// stays beside the same text.
     case replaceBlocks([BlockReplacement])
@@ -147,6 +148,17 @@ extension EditorCommand {
 /// A change to the look of a place: its text, the paragraphs it touches, or the table cells it touches.
 public enum FormatChange: Hashable, Sendable {
     case text(TextFormatChange), paragraph(ParagraphChange), cell(CellFormatChange)
+}
+
+public struct TextReplacement: Hashable, Sendable {
+    public var range: Range<Int>
+    /// Takes on the look of the text that it replaces.
+    public var text: String
+
+    public init(_ range: Range<Int>, with text: String) {
+        self.range = range
+        self.text = text
+    }
 }
 
 public struct BlockReplacement: Hashable, Sendable {

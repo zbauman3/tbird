@@ -126,6 +126,21 @@ private func differences(_ a: NSAttributedString, _ b: NSAttributedString) -> [S
     return (0..<a.length).compactMap { look(a, $0) == look(b, $0) ? nil : "\($0): \(look(a, $0)) instead of \(look(b, $0))" }
 }
 
+/// What the find bar does for Replace All.
+@MainActor
+@Test func replacingEveryMatchIsOneFastStep() throws {
+    let count = 3000
+    let (session, view) = try editor((0..<count).map { "Line \($0) has one word" }.joined(separator: "\n"))
+    let before = session.document
+    let places = session.document.matches(for: FindQuery("word")).map { NSValue(range: NSRange($0)) }
+    let time = ContinuousClock().measure { _ = view.shouldChangeText(inRanges: places, replacementStrings: places.map { _ in "phrase" }) }
+    #expect(session.document.matches(for: FindQuery("phrase")).count == count)
+    #expect(view.string == session.document.text)
+    #expect(time < .seconds(2), "\(time)")
+    session.perform(.undo)
+    #expect(session.document == before)
+}
+
 @MainActor
 @Test func typingStaysFastInALongDocument() throws {
     let line = "A paragraph with enough words in it to look like ordinary writing in a long document."

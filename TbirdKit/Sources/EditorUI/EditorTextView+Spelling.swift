@@ -125,7 +125,7 @@ extension EditorTextView {
                 if let lastFix, lastFix == (range.lowerBound, original) { continue }
                 guard session.document.linkRange(at: range.lowerBound + 1) == nil else { continue }
                 lastFix = (range.lowerBound, original)
-                session.perform(.replaceText(range, with: text))
+                session.perform(.replaceText([TextReplacement(range, with: text)]))
             case .link(let range, let address):
                 let range = range.lowerBound + start..<range.upperBound + start
                 if session.document.linkRange(at: range.lowerBound + 1) == nil { session.perform(.addLink(address, to: range)) }
