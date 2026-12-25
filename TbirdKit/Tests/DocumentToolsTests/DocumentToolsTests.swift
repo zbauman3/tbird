@@ -191,6 +191,110 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(session.document.paragraphs[0].paragraph.runs.count == 3)
     }
 
+    private func readFormatting(_ properties: [String: JSON] = [:]) throws -> [JSON] {
+        let result = tools.call(ToolCall("read_formatting", properties))
+        #expect(!result.isError, "\(result.texts)")
+        return try result.texts.last!.split(separator: "\n").map { try JSONDecoder().decode(JSON.self, from: Data($0.utf8)) }
+    }
+
+    /// "Fruit | Count" over "Pears | 3", between two paragraphs.
+    private func openTable() -> EditorSession {
+        let table = Table(cells: [["Fruit", "Count"], ["Pears", "3"]].map { $0.map { Cell([Paragraph($0)]) } })
+        return open(paragraph(Run("Stock")), .table(table), paragraph(Run("End")))
+    }
+
+    @Test func readsHowTextLooks() throws {
+        let session = open(
+            paragraph(Run("Plan", red), style: .heading1) { $0.alignment = .center },
+            paragraph(Run("One "), Run("two", text { $0.bold = true; $0.highlight = DocumentColor(hex: "FFEE80") })),
+            paragraph(Run("Milk"), change: { $0.list = ListItem(.bulleted, markerColor: DocumentColor(hex: "00FF00")); $0.indent = 1 }))
+        let all = try readFormatting()
+        #expect(all == [
+            ["style": "heading1", "alignment": "center", "parts": [["text": "Plan", "bold": true, "font": "Georgia", "font_size": 24, "color": "#FF0000"]]],
+            ["style": "normal", "parts": [["text": "One ", "font_size": 14], ["text": "two", "bold": true, "font_size": 14, "highlight": "#FFEE80"]]],
+            ["style": "normal", "list": "bulleted", "indent": 1, "marker_color": "#00FF00", "parts": [["text": "Milk", "font_size": 14]]],
+        ])
+        #expect(try readFormatting(["paragraphs": "lists"]) == [all[2]])
+        #expect(try readFormatting(["text": "wo"]) == [["style": "normal", "parts": [["text": "wo", "bold": true, "font_size": 14, "highlight": "#FFEE80"]]]])
+        #expect(try readFormatting(["skip": 2]) == [all[2]])
+        #expect(tools.call(ToolCall("read_formatting", ["skip": 3])).isError)
+        #expect(tools.call(ToolCall("read_formatting", ["size": 3])).isError)
+        #expect(library.changes.isEmpty)
+        session.perform(.select(5..<7))
+        #expect(try readFormatting(["paragraphs": "selection"]) == [["style": "normal", "parts": [["text": "On", "font_size": 14]]]])
+    }
+
+    @Test func longDocumentsAreReadInParts() throws {
+        library.documents = []
+        _ = library.create(named: "Long", RichDocument(text: (1...130).map { "Line \($0)" }.joined(separator: "\n")))
+        #expect(try readFormatting().count == 100)
+        #expect(tools.call(ToolCall("read_formatting")).texts[0].contains("set skip to 100"))
+        #expect(try readFormatting(["skip": 100]).count == 30)
+    }
+
+    @Test func whatIsReadCanBeGivenToOtherText() throws {
+        let session = open(paragraph(Run("Plan", red), style: .heading1) { $0.alignment = .right; $0.spaceAfter = 9; $0.indent = 2 }, paragraph(Run("Next")))
+        guard case .object(var look) = try readFormatting(["text": "Plan"])[0], case .array(let parts)? = look.removeValue(forKey: "parts"),
+              case .object(var part) = parts[0] else { Issue.record("No look"); return }
+        part["text"] = "Next"
+        #expect(!format(look.merging(part) { $1 }).isError)
+        #expect(session.document.paragraphs[1].paragraph.format == session.document.paragraphs[0].paragraph.format)
+        let found = try readFormatting()
+        #expect(found[0]["parts"] == .array(parts))
+        #expect(found[1]["parts"] == [.object(part)])
+    }
+
+    @Test func formatsTableCells() throws {
+        let session = openTable()
+        #expect(!format(["row": 1, "cell_color": "blue", "bold": true]).isError)
+        #expect(library.changes == [6..<11], "The first cell that changed")
+        #expect(!format(["table": 1, "row": 2, "column": 2, "border_color": "#112233", "border_width": 2, "cell_padding": 10, "vertical_alignment": "middle"]).isError)
+        #expect(library.changes.last == 24..<25, "Only the look of the cell changed, but not its text")
+        let table = try #require(session.document.table(at: 1)), blue = NamedColor.highlight[2].color
+        #expect(table.rows.map { $0.map(\.format.background) } == [[blue, blue], [nil, nil]])
+        #expect(table.rows.map { $0.map { $0.paragraphs[0].runs[0].format.bold } } == [[true, true], [nil, nil]])
+        let last = table.rows[1][1].format
+        #expect(last.borderColor == DocumentColor(hex: "112233") && last.borderWidth == 2 && last.padding == 10 && last.verticalAlignment == .middle)
+        #expect(session.selection == 0..<0)
+        #expect(try readFormatting(["row": 2, "column": 2]) == [[
+            "style": "normal", "table": 1, "row": 2, "column": 2, "border_color": "#112233", "border_width": 2, "cell_padding": 10, "vertical_alignment": "middle",
+            "parts": [["text": "3", "font_size": 14]],
+        ]])
+        session.perform(.undo)
+        #expect(session.document.table(at: 1)?.rows[1][1].format == CellFormat())
+        #expect(!format(["text": "Pears", "cell_color": "#FFEE80"]).isError)
+        #expect(session.document.table(at: 1)?.rows[1].map(\.format.background) == [DocumentColor(hex: "FFEE80"), nil])
+    }
+
+    @Test func aSelectionOfCellsIsARectangle() {
+        let session = openTable()
+        // From "Count" to "3", which passes "Pears" in the text.
+        session.perform(.select(12..<25))
+        #expect(!format(["paragraphs": "selection", "cell_color": "green"]).isError)
+        let rows = session.document.table(at: 1)!.rows
+        #expect(rows.map { $0.map { $0.format.background != nil } } == rows.indices.map { row in session.selectedCells!.rows.contains(row) ? [0, 1].map { session.selectedCells!.columns.contains($0) } : [false, false] })
+    }
+
+    @Test func cellsThatAreNotThereAreRefused() {
+        let session = openTable(), before = session.document
+        let bad: [[String: JSON]] = [
+            ["table": 2, "cell_color": "blue"], ["table": 0, "bold": true], ["row": 3, "bold": true], ["column": 9, "bold": true], ["text": "Stock", "cell_color": "blue"],
+            ["paragraphs": "selection", "cell_color": "blue"], ["paragraphs": "selection", "row": 1, "bold": true], ["row": "1", "bold": true], ["row": 1],
+        ]
+        for properties in bad { #expect(format(properties).isError, "\(properties)") }
+        #expect(session.document == before)
+    }
+
+    @Test func setsTheRestOfTheLook() {
+        let session = open(paragraph(Run("one one")), paragraph(Run("two")))
+        #expect(!format(["text": "one", "every_match": true, "indent": 2, "list": "bulleted", "marker_color": "red", "font_weight": "light", "letter_spacing": 1.5]).isError)
+        let found = session.document.paragraphs.map(\.paragraph)
+        #expect(found[0].format.indent == 2, "Two matches in one paragraph indent it once")
+        #expect(found[0].format.list == ListItem(.bulleted, markerColor: NamedColor.text[0].color))
+        #expect(found[0].runs[0].format == text { $0.fontWeight = .light; $0.letterSpacing = 1.5 })
+        #expect(found[1] == Paragraph("two"))
+    }
+
     @Test func createsDocumentsAndSaysWhatIsMissing() {
         let result = tools.call(ToolCall("create_document", ["name": "New", "text": "# Hi\n\n![cat](cat.png) there"]))
         #expect(result.texts[0].contains("Images"))

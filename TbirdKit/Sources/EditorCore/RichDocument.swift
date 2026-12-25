@@ -107,10 +107,23 @@ public struct RichDocument: Hashable, Sendable {
 
     /// The paragraphs a range touches. An empty range touches the paragraph it is in.
     public func paragraphs(touching range: Range<Int>) -> [LocatedParagraph] {
-        let touched = paragraphs.filter { $0.start <= range.upperBound && $0.end >= range.lowerBound }
-        // A selection that ends at the very start of a paragraph does not include that paragraph.
-        if touched.count > 1, touched.last!.start == range.upperBound { return Array(touched.dropLast()) }
-        return touched
+        paragraphs(touching: [range]).map(\.item)
+    }
+
+    /// The paragraphs that each range touches, together with that range. Much faster than asking for one range at a time.
+    public func paragraphs(touching ranges: [Range<Int>]) -> [(item: LocatedParagraph, range: Range<Int>)] {
+        let all = paragraphs
+        return ranges.flatMap { range in
+            var low = 0, high = all.count
+            while low < high {
+                let middle = (low + high) / 2
+                if all[middle].end < range.lowerBound { low = middle + 1 } else { high = middle }
+            }
+            var touched = all[low...].prefix { $0.start <= range.upperBound }
+            // A selection that ends at the very start of a paragraph does not include that paragraph.
+            if touched.count > 1, touched.last!.start == range.upperBound { touched.removeLast() }
+            return touched.map { ($0, range) }
+        }
     }
 
     public func table(at block: Int) -> Table? {
@@ -168,9 +181,54 @@ public struct RichDocument: Hashable, Sendable {
         blocks[block] = .table(table)
     }
 
-    mutating func replaceBlocks(_ range: Range<Int>, with content: [Block]) {
-        blocks.replaceSubrange(range.clamped(to: blocks.indices), with: content)
+    /// The replacements have to go from the end of the document to its start, so that each range stays right.
+    /// `selection` stays at the same place in the text.
+    mutating func replaceBlocks(_ replacements: [BlockReplacement], keeping selection: inout Range<Int>) {
+        var starts = [0]
+        for block in blocks { starts.append(starts.last! + Self.text(of: [block]).utf16.count) }
+        for replacement in replacements {
+            let range = replacement.range.clamped(to: blocks.indices)
+            let old = Self.text(of: blocks[range]), new = Self.text(of: replacement.blocks)
+            let start = starts[range.lowerBound], length = old.utf16.count, growth = new.utf16.count - length
+            func move(_ position: Int) -> Int {
+                if position < start { return position }
+                if position >= start + length { return position + growth }
+                return start + Range(at: position - start).moved(from: old, to: new).lowerBound
+            }
+            let lower = move(selection.lowerBound)
+            selection = lower..<max(move(selection.upperBound), lower)
+            blocks.replaceSubrange(range, with: replacement.blocks)
+        }
         restoreEnding()
+    }
+
+    /// Every paragraph with the line break after it, so that lengths add up.
+    private static func text(of blocks: some Sequence<Block>) -> String {
+        var text = ""
+        for block in blocks {
+            switch block {
+            case .paragraph(let paragraph): text += paragraph.text + "\n"
+            case .table(let table): for cell in table.rows.joined() { for paragraph in cell.paragraphs { text += paragraph.text + "\n" } }
+            }
+        }
+        return text
+    }
+
+    /// Formatting moves no text, so all places can be looked up once.
+    mutating func format(_ places: [Range<Int>], _ changes: [FormatChange]) {
+        for (item, range) in paragraphs(touching: places) {
+            let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
+            for change in changes {
+                switch change {
+                case .text(let change):
+                    if !local.isEmpty { updateParagraph(at: item.location) { $0.transform(local) { change.apply(to: &$0.format) } } }
+                case .paragraph(let change): updateParagraph(at: item.location) { change.apply(to: &$0.format) }
+                case .cell(let change):
+                    guard case .cell(let block, let row, let column, _) = item.location else { continue }
+                    updateTable(at: block) { change.apply(to: &$0.rows[row][column].format) }
+                }
+            }
+        }
     }
 
     mutating func removeBlock(at block: Int) {

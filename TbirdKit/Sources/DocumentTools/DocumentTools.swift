@@ -56,6 +56,7 @@ public final class DocumentTools {
             case "read_selection": return try readSelection(call.arguments)
             case "edit_document": return try edit(call.arguments)
             case "rewrite_document": return try rewrite(call.arguments)
+            case "read_formatting": return try readFormatting(call.arguments)
             case "format_document": return try format(call.arguments)
             case "create_document": return try create(call.arguments)
             default: return .error("tbird has no tool named \(call.name).")
@@ -125,7 +126,7 @@ public final class DocumentTools {
         let shown = try read(Data(old.utf8)), edited = try read(Data(new.utf8))
         let changes = FormatMerge.changes(to: document.session.document, shown: shown.document, edited: edited.document)
         guard !changes.isEmpty else { return ToolResult("Nothing changed. The document already looks like this.") }
-        perform(changes.map { .replaceBlocks($0.range, with: $0.blocks) }, in: document)
+        perform([.replaceBlocks(changes)], in: document)
         return ToolResult("Changed \(Self.label(document))." + Self.note(edited.leftOut, besides: shown.leftOut))
     }
 
@@ -137,8 +138,8 @@ public final class DocumentTools {
             for command in commands { session.perform(command) }
         }
         guard session.document != before else { return false }
-        let old = before.paragraphs, new = session.document.paragraphs
-        let first = zip(old, new).prefix { $0.paragraph == $1.paragraph }.count
+        let after = session.document, old = before.paragraphs, new = after.paragraphs
+        let first = zip(old, new).prefix { $0.paragraph == $1.paragraph && before.cellFormat(at: $0.location) == after.cellFormat(at: $1.location) }.count
         library?.didChange(document, at: new[min(first, new.count - 1)].range)
         return true
     }
@@ -177,5 +178,13 @@ public final class DocumentTools {
         let new = leftOut.filter { item in item.count > known.first { $0.name == item.name }?.count ?? 0 }
         return new.isEmpty ? "" : " tbird does not support this, and left it out: "
             + new.map { $0.name + ($0.note.map { " (\($0))" } ?? "") }.joined(separator: ", ") + "."
+    }
+}
+
+private extension RichDocument {
+    /// `nil` outside tables.
+    func cellFormat(at location: ParagraphLocation) -> CellFormat? {
+        guard case .cell(let block, let row, let column, _) = location else { return nil }
+        return table(at: block)?.rows[row][column].format
     }
 }

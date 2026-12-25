@@ -49,7 +49,7 @@ public enum EditorCommand: Hashable, Sendable {
     case replaceText(Range<Int>, with: String)
     /// Replaces whole blocks outside the selection, for changes made by other programs. The cursor
     /// stays beside the same text.
-    case replaceBlocks(Range<Int>, with: [Block])
+    case replaceBlocks([BlockReplacement])
     /// Moves the selected content to another position, and keeps it selected.
     case moveSelection(to: Int)
     /// Selects the next or previous match, starting again from the other end if needed.
@@ -62,8 +62,8 @@ public enum EditorCommand: Hashable, Sendable {
     // Formatting
     case toggle(TextToggle)
     case formatText(TextFormatChange)
-    /// Formats a range without moving the cursor.
-    case formatRange(Range<Int>, TextFormatChange)
+    /// Formats many places in one pass, without moving the cursor. Each one gets all changes, in this order.
+    case formatPlaces([Range<Int>], [FormatChange])
     /// Makes text larger or smaller by a number of points, keeping differences between sizes.
     case changeFontSize(by: Double)
     /// Links the selection, or the whole link around the cursor. With neither, inserts the address.
@@ -77,8 +77,6 @@ public enum EditorCommand: Hashable, Sendable {
     case copyFormat
     case pasteFormat
     case formatParagraphs(ParagraphChange)
-    /// Formats the paragraphs that a range touches, without moving the cursor.
-    case formatParagraphRange(Range<Int>, ParagraphChange)
     /// Puts the paragraphs in a list, or takes them out if they are all in it already.
     case toggleList(ListKind)
     /// Checks or unchecks the checklist items.
@@ -127,11 +125,11 @@ extension EditorCommand {
             }
         case .formatText(.clear): "Clear Formatting"
         case .formatText(.link): "Link"
-        case .formatText, .formatRange: "Text Formatting"
+        case .formatText, .formatPlaces: "Text Formatting"
         case .changeFontSize(let points): points > 0 ? "Bigger" : "Smaller"
         case .copyFormat: "Copy Style"
         case .pasteFormat: "Paste Style"
-        case .formatParagraphs, .formatParagraphRange: "Paragraph Formatting"
+        case .formatParagraphs: "Paragraph Formatting"
         case .toggleList: "List"
         case .toggleChecked: "Check Item"
         case .insertTable: "Insert Table"
@@ -143,5 +141,21 @@ extension EditorCommand {
         case .setTableColumnWidths, .setTableRowHeight: "Resize Table"
         case .formatCells: "Cell Formatting"
         }
+    }
+}
+
+/// A change to the look of a place: its text, the paragraphs it touches, or the table cells it touches.
+public enum FormatChange: Hashable, Sendable {
+    case text(TextFormatChange), paragraph(ParagraphChange), cell(CellFormatChange)
+}
+
+public struct BlockReplacement: Hashable, Sendable {
+    /// The blocks to take out. Empty to only add some.
+    public var range: Range<Int>
+    public var blocks: [Block]
+
+    public init(_ range: Range<Int>, with blocks: [Block]) {
+        self.range = range
+        self.blocks = blocks
     }
 }

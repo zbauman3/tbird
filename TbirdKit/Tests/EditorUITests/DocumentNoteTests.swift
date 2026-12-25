@@ -18,7 +18,7 @@ import Testing
     }
 
     private func change() {
-        session.perform(.replaceBlocks(1..<2, with: [.paragraph(Paragraph("Three"))]))
+        session.perform(.replaceBlocks([BlockReplacement(1..<2, with: [.paragraph(Paragraph("Three"))])]))
         controller.showNote("Changed", about: 4..<9)
     }
 

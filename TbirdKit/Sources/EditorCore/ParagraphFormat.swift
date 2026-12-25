@@ -107,6 +107,7 @@ public enum ParagraphChange: Hashable, Sendable {
     case spaceBefore(Double?), spaceAfter(Double?)
     /// Moves the indent in or out by a number of levels.
     case indent(by: Int)
+    case indentLevel(Int)
     /// `nil` takes the paragraph out of its list.
     case list(ListKind?)
     case checked(Bool)
@@ -121,6 +122,7 @@ public enum ParagraphChange: Hashable, Sendable {
         case .spaceAfter(let value): format.spaceAfter = value.map { max($0, 0) }
         case .indent(let levels):
             format.indent = min(max(format.indent + levels, 0), ParagraphFormat.maximumIndent)
+        case .indentLevel(let level): format.indent = min(max(level, 0), ParagraphFormat.maximumIndent)
         case .list(let kind):
             format.list = kind.map { ListItem($0, markerColor: format.list?.markerColor) }
         case .checked(let value): 

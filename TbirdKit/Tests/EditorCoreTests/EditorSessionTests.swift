@@ -647,14 +647,14 @@ private struct SeededGenerator: RandomNumberGenerator {
         // Text before, inside, and after the change.
         for (selection, expected) in [(1..<2, 1..<2), (5..<6, 5..<6), (6..<10, 6..<11), (12..<14, 13..<15)] {
             let s = session(blocks, selection)
-            s.perform(.replaceBlocks(1..<2, with: [.paragraph(Paragraph("two 👎x"))]))
+            s.perform(.replaceBlocks([BlockReplacement(1..<2, with: [.paragraph(Paragraph("two 👎x"))])]))
             #expect(s.document.text == "one\ntwo 👎x\nthree")
             #expect(s.selection == expected)
             s.perform(.undo)
             #expect(s.selection == selection)
         }
         let s = session(blocks, 0..<0)
-        s.perform(.replaceBlocks(0..<99, with: [.table(Table(rows: 1, columns: 1))]))
+        s.perform(.replaceBlocks([BlockReplacement(0..<99, with: [.table(Table(rows: 1, columns: 1))])]))
         #expect(s.document.blocks.count == 2, "Text can always follow a table")
     }
 
@@ -674,5 +674,17 @@ private struct SeededGenerator: RandomNumberGenerator {
         #expect(!s.canPerform(.undo))
         s.perform(.redo)
         #expect(s.document.text == "onex")
+    }
+
+    @Test func manyReplacementsKeepTheCursorBetweenThem() {
+        let s = EditorSession(document: RichDocument(text: "one\ntwo\nthree\nfour"), undoManager: UndoManager())
+        s.perform(.select(9..<12))
+        // Four grows, a paragraph comes before "three", and "one" goes away.
+        s.perform(.replaceBlocks([
+            BlockReplacement(3..<4, with: [.paragraph(Paragraph("fourteen"))]), BlockReplacement(2..<2, with: [.paragraph(Paragraph("new"))]),
+            BlockReplacement(0..<1, with: []),
+        ]))
+        #expect(s.document.text == "two\nnew\nthree\nfourteen")
+        #expect((s.document.text as NSString).substring(with: NSRange(s.selection)) == "hre")
     }
 }

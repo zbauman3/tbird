@@ -8,18 +8,12 @@ import Foundation
 /// edited copy (`edited`). What is the same in `shown` and `edited` was not touched, so the document
 /// keeps its own. This works for each paragraph, word, and property, and for any format.
 enum FormatMerge {
-    struct Change: Equatable {
-        /// Blocks of the document.
-        var range: Range<Int>
-        var blocks: [Block]
-    }
-
     /// The changes to make, from the end to the start, so that each range stays right.
-    static func changes(to document: RichDocument, shown: RichDocument, edited: RichDocument) -> [Change] {
+    static func changes(to document: RichDocument, shown: RichDocument, edited: RichDocument) -> [BlockReplacement] {
         let blocks = document.blocks, shown = visible(shown), edited = visible(edited)
         guard !shown.isEmpty else {
             // Whatever is there cannot be seen, such as empty lines.
-            return edited.isEmpty ? [] : [Change(range: blocks.indices, blocks: edited)]
+            return edited.isEmpty ? [] : [BlockReplacement(blocks.indices, with: edited)]
         }
         // Where each shown block is in the document. Formats may leave out empty paragraphs.
         var origins = [Int?](repeating: nil, count: shown.count)
@@ -28,7 +22,7 @@ enum FormatMerge {
         var starts = [Int](repeating: blocks.count, count: shown.count + 1)
         for index in shown.indices.reversed() { starts[index] = origins[index] ?? starts[index + 1] }
 
-        var changes: [Change] = []
+        var changes: [BlockReplacement] = []
         let sources = Matching.sources(of: edited, in: shown, text: text)
         var next = 0, added: [Block] = []
         func finish(upTo source: Int) {
@@ -36,10 +30,10 @@ enum FormatMerge {
             var position = next == 0 ? starts[0] : min(starts[next - 1] + 1, starts[next])
             if next > 0, origins[next - 1] == nil { position = starts[next] }
             if next < source {
-                if !added.isEmpty { changes.append(Change(range: position..<position, blocks: added)) }
-                changes.append(Change(range: starts[next]..<starts[source], blocks: []))
+                if !added.isEmpty { changes.append(BlockReplacement(position..<position, with: added)) }
+                changes.append(BlockReplacement(starts[next]..<starts[source], with: []))
             } else if !added.isEmpty {
-                changes.append(Change(range: position..<position, blocks: added))
+                changes.append(BlockReplacement(position..<position, with: added))
             }
             added = []
         }
@@ -52,9 +46,9 @@ enum FormatMerge {
             next = source + 1
             if block != shown[source] {
                 if let origin = origins[source] {
-                    changes.append(Change(range: origin..<(origin + 1), blocks: [merged(blocks[origin], shown[source], block)]))
+                    changes.append(BlockReplacement(origin..<(origin + 1), with: [merged(blocks[origin], shown[source], block)]))
                 } else {
-                    changes.append(Change(range: starts[source]..<starts[source], blocks: [block]))
+                    changes.append(BlockReplacement(starts[source]..<starts[source], with: [block]))
                 }
             }
         }

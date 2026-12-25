@@ -140,7 +140,7 @@ public final class EditorSession {
             return !extending && !selection.isEmpty || !navigator.neighbor(unit, direction, from: edge).isEmpty
         case .selectUnit(let unit, let choice): return navigator.range(of: unit, choice, from: selection) != nil
         case .moveToHeading(let direction): return heading(direction) != nil
-        case .insertText, .insertParagraph, .insertContent, .replaceText, .replaceBlocks, .formatRange, .formatParagraphRange: return true
+        case .insertText, .insertParagraph, .insertContent, .replaceText, .replaceBlocks, .formatPlaces: return true
         case .insertPlainText(let text, _, _): return !text.isEmpty
         case .formatParagraphs(.checked): return canPerform(.toggleChecked)
         case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
@@ -345,12 +345,8 @@ public final class EditorSession {
                     cursor = Range(at: end)
                 }
             }
-        case .replaceBlocks(let range, let blocks):
-            commit(named: command.title) { document, cursor in
-                let before = document.text
-                document.replaceBlocks(range, with: blocks)
-                cursor = selection.moved(from: before, to: document.text)
-            }
+        case .replaceBlocks(let replacements):
+            commit(named: command.title) { document, cursor in document.replaceBlocks(replacements, keeping: &cursor) }
         case .delete(let direction, let unit, let closingGap): delete(direction, unit, closingGap: closingGap)
         case .moveSelection(let target):
             let content = document.content(in: selection).blocks
@@ -390,14 +386,8 @@ public final class EditorSession {
             let range = document.clamped(range)
             let link = LinkAddress.completed(address)
             commit(named: command.title) { document, _ in document.transformRuns(in: range) { $0.format.link = link } }
-        case .formatRange(let range, let change):
-            let range = document.clamped(range)
-            commit(named: command.title) { document, _ in document.transformRuns(in: range) { change.apply(to: &$0.format) } }
-        case .formatParagraphRange(let range, let change):
-            let items = document.paragraphs(touching: document.clamped(range))
-            commit(named: command.title) { document, _ in
-                for item in items { document.updateParagraph(at: item.location) { change.apply(to: &$0.format) } }
-            }
+        case .formatPlaces(let places, let changes):
+            commit(named: command.title) { document, _ in document.format(places.map(document.clamped), changes) }
         case .linkToHeading(let position): link(toHeadingAt: position)
         case .changeCase(let letterCase):
             commit(named: command.title) { document, cursor in
