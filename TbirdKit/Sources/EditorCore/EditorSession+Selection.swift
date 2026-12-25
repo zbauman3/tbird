@@ -1,0 +1,81 @@
+/// What is selected, and how it looks.
+extension EditorSession {
+    public var selectedText: String {
+        document.content(in: selection).text
+    }
+
+    public var selectedParagraphs: [LocatedParagraph] {
+        document.paragraphs(touching: selection)
+    }
+
+    /// The format of the selection's first character, or of the next typed text.
+    /// It includes only what was set directly, not what comes from the paragraph style.
+    public var directFormat: TextFormat {
+        if selection.isEmpty { return pendingFormat ?? inheritedFormat }
+        var first: TextFormat?
+        _ = hasSelectedText { format, _ in
+            first = format
+            return true
+        }
+        return first ?? TextFormat()
+    }
+
+    /// The format as it appears, including the paragraph style.
+    public var visibleFormat: TextFormat {
+        directFormat.filled(from: firstParagraph.paragraph.format.style.textFormat)
+    }
+
+    public func isOn(_ toggle: TextToggle) -> Bool {
+        if selection.isEmpty { return toggle.isOn(in: visibleFormat) }
+        var hasText = false
+        let hasOther = hasSelectedText { format, style in
+            hasText = true
+            return !toggle.isOn(in: format.filled(from: style.textFormat))
+        }
+        return hasText && !hasOther
+    }
+
+    /// The address of the link the selection starts in.
+    public var selectedLink: String? {
+        if !selection.isEmpty, let link = directFormat.link { return link }
+        guard let range = document.linkRange(at: selection.lowerBound) else { return nil }
+        return document.textFormat(at: range.lowerBound).link
+    }
+
+    /// The table cells the selection touches, or `nil` when it is not inside one table.
+    public var selectedCells: (block: Int, rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
+        guard firstParagraph.location.isInTable else { return nil }
+        var block: Int?, rows: [Int] = [], columns: [Int] = []
+        for item in selectedParagraphs {
+            guard case .cell(let itemBlock, let row, let column, _) = item.location, block ?? itemBlock == itemBlock else { return nil }
+            block = itemBlock
+            rows.append(row)
+            columns.append(column)
+        }
+        guard let block else { return nil }
+        return (block, rows.min()!...rows.max()!, columns.min()!...columns.max()!)
+    }
+
+    /// The paragraph that the selection starts in. Much faster than asking for all of them.
+    public var firstParagraph: LocatedParagraph { document.paragraph(at: selection.lowerBound) }
+
+    /// Whether any selected text has a format that fits. Goes through them in order, and stops at the first.
+    private func hasSelectedText(where fits: (TextFormat, NamedStyle) -> Bool) -> Bool {
+        let paragraphs = document.paragraphs
+        for item in paragraphs[paragraphs.firstIndex { $0.end >= selection.lowerBound }...] where !selection.isEmpty {
+            if item.start >= selection.upperBound { break }
+            let local = max(selection.lowerBound - item.start, 0)..<max(min(selection.upperBound, item.end) - item.start, 0)
+            if item.paragraph.hasText(in: local, where: { fits($0, item.paragraph.format.style) }) { return true }
+        }
+        return false
+    }
+
+    /// Typed text looks like the text before the cursor, except that links do not grow at their end.
+    var inheritedFormat: TextFormat {
+        let item = firstParagraph, offset = selection.lowerBound - item.start
+        let after = offset < item.length ? item.paragraph.textFormat(at: offset) : nil
+        var format = offset > 0 ? item.paragraph.textFormat(at: offset - 1) : after ?? TextFormat()
+        if format.link != after?.link || offset == 0 { format.link = nil }
+        return format
+    }
+}

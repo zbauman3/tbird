@@ -24,7 +24,7 @@ public final class EditorSession {
     public private(set) var document: RichDocument
     public private(set) var selection: Range<Int> = 0..<0
     /// The format for the next typed text, when it differs from the text around the cursor.
-    private var pendingFormat: TextFormat?
+    private(set) var pendingFormat: TextFormat?
 
     public let undoManager: UndoManager
     private var observers: [(Event) -> Void] = []
@@ -34,7 +34,7 @@ public final class EditorSession {
     /// Whether commands belong to one undo step right now, and whether any of them needs one.
     private var step: (needsUndo: Bool, name: String)?
     /// Shared by every open document.
-    private static var copiedFormat: (text: TextFormat, paragraph: ParagraphFormat)? { didSet { copyCount += 1 } }
+    static var copiedFormat: (text: TextFormat, paragraph: ParagraphFormat)? { didSet { copyCount += 1 } }
     private static var copyCount = 0
     private var eventCount = 0
 
@@ -76,87 +76,6 @@ public final class EditorSession {
     /// Puts text that is still being entered into the document, as each command does. Call this before
     /// working out a change from the document's content.
     public func finishTyping() { finishInput?(.command) }
-
-    // MARK: Describing the selection
-
-    public var selectedText: String {
-        document.content(in: selection).text
-    }
-
-    public var selectedParagraphs: [LocatedParagraph] {
-        document.paragraphs(touching: selection)
-    }
-
-    /// The format of the selection's first character, or of the next typed text.
-    /// It includes only what was set directly, not what comes from the paragraph style.
-    public var directFormat: TextFormat {
-        if selection.isEmpty { return pendingFormat ?? inheritedFormat }
-        var first: TextFormat?
-        _ = hasSelectedText { format, _ in
-            first = format
-            return true
-        }
-        return first ?? TextFormat()
-    }
-
-    /// The format as it appears, including the paragraph style.
-    public var visibleFormat: TextFormat {
-        directFormat.filled(from: firstParagraph.paragraph.format.style.textFormat)
-    }
-
-    public func isOn(_ toggle: TextToggle) -> Bool {
-        if selection.isEmpty { return toggle.isOn(in: visibleFormat) }
-        var hasText = false
-        let hasOther = hasSelectedText { format, style in
-            hasText = true
-            return !toggle.isOn(in: format.filled(from: style.textFormat))
-        }
-        return hasText && !hasOther
-    }
-
-    /// The address of the link the selection starts in.
-    public var selectedLink: String? {
-        if !selection.isEmpty, let link = directFormat.link { return link }
-        guard let range = document.linkRange(at: selection.lowerBound) else { return nil }
-        return document.textFormat(at: range.lowerBound).link
-    }
-
-    /// The table cells the selection touches, or `nil` when it is not inside one table.
-    public var selectedCells: (block: Int, rows: ClosedRange<Int>, columns: ClosedRange<Int>)? {
-        guard firstParagraph.location.isInTable else { return nil }
-        var block: Int?, rows: [Int] = [], columns: [Int] = []
-        for item in selectedParagraphs {
-            guard case .cell(let itemBlock, let row, let column, _) = item.location, block ?? itemBlock == itemBlock else { return nil }
-            block = itemBlock
-            rows.append(row)
-            columns.append(column)
-        }
-        guard let block else { return nil }
-        return (block, rows.min()!...rows.max()!, columns.min()!...columns.max()!)
-    }
-
-    /// The paragraph that the selection starts in. Much faster than asking for all of them.
-    public var firstParagraph: LocatedParagraph { document.paragraph(at: selection.lowerBound) }
-
-    /// Whether any selected text has a format that fits. Goes through them in order, and stops at the first.
-    private func hasSelectedText(where fits: (TextFormat, NamedStyle) -> Bool) -> Bool {
-        let paragraphs = document.paragraphs
-        for item in paragraphs[paragraphs.firstIndex { $0.end >= selection.lowerBound }...] where !selection.isEmpty {
-            if item.start >= selection.upperBound { break }
-            let local = max(selection.lowerBound - item.start, 0)..<max(min(selection.upperBound, item.end) - item.start, 0)
-            if item.paragraph.hasText(in: local, where: { fits($0, item.paragraph.format.style) }) { return true }
-        }
-        return false
-    }
-
-    /// Typed text looks like the text before the cursor, except that links do not grow at their end.
-    private var inheritedFormat: TextFormat {
-        let item = firstParagraph, offset = selection.lowerBound - item.start
-        let after = offset < item.length ? item.paragraph.textFormat(at: offset) : nil
-        var format = offset > 0 ? item.paragraph.textFormat(at: offset - 1) : after ?? TextFormat()
-        if format.link != after?.link || offset == 0 { format.link = nil }
-        return format
-    }
 
     // MARK: Running commands
 
@@ -223,10 +142,7 @@ public final class EditorSession {
         case .formatText(let change): format(change, named: command.title)
         case .find(let query, let direction): find(query, direction)
         case .changeFontSize(let points): changeFontSize(by: points)
-        case .copyFormat:
-            var text = directFormat
-            text.link = nil
-            Self.copiedFormat = (text, firstParagraph.paragraph.format)
+        case .copyFormat: copyFormat()
         case .pasteFormat: pasteFormat()
         default: edit(command)
         }
@@ -280,60 +196,14 @@ public final class EditorSession {
         notify(.selectionChanged)
     }
 
+    /// Sets the format for the next typed text.
+    func type(in format: TextFormat) {
+        pendingFormat = format
+        isTyping = false
+        notify(.selectionChanged)
+    }
+
     // MARK: Editing
-
-    private func format(_ change: TextFormatChange, named name: String) {
-        if selection.isEmpty {
-            var format = directFormat
-            change.apply(to: &format)
-            pendingFormat = format
-            isTyping = false
-            notify(.selectionChanged)
-        } else {
-            commit(named: name) { document, _ in
-                document.transformRuns(in: selection) { run, _ in change.apply(to: &run.format) }
-            }
-        }
-    }
-
-    private func changeFontSize(by points: Double) {
-        if selection.isEmpty {
-            format(.fontSize((visibleFormat.fontSize ?? 14) + points), named: "Font Size")
-            return
-        }
-        commit(named: "Font Size") { document, _ in
-            document.transformRuns(in: selection) { run, style in
-                let size = run.format.fontSize ?? style.textFormat.fontSize ?? 14
-                TextFormatChange.fontSize(size + points).apply(to: &run.format)
-            }
-        }
-    }
-
-    /// With text selected, only the text changes, unless whole paragraphs are selected.
-    private func pasteFormat() {
-        guard let copied = Self.copiedFormat else { return }
-        let items = selectedParagraphs
-        let coversParagraphs = selection.isEmpty || selection.lowerBound <= items[0].start && selection.upperBound >= items.last!.end
-        commit(named: "Paste Style") { document, _ in
-            let range = selection.isEmpty ? items[0].range : selection
-            document.transformRuns(in: range) { run, _ in
-                let link = run.format.link
-                run.format = copied.text
-                run.format.link = link
-            }
-            if coversParagraphs {
-                for item in items {
-                    document.updateParagraph(at: item.location) { paragraph in
-                        let isChecked = paragraph.format.list?.isChecked ?? false
-                        let anchor = paragraph.format.anchor
-                        paragraph.format = copied.paragraph
-                        paragraph.format.anchor = anchor
-                        paragraph.format.list?.isChecked = isChecked
-                    }
-                }
-            }
-        }
-    }
 
     private func edit(_ command: EditorCommand) {
         let selection = selection
@@ -456,16 +326,14 @@ public final class EditorSession {
                 .paragraph(Paragraph([], format: format)), .paragraph(Paragraph([], format: next)),
             ]))
         }
-        type(in: textFormat)
+        keepTyping(in: textFormat)
     }
 
     /// Gives the next typed text a format, such as the one of text that is gone now. Links do not go on.
-    private func type(in format: TextFormat) {
+    func keepTyping(in format: TextFormat) {
         var format = format
         format.link = inheritedFormat.link
-        guard format != inheritedFormat else { return }
-        pendingFormat = format
-        notify(.selectionChanged)
+        if format != inheritedFormat { type(in: format) }
     }
 
     /// Adds spaces around content that was just inserted. The cursor ends up after them.
@@ -501,37 +369,7 @@ public final class EditorSession {
             cursor = Range(at: range.lowerBound)
         }
         // Text typed in place of deleted text keeps its look.
-        type(in: format)
-    }
-
-    private static func change(_ letterCase: LetterCase, in range: Range<Int>, of document: inout RichDocument) {
-        // Work from the end, because changing case can change the length of text.
-        for item in document.paragraphs(touching: range).reversed() {
-            let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
-            var startsWord = true
-            document.updateParagraph(at: item.location) { paragraph in
-                paragraph.transform(local) { run in
-                    switch letterCase {
-                    case .lowercase: run.text = run.text.localizedLowercase
-                    case .uppercase: run.text = run.text.localizedUppercase
-                    case .titleCase:
-                        run.text = run.text.reduce(into: "") { result, character in
-                            result += startsWord ? character.uppercased() : character.lowercased()
-                            startsWord = !(character.isLetter || character.isNumber || character == "'" || character == "’")
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func formatParagraphs(named name: String, _ change: (inout ParagraphFormat) -> Void) {
-        let items = selectedParagraphs, typed = pendingFormat
-        commit(named: name) { document, _ in
-            for item in items { document.updateParagraph(at: item.location) { change(&$0.format) } }
-        }
-        // Someone may turn on bold first, and then center the line.
-        if let typed { type(in: typed) }
+        keepTyping(in: format)
     }
 
     // MARK: Undo
@@ -605,60 +443,5 @@ public final class EditorSession {
     private func notify(_ event: Event) {
         eventCount += 1
         for observer in observers { observer(event) }
-    }
-}
-
-/// The document that an undo step goes back to.
-///
-/// The latest step keeps the whole document, because more typing can join it. When the next step
-/// starts, only the blocks that differ stay, so that a long history takes little memory.
-@MainActor
-private final class UndoStep {
-    private enum Content {
-        case all(RichDocument)
-        /// What to replace in the document that came after it.
-        case difference(BlockReplacement)
-    }
-
-    private var content: Content
-
-    init(_ document: RichDocument) { content = .all(document) }
-
-    func shorten(followedBy next: RichDocument) {
-        if case .all(let document) = content { content = .difference(next.difference(to: document)) }
-    }
-
-    /// Steps are undone in order, so the current document is always the one that came after this.
-    func document(before current: RichDocument) -> RichDocument {
-        switch content {
-        case .all(let document): return document
-        case .difference(let difference):
-            var document = current
-            document.apply(difference)
-            return document
-        }
-    }
-}
-
-extension Range where Bound == Int {
-    /// An empty range: a cursor.
-    init(at position: Int) {
-        self = position..<position
-    }
-
-    /// The same place after one part of a text changed. Inside that part, it stays as close as it can.
-    func moved(from old: String, to new: String) -> Range<Int> {
-        let old = Array(old.utf16), text = new as NSString, new = Array(new.utf16)
-        let prefix = zip(old, new).prefix { $0 == $1 }.count
-        let suffix = Swift.min(zip(old.reversed(), new.reversed()).prefix { $0 == $1 }.count, Swift.min(old.count, new.count) - prefix)
-        func move(_ position: Int) -> Int {
-            if position <= prefix { return position }
-            if position >= old.count - suffix { return position + new.count - old.count }
-            let position = Swift.min(position, new.count - suffix)
-            // Never inside a character, such as an emoji.
-            return position < new.count ? text.rangeOfComposedCharacterSequence(at: position).location : position
-        }
-        let start = move(lowerBound)
-        return start..<Swift.max(move(upperBound), start)
     }
 }
