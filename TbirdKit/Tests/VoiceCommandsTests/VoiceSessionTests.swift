@@ -61,6 +61,27 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.log.last?.mode == .command)
     }
 
+    @Test func dictationGoesOnAfterTextThatWasChanged() async {
+        await say("select the last word", "bold", "dictation mode", "six")
+        #expect(editor.document.text == "One two. Three four five six.")
+        await say("command mode", "select the last word", "bold", "bold", "dictation mode", "seven")
+        #expect(editor.document.text == "One two. Three four five six seven.", "Also if it was bold already")
+        await say("command mode", "select the last word", "italic, then dictation mode", "eight")
+        #expect(editor.document.text == "One two. Three four five six seven eight.")
+        await say("command mode", "select this paragraph", "heading 1", "dictation mode", "Nine.")
+        #expect(editor.document.text == "One two. Three four five six seven eight. Nine.")
+    }
+
+    /// As when typing. This is how to correct a word.
+    @Test func dictationReplacesTextThatWasOnlySelected() async {
+        await say("bold the last word", "select the last word", "dictation mode", "six")
+        #expect(editor.document.text == "One two. Three four six.")
+        await say("command mode", "select the last word", "bold")
+        editor.perform(.select(0..<3))
+        await say("dictation mode", "Four")
+        #expect(editor.document.text == "Four two. Three four six.", "Something else was selected since")
+    }
+
     @Test func dictationModeStartsEvenIfTheCommandDoesNotApply() async {
         await say("redo dictation mode")
         #expect(voice.mode == .dictation && voice.feedback?.kind == .refused)

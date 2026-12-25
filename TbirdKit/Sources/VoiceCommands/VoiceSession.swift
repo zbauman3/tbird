@@ -95,6 +95,8 @@ public final class VoiceSession {
             guard mode != oldValue else { return }
             interrupt()
             if oldValue == .dictation { keepUnfinishedWords() }
+            // The text was selected to change it, not to replace it.
+            if mode == .dictation, lastChange == editor.moment { editor.perform(.collapseSelection(.forward)) }
             writer.startOver()
             show(unfinished: "")
             recognitionChanged(recognition, isRunningControl)
@@ -151,6 +153,9 @@ public final class VoiceSession {
     /// Unfinished words that were written when voice was paused. Their phrase can still arrive.
     @ObservationIgnored private var keptWords: [String] = []
     @ObservationIgnored private var isRunningControl = false
+    /// When a command last changed something, such as making the selection bold. Any other moment means
+    /// that something else happened since.
+    @ObservationIgnored private var lastChange: EditorSession.Moment?
     /// Counts what ends a command that is still being understood: a pause, a new mode, or stopping.
     @ObservationIgnored private var interruptions = 0
 
@@ -450,6 +455,7 @@ public final class VoiceSession {
         let isHistory = steps.contains { [.run(.undo), .run(.redo)].contains($0.once) }
         if isHistory { performAll() } else { editor.performAsOneStep(performAll) }
         if let refusal { return Feedback(kind: .refused, message: refusal) }
+        lastChange = readings.last?.path.first == "change" ? editor.moment : nil
         return Feedback(kind: .done, message: readings.map(\.summary).joined(separator: ", then "))
     }
 

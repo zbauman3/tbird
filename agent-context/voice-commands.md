@@ -51,6 +51,7 @@ The names are "dictation mode" and "command mode". Only these are suggested, but
 - **Other names:** "writing", "write", "text", "typing", or "speech" for dictation, and "edit" or "editing" for commands
 - **Without "mode":** "start dictating", "switch to writing", "start commands". In command mode, "dictate" and "dictation" are enough
 - **Misheard, only in command mode:** "right mode", "ride mode", "riding mode"
+- **After a change, dictation goes on after the selected text:** "select last word", "bold", "dictation mode". Text that was only selected is replaced, as when typing
 - **After a command, without a pause:** "italic, dictation mode". Dictation starts even if the command did not apply, because text would follow. "Find dictation mode" and "select the word dictation" look for the words
 
 In command mode, other short phrases that end in "mode", and "right" or "write" by themselves, do nothing and get **feedback**. They never reach the model, because it takes them for "align right".
