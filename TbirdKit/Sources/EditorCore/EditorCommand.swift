@@ -62,6 +62,8 @@ public enum EditorCommand: Hashable, Sendable {
     // Formatting
     case toggle(TextToggle)
     case formatText(TextFormatChange)
+    /// Formats a range without moving the cursor.
+    case formatRange(Range<Int>, TextFormatChange)
     /// Makes text larger or smaller by a number of points, keeping differences between sizes.
     case changeFontSize(by: Double)
     /// Links the selection, or the whole link around the cursor. With neither, inserts the address.
@@ -75,6 +77,8 @@ public enum EditorCommand: Hashable, Sendable {
     case copyFormat
     case pasteFormat
     case formatParagraphs(ParagraphChange)
+    /// Formats the paragraphs that a range touches, without moving the cursor.
+    case formatParagraphRange(Range<Int>, ParagraphChange)
     /// Puts the paragraphs in a list, or takes them out if they are all in it already.
     case toggleList(ListKind)
     /// Checks or unchecks the checklist items.
@@ -123,11 +127,11 @@ extension EditorCommand {
             }
         case .formatText(.clear): "Clear Formatting"
         case .formatText(.link): "Link"
-        case .formatText: "Text Formatting"
+        case .formatText, .formatRange: "Text Formatting"
         case .changeFontSize(let points): points > 0 ? "Bigger" : "Smaller"
         case .copyFormat: "Copy Style"
         case .pasteFormat: "Paste Style"
-        case .formatParagraphs: "Paragraph Formatting"
+        case .formatParagraphs, .formatParagraphRange: "Paragraph Formatting"
         case .toggleList: "List"
         case .toggleChecked: "Check Item"
         case .insertTable: "Insert Table"

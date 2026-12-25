@@ -23,13 +23,13 @@ enum FormatMerge {
         }
         // Where each shown block is in the document. Formats may leave out empty paragraphs.
         var origins = [Int?](repeating: nil, count: shown.count)
-        _ = Alignment.gaps(blocks.map(text), shown.map(text)) { origins[$1] = $0 }
+        _ = Matching.gaps(blocks.map(text), shown.map(text)) { origins[$1] = $0 }
         /// Where each shown block starts, and with it the empty paragraphs after it.
         var starts = [Int](repeating: blocks.count, count: shown.count + 1)
         for index in shown.indices.reversed() { starts[index] = origins[index] ?? starts[index + 1] }
 
         var changes: [Change] = []
-        let sources = Alignment.sources(of: edited, in: shown, text: text)
+        let sources = Matching.sources(of: edited, in: shown, text: text)
         var next = 0, added: [Block] = []
         func finish(upTo source: Int) {
             // New blocks go right after the one before them.
@@ -89,7 +89,7 @@ enum FormatMerge {
 
     private static func merged(_ old: Table, _ shown: Table, _ new: Table) -> Table {
         guard old.rows.count == shown.rows.count, old.columnCount == shown.columnCount, old.columnCount == new.columnCount else { return new }
-        let sources = Alignment.sources(of: new.rows, in: shown.rows, text: text)
+        let sources = Matching.sources(of: new.rows, in: shown.rows, text: text)
         var last = 0
         let rows = new.rows.enumerated().map { index, cells in
             // A new row looks like the one above it.
@@ -106,7 +106,7 @@ enum FormatMerge {
     private static func merged(_ old: [Paragraph], _ shown: [Paragraph], _ new: [Paragraph]) -> [Paragraph] {
         if new == shown { return old }
         guard old.count == shown.count else { return new }
-        let sources = Alignment.sources(of: new, in: shown, text: text)
+        let sources = Matching.sources(of: new, in: shown, text: text)
         return new.enumerated().map { index, paragraph in sources[index].map { merged(old[$0], shown[$0], paragraph) } ?? paragraph }
     }
 
@@ -131,7 +131,7 @@ enum FormatMerge {
         for word in shownWords { starts.append(starts.last! + word.text.utf16.count) }
 
         var pieces = [[Run]](repeating: [], count: newWords.count)
-        let gaps = Alignment.gaps(shownWords, newWords) { from, to in pieces[to] = old.runs(in: starts[from]..<starts[from + 1]) }
+        let gaps = Matching.gaps(shownWords, newWords) { from, to in pieces[to] = old.runs(in: starts[from]..<starts[from + 1]) }
         for (from, to) in gaps {
             for (index, position) in to.enumerated() {
                 // New words look like the ones they replace, or else like the one before them.

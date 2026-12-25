@@ -1,7 +1,7 @@
 import Foundation
 
 /// Finds which parts of an edited list came from which parts of the old one.
-enum Alignment {
+enum Matching {
     /// For each new item, the index of the old one it is or was made from. Indices only go up.
     static func sources<Item: Hashable>(of new: [Item], in old: [Item], text: (Item) -> String) -> [Int?] {
         var result = [Int?](repeating: nil, count: new.count)

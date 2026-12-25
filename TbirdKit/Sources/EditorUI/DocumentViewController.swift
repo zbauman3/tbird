@@ -6,10 +6,12 @@ import SwiftUI
 public final class DocumentViewController: NSSplitViewController {
     public let editor: EditorViewController
     private let content: NSSplitViewItem
+    let note: DocumentNote
 
     public init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
         editor = EditorViewController(session: session, clipboardFormats: clipboardFormats)
         content = NSSplitViewItem(viewController: editor)
+        note = DocumentNote(editor: editor)
         super.init(nibName: nil, bundle: nil)
         let model = OutlineModel(session: session) { [weak editor] in editor?.focusText() }
         let outline = NSHostingController(rootView: OutlineView(model: model))
@@ -22,6 +24,7 @@ public final class DocumentViewController: NSSplitViewController {
         addSplitViewItem(sidebar)
         let formatBar = FormatBar(editor: editor)
         content.addTopAlignedAccessoryViewController(formatBar)
+        content.addTopAlignedAccessoryViewController(NoteBarController(note: note))
         // Narrow enough for small windows, but never so narrow that it cuts off the format bar.
         content.minimumThickness = max(320, formatBar.view.fittingSize.width)
         addSplitViewItem(content)
@@ -36,6 +39,10 @@ public final class DocumentViewController: NSSplitViewController {
     public func addBottomBar(_ bar: NSSplitViewItemAccessoryViewController) {
         content.addBottomAlignedAccessoryViewController(bar)
     }
+
+    /// Tells the user about a change that they did not make, with ways to see it and to undo it.
+    /// `range` is where it is. Call this right after the change.
+    public func showNote(_ message: String, about range: Range<Int>) { note.show(message, about: range) }
 
     /// Lets menus and the toolbar reach the editor while the outline has the keyboard.
     public override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {

@@ -24,6 +24,10 @@ public protocol DocumentLibrary: AnyObject {
     var documents: [OpenDocument] { get }
     /// Opens a new document. Returns `nil` if that is not possible.
     func create(named name: String, _ content: RichDocument) -> OpenDocument?
+    /// The exact name of a font family that is installed, or `nil`.
+    func fontFamily(named name: String) -> String?
+    /// Called after each change, so that the app can tell the user. `range` is the first paragraph that is different now.
+    func didChange(_ document: OpenDocument, at range: Range<Int>)
 }
 
 /// Lets AI apps read and change open documents as text in an outside format, such as Markdown.
@@ -32,7 +36,7 @@ public protocol DocumentLibrary: AnyObject {
 /// cannot hold, such as fonts and colors, stays wherever the text stays (see `FormatMerge`).
 @MainActor
 public final class DocumentTools {
-    private weak var library: (any DocumentLibrary)?
+    weak var library: (any DocumentLibrary)?
     private let read: @Sendable (Data) throws -> ImportedDocument
     private let write: @Sendable (RichDocument) throws -> Data
 
@@ -52,6 +56,7 @@ public final class DocumentTools {
             case "read_selection": return try readSelection(call.arguments)
             case "edit_document": return try edit(call.arguments)
             case "rewrite_document": return try rewrite(call.arguments)
+            case "format_document": return try format(call.arguments)
             case "create_document": return try create(call.arguments)
             default: return .error("tbird has no tool named \(call.name).")
             }
@@ -62,7 +67,7 @@ public final class DocumentTools {
         }
     }
 
-    private struct Problem: Error { let message: String }
+    struct Problem: Error { let message: String }
 
     // MARK: Reading
 
@@ -120,10 +125,22 @@ public final class DocumentTools {
         let shown = try read(Data(old.utf8)), edited = try read(Data(new.utf8))
         let changes = FormatMerge.changes(to: document.session.document, shown: shown.document, edited: edited.document)
         guard !changes.isEmpty else { return ToolResult("Nothing changed. The document already looks like this.") }
-        document.session.performAsOneStep(named: "AI Edit") {
-            for change in changes { document.session.perform(.replaceBlocks(change.range, with: change.blocks)) }
-        }
+        perform(changes.map { .replaceBlocks($0.range, with: $0.blocks) }, in: document)
         return ToolResult("Changed \(Self.label(document))." + Self.note(edited.leftOut, besides: shown.leftOut))
+    }
+
+    /// Runs commands as one step to undo, and returns whether they changed anything.
+    @discardableResult
+    func perform(_ commands: [EditorCommand], in document: OpenDocument) -> Bool {
+        let session = document.session, before = session.document
+        session.performAsOneStep(named: "AI Edit") {
+            for command in commands { session.perform(command) }
+        }
+        guard session.document != before else { return false }
+        let old = before.paragraphs, new = session.document.paragraphs
+        let first = zip(old, new).prefix { $0.paragraph == $1.paragraph }.count
+        library?.didChange(document, at: new[min(first, new.count - 1)].range)
+        return true
     }
 
     private func create(_ arguments: [String: JSON]) throws -> ToolResult {
@@ -135,7 +152,7 @@ public final class DocumentTools {
 
     // MARK: Arguments and answers
 
-    private func document(_ arguments: [String: JSON], isRequired: Bool) throws -> OpenDocument {
+    func document(_ arguments: [String: JSON], isRequired: Bool) throws -> OpenDocument {
         let documents = library?.documents ?? []
         guard let id = arguments["document"]?.string else {
             if isRequired { throw Problem(message: "Say which document to change. list_documents has their ids.") }
@@ -153,7 +170,7 @@ public final class DocumentTools {
 
     private func text(_ document: RichDocument) throws -> String { String(decoding: try write(document), as: UTF8.self) }
 
-    private static func label(_ document: OpenDocument) -> String { "\(document.id) (\(document.name))" }
+    static func label(_ document: OpenDocument) -> String { "\(document.id) (\(document.name))" }
 
     /// What the new text had that tbird cannot show, without what was reported about the old text.
     private static func note(_ leftOut: [LeftOutItem], besides known: [LeftOutItem] = []) -> String {

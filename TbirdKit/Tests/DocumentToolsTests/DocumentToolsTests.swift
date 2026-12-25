@@ -8,6 +8,10 @@ import Testing
 @MainActor
 private final class Library: DocumentLibrary {
     var documents: [OpenDocument] = []
+    var changes: [Range<Int>] = []
+
+    func fontFamily(named name: String) -> String? { name.lowercased() == "georgia" ? "Georgia" : nil }
+    func didChange(_ document: OpenDocument, at range: Range<Int>) { changes.append(range) }
 
     func create(named name: String, _ content: RichDocument) -> OpenDocument? {
         let undoManager = UndoManager()
@@ -139,6 +143,52 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(session.document.text == "one one")
         #expect(!edit("one", "x", all: true).isError)
         #expect(session.document.text == "x x")
+    }
+
+    private func format(_ properties: [String: JSON]) -> ToolResult {
+        tools.call(ToolCall("format_document", properties.merging(["document": "document-1"]) { $1 }))
+    }
+
+    @Test func formatsPlacesWithoutMovingTheCursor() {
+        let session = open(paragraph(Run("Plan"), style: .heading1), paragraph(Run("One two one")), paragraph(Run("Next"), style: .heading2))
+        session.perform(.select(6..<6))
+        #expect(!format(["paragraphs": "headings", "color": "Blue", "alignment": "center"]).isError)
+        #expect(!format(["text": "two", "font": "georgia", "font_size": 20.5, "bold": true, "highlight": "#FFEE80"]).isError)
+        let found = session.document.paragraphs.map(\.paragraph)
+        #expect([0, 2].allSatisfy { found[$0].runs[0].format.color == NamedColor.text[5].color && found[$0].format.alignment == .center })
+        #expect(found[1].format.alignment == nil)
+        #expect(found[1].runs.map(\.text) == ["One ", "two", " one"])
+        #expect(found[1].runs[1].format == text { $0.fontName = "Georgia"; $0.fontSize = 20.5; $0.bold = true; $0.highlight = DocumentColor(hex: "FFEE80") })
+        #expect(session.selection == 6..<6)
+        #expect(library.changes == [0..<4, 5..<16], "The app hears where")
+        #expect(format(["paragraphs": "headings", "color": "blue"]).texts[0].hasPrefix("Nothing changed"))
+        #expect(library.changes.count == 2)
+        session.perform(.undo)
+        #expect(session.document.paragraphs[1].paragraph.runs.count == 1, "One call is one step")
+    }
+
+    @Test func formatsStylesListsAndSelections() {
+        let session = open(paragraph(Run("Milk", red)), paragraph(Run("Eggs")))
+        #expect(!format(["paragraphs": "all", "list": "checklist"]).isError)
+        #expect(session.document.paragraphs.allSatisfy { $0.paragraph.format.list?.kind == .checklist })
+        session.perform(.select(1..<3))
+        #expect(!format(["paragraphs": "selection", "clear_formatting": true, "italic": true]).isError)
+        #expect(session.document.paragraphs[0].paragraph.runs == [Run("M", red), Run("il", text { $0.italic = true }), Run("k", red)])
+        #expect(!format(["text": "Eggs", "style": "heading1", "list": "none"]).isError)
+        #expect(session.document.paragraphs[1].paragraph.format == ParagraphFormat(style: .heading1))
+    }
+
+    @Test func unclearFormattingIsRefused() {
+        let session = open(paragraph(Run("one one")))
+        let bad: [[String: JSON]] = [
+            ["bold": true], ["paragraphs": "all"], ["paragraphs": "titles", "bold": true], ["paragraphs": "headings", "bold": true],
+            ["text": "one", "bold": true], ["text": "two", "bold": true], ["paragraphs": "all", "bold": "yes"], ["paragraphs": "all", "color": "beige"],
+            ["paragraphs": "all", "font": "Nope"], ["paragraphs": "all", "bold": true, "size": 3],
+        ]
+        for properties in bad { #expect(format(properties).isError, "\(properties)") }
+        #expect(session.document == RichDocument(text: "one one"))
+        #expect(!format(["text": "one", "every_match": true, "bold": true]).isError)
+        #expect(session.document.paragraphs[0].paragraph.runs.count == 3)
     }
 
     @Test func createsDocumentsAndSaysWhatIsMissing() {

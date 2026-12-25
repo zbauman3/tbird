@@ -49,6 +49,15 @@ final class AssistantAccess: NSObject, NSMenuItemValidation, DocumentLibrary {
         (try? (NSDocumentController.shared as? DocumentController)?.create(content, name: name)).map(open)
     }
 
+    func fontFamily(named name: String) -> String? {
+        NSFontManager.shared.availableFontFamilies.first { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    func didChange(_ document: OpenDocument, at range: Range<Int>) {
+        let changed = NSApp.orderedDocuments.lazy.compactMap { $0 as? Document }.first { $0.session === document.session }
+        changed?.showNote("An AI app changed this document", about: range)
+    }
+
     private func open(_ document: Document) -> OpenDocument {
         let id = ids.object(forKey: document) ?? {
             lastID += 1
@@ -65,7 +74,7 @@ final class AssistantAccess: NSObject, NSMenuItemValidation, DocumentLibrary {
         let menu = NSMenu(title: "AI Access")
         menu.items = [
             item("Let AI Apps Use Open Documents", #selector(toggle(_:))), .separator(),
-            item("Copy Setup for Claude Desktop", #selector(copyDesktopSetup(_:))), item("Copy Setup for Claude Code", #selector(copyCodeSetup(_:))),
+            item("Add to Claude Desktop…", #selector(addToClaude(_:))), item("Copy Setup for Claude Code", #selector(copyCodeSetup(_:))),
         ]
         let item = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
         item.submenu = menu
@@ -86,41 +95,54 @@ final class AssistantAccess: NSObject, NSMenuItemValidation, DocumentLibrary {
     @objc private func toggle(_ sender: Any?) {
         if isAllowed {
             isAllowed = false
-            return stop()
+            stop()
+        } else {
+            allow()
         }
+    }
+
+    /// Asks the user first. Returns whether AI apps may use documents now.
+    @discardableResult
+    private func allow() -> Bool {
+        if isAllowed { return true }
         let alert = NSAlert()
         alert.messageText = "Let AI apps use your open documents?"
         alert.informativeText = "AI apps that you set up, such as Claude, can then read and change every document that is open in tbird. "
             + "What they read leaves this Mac. You can undo each change, and turn this off at any time."
         alert.addButton(withTitle: "Allow")
         alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
         isAllowed = true
         startIfAllowed()
+        return true
     }
 
-    private var program: String { Bundle.main.executablePath ?? CommandLine.arguments[0] }
-
-    @objc private func copyDesktopSetup(_ sender: Any?) {
-        let setup: JSON = ["mcpServers": ["tbird": ["command": .string(program), "args": [.string(AssistantHelper.argument)]]]]
-        copy(
-            String(decoding: setup.data, as: UTF8.self), title: "The setup for Claude Desktop is on the clipboard",
-            next: "In Claude, open Settings > Developer > Edit Config. Paste it into claude_desktop_config.json, or add the \"tbird\" part to the servers that are there. Then quit Claude and open it again.")
+    /// Opens the extension in the app. Claude shows what it is, and asks before it installs it.
+    @objc private func addToClaude(_ sender: Any?) {
+        guard let claude = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.anthropic.claudefordesktop"),
+              let file = Bundle.main.url(forResource: "tbird", withExtension: "mcpb") else {
+            return show("Claude is not on this Mac", "Get the Claude app from claude.com/download, open it once, and then try again.")
+        }
+        guard allow() else { return }
+        NSWorkspace.shared.open([file], withApplicationAt: claude, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+            guard let message = error?.localizedDescription else { return }
+            Task { @MainActor in self.show("Claude could not open the extension", message) }
+        }
     }
 
     @objc private func copyCodeSetup(_ sender: Any?) {
+        guard allow() else { return }
+        let program = Bundle.main.executablePath ?? CommandLine.arguments[0]
         let quoted = "'" + program.replacingOccurrences(of: "'", with: "'\\''") + "'"
-        copy(
-            "claude mcp add --scope user tbird -- \(quoted) \(AssistantHelper.argument)", title: "The command for Claude Code is on the clipboard",
-            next: "Paste it into Terminal and press Return. New Claude Code sessions can then use tbird.")
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("claude mcp add --scope user tbird -- \(quoted) \(AssistantHelper.argument)", forType: .string)
+        show("The command for Claude Code is on the clipboard", "Paste it into Terminal and press Return. New Claude Code sessions can then use tbird.")
     }
 
-    private func copy(_ text: String, title: String, next: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+    private func show(_ title: String, _ text: String) {
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = next + (isAllowed ? "" : " Also turn on Let AI Apps Use Open Documents.")
+        alert.informativeText = text
         alert.runModal()
     }
 }

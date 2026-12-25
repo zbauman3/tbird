@@ -125,6 +125,13 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         return session.canPerform(box.command)
     }
 
+    /// Scrolls to a range and points it out for a moment. The cursor stays where it is.
+    func reveal(_ range: Range<Int>) {
+        let range = NSRange(session.document.clamped(range))
+        textView.scrollRangeToVisible(range)
+        if range.length > 0 { textView.showFindIndicator(for: range) }
+    }
+
     /// Puts the cursor back in the text, such as after using a toolbar control.
     func focusText() {
         view.window?.makeFirstResponder(textView)

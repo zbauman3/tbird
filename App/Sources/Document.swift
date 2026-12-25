@@ -26,12 +26,14 @@ final class Document: NSDocument {
         editor: session, source: { [transcriber] in transcriber.transcribe() }, microphone: { [speech] in speech.transcribe() })
 
     private var toolbar: EditorToolbar?
+    private weak var content: DocumentViewController?
     private var importedName: String?
 
     override class var autosavesInPlace: Bool { true }
 
     override func makeWindowControllers() {
         let content = DocumentViewController(session: session, clipboardFormats: Formats.pasted)
+        self.content = content
         content.addBottomBar(VoiceViews.bar(for: voice))
         voice.runClipboardAction = { [weak editor = content.editor] action in
             guard let editor else { return false }
@@ -68,6 +70,9 @@ final class Document: NSDocument {
         invalidateRestorableState()
         updateChangeCount(.changeDone)
     }
+
+    /// Tells the user about a change that they did not make.
+    func showNote(_ message: String, about range: Range<Int>) { content?.showNote(message, about: range) }
 
     // An imported document keeps its name until it is saved, even if the app is reopened first.
 
