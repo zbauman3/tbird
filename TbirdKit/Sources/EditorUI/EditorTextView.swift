@@ -9,8 +9,8 @@ final class EditorTextView: NSTextView {
     static let maximumTextWidth: CGFloat = 720
 
     let session: EditorSession
-    /// Called to draw the document again after unfinished text is taken out.
-    var restoreText: () -> Void = {}
+    /// Called to draw a part of the document again after the unfinished text in its place is taken out.
+    var restoreText: (Range<Int>) -> Void = { _ in }
     var isComposing = false
     var isApplyingChange = false
 

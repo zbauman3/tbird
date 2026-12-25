@@ -87,6 +87,11 @@ func measureEditing() {
     watch.measure("type: a letter", times: 40) { test.textView.insertText("a", replacementRange: none); test.show() }
     watch.measure("type: a space", times: 20) { test.textView.insertText(" ", replacementRange: none); test.show() }
     watch.measure("type: delete a letter", times: 40) { test.textView.deleteBackward(nil); test.show() }
+    watch.measure("type: an accent", times: 20) {
+        test.textView.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: none)
+        test.textView.insertText("é", replacementRange: none)
+        test.show()
+    }
     watch.measure("type: return", times: 20) { test.textView.insertNewline(nil); test.show() }
     test.perform(.select(session.document.length..<session.document.length))
     watch.measure("type: a letter at the end", times: 20) { test.textView.insertText("a", replacementRange: none); test.show() }

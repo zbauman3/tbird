@@ -24,6 +24,12 @@ extension EditorTextView {
         guard !isUnmarking else {
             return super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
         }
+        // Someone starts an accent while words are being spoken. A place among those words means nothing without them.
+        var replacementRange = replacementRange
+        if composition?.isSpeech == true {
+            showSpeech(nil)
+            replacementRange.location = NSNotFound
+        }
         let replacesText = replacementRange.location != NSNotFound
         let marked = string as? NSAttributedString ?? NSAttributedString(string: string as? String ?? "")
         // The system clears old suggestions as each letter is typed, even when there are none.
@@ -47,7 +53,7 @@ extension EditorTextView {
         if !hasMarkedText() {
             isComposing = false
             composition = nil
-            restoreText()
+            restoreText(current.range)
         }
     }
 
@@ -109,7 +115,7 @@ extension EditorTextView {
         isUnmarking = false
         isComposing = false
         composition = nil
-        restoreText()
+        restoreText(range)
 
         let old = (string as NSString).substring(with: NSRange(range))
         guard text != old else { return }

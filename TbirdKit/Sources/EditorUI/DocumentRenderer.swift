@@ -78,6 +78,11 @@ struct DrawnDocument {
         block < document.blocks.count ? paragraphs[firstParagraphs[block]].start : document.length
     }
 
+    /// The blocks from the start of a range to its end.
+    func blocks(around range: Range<Int>) -> Range<Int> {
+        document.paragraph(at: range.lowerBound).location.block..<document.paragraph(at: range.upperBound).location.block + 1
+    }
+
     /// The blocks that looked different in an older document, there and here, in order. Everything between them is the same.
     func changes(since old: DrawnDocument) -> [(old: Range<Int>, new: Range<Int>)] {
         let count = document.blocks.count, oldCount = old.document.blocks.count

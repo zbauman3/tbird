@@ -107,6 +107,33 @@ private let noRange = NSRange(location: NSNotFound, length: 0)
     }
 }
 
+/// Only the paragraphs around unfinished text are drawn again. Everything has to look as before.
+@MainActor
+@Test func unfinishedTextLeavesNothingBehind() throws {
+    let (session, view) = try editor("One line\nand another one\n\nthe last")
+    session.perform(.select(0..<20))
+    session.perform(.toggleList(.numbered))
+    session.perform(.select(26..<26))
+    session.perform(.insertTable(rows: 2, columns: 2))
+    session.perform(.insertText("in a cell"))
+    let before = session.document
+    for start in 0...before.length {
+        for end in [start, min(start + 3, before.length), min(start + 14, before.length)] {
+            session.perform(.select(start..<end))
+            view.showSpeech(" some words")
+            view.showSpeech(" other words")
+            view.showSpeech(nil)
+            view.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: noRange)
+            view.setMarkedText("", selectedRange: NSRange(), replacementRange: noRange)
+            try #require(session.document == before)
+            #expect(session.selection == start..<end)
+            let storage = try #require(view.textStorage), expected = DocumentRenderer().render(before)
+            try #require(storage.string == expected.string, "at \(start) to \(end)")
+            for difference in differences(storage, expected).prefix(3) { Issue.record("at \(start) to \(end): \(difference)") }
+        }
+    }
+}
+
 /// Where two texts look different. Tables are new objects each time, so only what they look like counts.
 @MainActor
 private func differences(_ a: NSAttributedString, _ b: NSAttributedString) -> [String] {

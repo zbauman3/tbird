@@ -17,8 +17,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         // Before there is any text. Outside of a scroll view, all of a document counts as visible, and is laid out.
         prepareScrollView()
         session.finishInput = { [weak textView] in textView?.finishInput(for: $0) }
-        textView.restoreText = { [weak self] in self?.showDocument(checkingEverything: true) }
-        showDocument(checkingEverything: true)
+        textView.restoreText = { [weak self] in self?.showDocument(restoring: $0) }
+        showDocument()
         session.observe { [weak self] event in
             switch event {
             case .contentChanged: self?.showDocument()
@@ -140,14 +140,20 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         view.window?.makeFirstResponder(textView)
     }
 
-    /// Updates only the blocks that changed.
-    private func showDocument(checkingEverything: Bool = false) {
+    /// Updates only the blocks that changed. `restored` is where the text on screen was not the document's own.
+    private func showDocument(restoring restored: Range<Int>? = nil) {
         guard let storage = textView.textStorage else { return }
         let new = DrawnDocument(session.document)
         var changes = [(text: 0..<storage.length, blocks: new.document.blocks.indices)], changed: [NSRange] = []
-        if let shown, !checkingEverything {
+        if let shown, let restored {
+            if shown.document == new.document {
+                let blocks = new.blocks(around: restored)
+                changes = [(new.start(of: blocks.lowerBound)..<new.start(of: blocks.upperBound) + storage.length - new.document.length, blocks)]
+            }
+        } else if let shown {
             changes = new.changes(since: shown).map { (shown.start(of: $0.old.lowerBound)..<shown.start(of: $0.old.upperBound), $0.new) }
         }
+        let isFirst = shown == nil
 
         textView.isApplyingChange = true
         storage.beginEditing()
@@ -161,7 +167,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         shown = new
         showSelection()
         textView.didChangeText()
-        if !checkingEverything { textView.recheckSpelling(around: changed) }
+        if !isFirst, restored == nil { textView.recheckSpelling(around: changed) }
     }
 
     private func showSelection() {

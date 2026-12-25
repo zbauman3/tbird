@@ -82,6 +82,17 @@ struct SpokenTextTests {
         #expect(session.document.text == "Dear Samé")
     }
 
+    @Test func anAccentTakesThePlaceOfSpokenWords() {
+        controller.showSpeech(" how are")
+        view.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(view.string == "Dear Sam´")
+        controller.showSpeech(" how are you")
+        #expect(view.string == "Dear Sam´", "The accent is not interrupted")
+        view.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(session.document.text == "Dear Samé")
+        #expect(view.string == "Dear Samé")
+    }
+
     /// The words make the text on screen longer than the document. That once crashed when the mouse moved.
     @Test func mouseOverSpokenWordsFindsNothing() throws {
         window.setContentSize(NSSize(width: 700, height: 400))
