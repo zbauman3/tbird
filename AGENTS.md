@@ -119,6 +119,17 @@ The start of `TbirdKit/Sources/Benchmark/main.swift` lists its options, such as 
 
 In Xcode, the `tbird` scheme builds, runs, and tests everything.
 
+## Signing
+
+Without a certificate, builds work, but macOS takes each one for a new app and asks for the microphone again. To avoid that, make an Apple Development certificate in Xcode > Settings > Accounts, and then `App/Signing.local.xcconfig`, which git ignores:
+
+```
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM = <your team ID>
+```
+
+`App/App.xcconfig` includes it. Never commit the team ID.
+
 ## Versions
 
 `App/Version.xcconfig` is the only place that sets the version. Every build also records its commit, and tbird > About tbird shows the version, the commit, and the voice model.

@@ -22,3 +22,6 @@ tools/voice-model/work/
 
 # Exported debug logs can hold private words
 tbird Debug Log*.json
+
+# Who signs the app on this Mac
+App/Signing.local.xcconfig

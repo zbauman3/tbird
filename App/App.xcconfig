@@ -1,0 +1,8 @@
+// The build settings of the app that are not in the project itself.
+#include "Version.xcconfig"
+
+// Without a certificate, macOS takes every build for a new app, and asks for permissions again. AGENTS.md
+// says how to add one.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+#include? "Signing.local.xcconfig"
