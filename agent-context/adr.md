@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0036: The toolbar is always the same
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** Like in many Mac apps, the toolbar could be hidden and customized. The project owner does not want that.
+
+**Decision:** Remove Show Toolbar and Customize Toolbar… from the View menu, and turn off customizing, display modes, and saved configurations.
+
+**Consequences:** Everyone sees the same controls, and new ones show up for everyone. A toolbar that was hidden or changed before is back to normal. The format bar no longer has to follow the toolbar.
+
 ## ADR-0035: No note after an AI app changes a document
 
 - **Date:** 2026-12-26

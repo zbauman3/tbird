@@ -105,22 +105,13 @@ private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
     #expect(superscript.state == .off)
 }
 
+/// The toolbar is always there and always the same, whatever an earlier version saved.
 @MainActor
-@Test func formatBarHidesWithTheToolbar() async throws {
-    let controller = DocumentViewController(session: EditorSession())
-    let toolbar = EditorToolbar(editor: controller.editor)
-    toolbar.toolbar.autosavesConfiguration = false
-    let window = NSWindow(contentViewController: controller)
-    window.toolbar = toolbar.toolbar
-    window.setContentSize(NSSize(width: 1120, height: 720))
-    window.orderBack(nil)
-    defer { window.close() }
-    let bar = try #require(controller.splitViewItems.last?.topAlignedAccessoryViewControllers.first)
-    for isVisible in [false, true, false, true] {
-        toolbar.toolbar.isVisible = isVisible
-        window.update()
-        try await Task.sleep(for: .milliseconds(300))
-        window.update()
-        #expect(bar.isHidden == !isVisible)
-    }
+@Test func toolbarCannotBeChanged() {
+    let toolbar = EditorToolbar(editor: EditorViewController(session: EditorSession())).toolbar
+    #expect(!toolbar.allowsUserCustomization && !toolbar.allowsDisplayModeCustomization && !toolbar.autosavesConfiguration)
+    let window = NSWindow()
+    window.isReleasedWhenClosed = false
+    window.toolbar = toolbar
+    #expect(toolbar.isVisible)
 }

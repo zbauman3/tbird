@@ -2,7 +2,7 @@ import AppKit
 import EditorCore
 
 /// The second row of controls, below the toolbar. It holds ways to copy and paste and the Format
-/// menu's items that the toolbar has no room for, and hides along with the toolbar.
+/// menu's items that the toolbar has no room for.
 final class FormatBar: NSSplitViewItemAccessoryViewController {
     private let session: EditorSession
     private weak var editor: EditorViewController?
@@ -72,16 +72,12 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
 
     override func viewWillDisappear() {
         super.viewWillDisappear()
-        // Hiding the bar must not stop it from noticing that the toolbar is back.
-        if !isHidden { NotificationCenter.default.removeObserver(self, name: NSWindow.didUpdateNotification, object: nil) }
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didUpdateNotification, object: nil)
     }
 
     @objc private func windowDidUpdate(_ notification: Notification) {
-        if let toolbar = (notification.object as? NSWindow)?.toolbar, isHidden == toolbar.isVisible {
-            isHidden = !toolbar.isVisible
-        }
         // This happens with every movement of the mouse, so it has to cost nothing.
-        if !isHidden, session.moment != shown { showFormat() }
+        if session.moment != shown { showFormat() }
     }
 
     /// Updates the controls to match the selection.

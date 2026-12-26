@@ -44,8 +44,10 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         }
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
-        toolbar.allowsUserCustomization = true
-        toolbar.autosavesConfiguration = true
+        // It is always there and always the same (ADR-0036).
+        toolbar.allowsUserCustomization = false
+        toolbar.allowsDisplayModeCustomization = false
+        toolbar.autosavesConfiguration = false
         session.observe { [weak self] _ in self?.showFormat() }
         showFormat()
     }
@@ -106,7 +108,7 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
     }
 
     public func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        toolbarDefaultItemIdentifiers(toolbar) + [.space, .flexibleSpace]
+        toolbarDefaultItemIdentifiers(toolbar)
     }
 
     public func toolbar(
