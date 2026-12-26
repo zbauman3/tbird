@@ -112,7 +112,11 @@ enum MarkdownWriter {
     /// Puts marks around neighbors that share a look, one kind of mark at a time. `previous` and
     /// `next` are the characters beside these runs.
     private static func wrapped(_ runs: [Run], in looks: [Look], after previous: Character? = nil, before next: Character? = nil) -> String {
-        guard let look = looks.first else { return escaped(runs.map(\.text).joined()) }
+        guard let look = looks.first else {
+            let text = runs.map(\.text).joined()
+            // In the text of a link, an address is nothing special.
+            return runs.first?.format.link == nil ? escapedAroundAddresses(text) : escaped(text)
+        }
         let others = Array(looks.dropFirst())
         var result = "", start = runs.startIndex
         while start < runs.endIndex {
@@ -166,6 +170,29 @@ enum MarkdownWriter {
         guard let character, !character.isWhitespace, let scalar = character.unicodeScalars.first else { return false }
         if scalar.isASCII { return character.isLetter || character.isNumber }
         return !character.isPunctuation
+    }
+
+    /// Readers of Markdown find web addresses by themselves, and take the backslashes in them for a part of the
+    /// address. In "<" and ">", an address needs none.
+    private static func escapedAroundAddresses(_ text: String) -> String {
+        guard text.contains("://") || text.contains("www.") else { return escaped(text) }
+        var result = "", rest = text[...]
+        while let match = rest.firstMatch(of: /(?:https?|ftp):\/\/[^\s<>]+|www\.[^\s<>]+/.ignoresCase()) {
+            result += escaped(String(rest[..<match.range.lowerBound]))
+            let found = String(match.output)
+            // Marks at the end belong to the sentence.
+            let address = String(found.reversed().drop { "?!.,:;*_~'\")]`\\".contains($0) }.reversed())
+            if escaped(found) == found {
+                result += found
+            } else if found.lowercased().hasPrefix("www.") {
+                // Only a complete address can be in "<" and ">". This keeps readers from seeing one.
+                result += "www\\." + escaped(String(found.dropFirst(4)))
+            } else {
+                result += "<" + address.replacing(/&(?=#?\w+;)/, with: "&amp;") + ">" + escaped(String(found.dropFirst(address.count)))
+            }
+            rest = rest[match.range.upperBound...]
+        }
+        return result + escaped(String(rest))
     }
 
     private static func escaped(_ text: String) -> String {

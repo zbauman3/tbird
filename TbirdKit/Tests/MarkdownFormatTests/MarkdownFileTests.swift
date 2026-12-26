@@ -72,6 +72,29 @@ import Testing
         #expect(copy.leftOut.isEmpty)
     }
 
+    /// Readers find these by themselves, so they are not like other text.
+    @Test(arguments: [
+        "see http://example.com/a_b_c now", "https://example.com/~me/*x*.", "(http://example.com/a_b_)", "www.example.com/a_b, or a_b",
+        "https://example.com/?a_b=1&amp;c=2", "http://example.com/a_b http://example.com", "HTTP://EXAMPLE.COM/A_B!",
+    ])
+    func addressesStayAsTheyAre(_ text: String) {
+        var bold = TextFormat(), link = TextFormat()
+        bold.bold = true
+        link.link = "https://example.org"
+        let document = RichDocument([.paragraph(Paragraph([Run("bold", bold), Run(" " + text)])), .paragraph(Paragraph([Run(text, link)]))])
+        let copy = MarkdownFile.document(from: MarkdownWriter.text(for: document)).document
+        #expect(copy.text == document.text)
+        #expect(copy.paragraphs[0].paragraph.runs[0] == Run("bold", bold), "The rest keeps its look")
+        #expect(copy.paragraphs[1].paragraph.runs == [Run(text, link)])
+    }
+
+    @Test func lettersStayWholeAcrossMarks() {
+        var bold = TextFormat()
+        bold.bold = true
+        let document = RichDocument([.paragraph(Paragraph([Run("cafe", bold), Run("\u{301} au lait")]))])
+        #expect(MarkdownFile.document(from: MarkdownWriter.text(for: document)).document.text == document.text)
+    }
+
     /// Marks only work beside certain characters. Where they cannot, no stray stars may show up.
     @Test func marksNeverBecomeText() {
         var bold = TextFormat(), italic = TextFormat(), both = TextFormat(), link = TextFormat(), struck = TextFormat()
