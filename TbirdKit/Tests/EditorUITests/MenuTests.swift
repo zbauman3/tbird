@@ -89,6 +89,37 @@ private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
 }
 
 @MainActor
+@Test func choosingAFontChangesAllOfTheSelection() throws {
+    let session = EditorSession(document: RichDocument(text: "one two"))
+    let editor = EditorViewController(session: session), toolbar = EditorToolbar(editor: editor)
+    func box(_ name: String) throws -> NSComboBox {
+        let identifier = NSToolbarItem.Identifier(name)
+        let item = toolbar.toolbar(toolbar.toolbar, itemForItemIdentifier: identifier, willBeInsertedIntoToolbar: false)
+        return try #require(item?.view as? NSComboBox)
+    }
+    func choose(_ value: String, in box: NSComboBox) {
+        box.stringValue = value
+        box.sendAction(box.action, to: box.target)
+    }
+    session.perform(.select(0..<3))
+    session.perform(.formatText(.fontName("Georgia")))
+    session.perform(.formatText(.fontSize(20)))
+    session.perform(.selectAll)
+    choose("Georgia", in: try box("font"))
+    choose("20", in: try box("size"))
+    var expected = TextFormat()
+    expected.fontName = "Georgia"
+    expected.fontSize = 20
+    #expect(session.document.paragraphs[0].paragraph.runs == [Run("one two", expected)])
+
+    // The size of a heading comes from its style, and choosing the same one leaves it at that.
+    session.perform(.formatText(.clear))
+    session.perform(.formatParagraphs(.style(.heading1)))
+    choose(try box("size").stringValue, in: try box("size"))
+    #expect(session.document.paragraphs[0].paragraph.runs == [Run("one two")])
+}
+
+@MainActor
 @Test func formatBarRunsCommandsAndShowsState() throws {
     let session = EditorSession(document: RichDocument(text: "one"))
     let editor = EditorViewController(session: session)

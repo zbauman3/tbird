@@ -68,19 +68,24 @@ public final class EditorToolbar: NSObject, NSToolbarDelegate, NSComboBoxDelegat
         if sender === fontBox {
             let families = NSFontManager.shared.availableFontFamilies
             if let family = families.first(where: { $0.localizedCaseInsensitiveCompare(sender.stringValue) == .orderedSame }) {
-                if family != session.visibleFormat.fontName { session.perform(.formatText(.fontName(family))) }
+                change(.fontName(family))
             } else if sender.stringValue.localizedCaseInsensitiveCompare(Self.systemFontName) == .orderedSame {
-                if session.visibleFormat.fontName != nil { session.perform(.formatText(.fontName(nil))) }
+                change(.fontName(nil))
             } else {
                 NSSound.beep()
             }
         } else if let size = try? Double(sender.stringValue, format: .number), size > 0 {
-            if size != session.visibleFormat.fontSize { session.perform(.formatText(.fontSize(size))) }
+            change(.fontSize(size))
         } else {
             NSSound.beep()
         }
         editor?.focusText()
         showFormat()
+    }
+
+    /// The boxes also send what they already show, and then the text keeps following its style.
+    private func change(_ change: TextFormatChange) {
+        if !session.isVisible(change) { session.perform(.formatText(change)) }
     }
 
     @objc private func changeToggle(_ sender: NSToolbarItemGroup) {

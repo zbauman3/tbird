@@ -44,6 +44,17 @@ extension EditorSession {
         return hasText && !hasOther
     }
 
+    /// Whether all of the selected text already looks the way a change would make it, by itself or because
+    /// of the style of its paragraph. `isActive` only knows what was set on the text itself.
+    public func isVisible(_ change: TextFormatChange) -> Bool {
+        func looksSame(_ format: TextFormat) -> Bool {
+            var changed = format
+            change.apply(to: &changed)
+            return changed == format
+        }
+        return looksSame(visibleFormat) && !hasSelectedText { format, style in !looksSame(format.filled(from: style.textFormat)) }
+    }
+
     /// The address of the link the selection starts in.
     public var selectedLink: String? {
         if !selection.isEmpty, let link = directFormat.link { return link }
