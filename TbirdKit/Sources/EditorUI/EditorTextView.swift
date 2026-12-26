@@ -78,12 +78,16 @@ final class EditorTextView: NSTextView {
     // MARK: Selection
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
+        let look = typingAttributes, before = session.selection
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         guard !isApplyingChange, !isComposing else { return }
         let selected = selectedRanges.map(\.rangeValue)
         let start = selected.map(\.location).min() ?? 0
         let end = selected.map { NSMaxRange($0) }.max() ?? 0
         session.perform(.select(start..<end))
+        // The system takes the look of the text before the cursor, even from another paragraph. When the
+        // selection changes, the session's look replaces that. But a click sets the same selection twice.
+        if session.selection == before { typingAttributes = look }
     }
 
     // MARK: Editing

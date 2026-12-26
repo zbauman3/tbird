@@ -52,4 +52,32 @@ import Testing
             }
         }
     }
+
+    /// Clicking into an empty item once took away its indent, and its marker with it.
+    @Test func emptyItemsKeepTheirIndentWhenClicked() throws {
+        let session = EditorSession(document: RichDocument(text: "One\n"))
+        let controller = EditorViewController(session: session), view = controller.textView
+        let layout = try #require(view.layoutManager as? EditorLayoutManager), container = try #require(view.textContainer)
+        func marker() -> NSRect? {
+            layout.ensureLayout(for: container)
+            return layout.markerRect(forParagraphAt: 4)
+        }
+        /// The system sets the selection when the mouse goes down, and again when it goes up.
+        func click(at position: Int) {
+            for isDown in [true, false] {
+                view.setSelectedRanges([NSValue(range: NSRange(location: position, length: 0))], affinity: .downstream, stillSelecting: isDown)
+            }
+        }
+        session.perform(.select(4..<4))
+        session.perform(.toggleList(.bulleted))
+        let before = try #require(marker())
+        for position in [1, 4, 4] {
+            click(at: position)
+            #expect(marker() == before)
+        }
+        // Accents and spoken words get this look.
+        let style = try #require(view.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
+        #expect(style.headIndent > 0)
+        #expect(session.document.paragraphs[1].paragraph.format.list?.kind == .bulleted)
+    }
 }
