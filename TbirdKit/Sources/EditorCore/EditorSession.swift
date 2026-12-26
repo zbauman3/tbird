@@ -26,6 +26,10 @@ public final class EditorSession {
     /// The format for the next typed text, when it differs from the text around the cursor.
     private(set) var pendingFormat: TextFormat?
 
+    /// Whether the latest change to the content was made at the selection, and not in a place that a
+    /// command named, such as a change by another program. Views follow the cursor only after the first kind.
+    public private(set) var changedAtSelection = false
+
     public let undoManager: UndoManager
     private var observers: [(Event) -> Void] = []
     /// The step that undoing goes back to next, if nothing was undone since.
@@ -64,6 +68,7 @@ public final class EditorSession {
         selection = document.clamped(selection)
         pendingFormat = nil
         isTyping = false
+        changedAtSelection = false
         notify(.contentChanged)
     }
 
@@ -234,9 +239,9 @@ public final class EditorSession {
             }
         case .replaceText(let replacements):
             let replacements = replacements.map { TextReplacement(document.clamped($0.range), with: $0.text) }
-            commit(named: command.title) { document, cursor in document.replace(replacements, keeping: &cursor) }
+            commit(named: command.title, atSelection: false) { document, cursor in document.replace(replacements, keeping: &cursor) }
         case .replaceBlocks(let replacements):
-            commit(named: command.title) { document, cursor in document.replaceBlocks(replacements, keeping: &cursor) }
+            commit(named: command.title, atSelection: false) { document, cursor in document.replaceBlocks(replacements, keeping: &cursor) }
         case .delete(let direction, let unit, let closingGap): delete(direction, unit, closingGap: closingGap)
         case .moveSelection(let target):
             let content = document.content(in: selection).blocks
@@ -263,9 +268,9 @@ public final class EditorSession {
         case .addLink(let address, let range):
             let range = document.clamped(range)
             let link = LinkAddress.completed(address)
-            commit(named: command.title) { document, _ in document.transformRuns(in: range) { run, _ in run.format.link = link } }
+            commit(named: command.title, atSelection: false) { document, _ in document.transformRuns(in: range) { run, _ in run.format.link = link } }
         case .formatPlaces(let places, let changes):
-            commit(named: command.title) { document, _ in document.format(places.map(document.clamped), changes) }
+            commit(named: command.title, atSelection: false) { document, _ in document.format(places.map(document.clamped), changes) }
         case .linkToHeading(let position): link(toHeadingAt: position)
         case .changeCase(let letterCase):
             commit(named: command.title) { document, cursor in
@@ -391,7 +396,7 @@ public final class EditorSession {
         }
     }
 
-    func commit(named name: String, joinsTyping: Bool = false, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
+    func commit(named name: String, joinsTyping: Bool = false, atSelection: Bool = true, _ change: (inout RichDocument, inout Range<Int>) -> Void) {
         let before = (document: document, selection: selection, format: pendingFormat)
         // Work on a copy, so that a change can still read the session's current document.
         var changed = document
@@ -407,6 +412,7 @@ public final class EditorSession {
             return
         }
         pendingFormat = nil
+        changedAtSelection = atSelection
         // A run of typing is one undo step.
         if joinsTyping && isTyping {
             // The step that is already there covers it.
@@ -424,6 +430,7 @@ public final class EditorSession {
         latestStep?.shorten(followedBy: document)
         let step = UndoStep(document)
         latestStep = step
+        let atSelection = changedAtSelection
         // Otherwise, the undo manager makes one step of everything that happens in one event. Several spoken
         // phrases can arrive in one, and undoing the last must not take back the others.
         let groupsByEvent = undoManager.groupsByEvent
@@ -431,15 +438,16 @@ public final class EditorSession {
         defer { undoManager.groupsByEvent = groupsByEvent }
         undoManager.beginUndoGrouping()
         undoManager.registerUndo(withTarget: self) { session in
-            MainActor.assumeIsolated { session.restore(step.document(before: session.document), selection, format, named: name) }
+            MainActor.assumeIsolated { session.restore(step.document(before: session.document), selection, format, named: name, atSelection: atSelection) }
         }
         undoManager.setActionName(name)
         undoManager.endUndoGrouping()
     }
 
-    private func restore(_ document: RichDocument, _ selection: Range<Int>, _ format: TextFormat?, named name: String) {
+    private func restore(_ document: RichDocument, _ selection: Range<Int>, _ format: TextFormat?, named name: String, atSelection: Bool) {
         // Undo does not always come through `perform`. Text that is only on screen has to go first.
         finishInput?(.saving)
+        changedAtSelection = atSelection
         registerUndo(to: self.document, self.selection, pendingFormat, named: name)
         self.document = document
         self.selection = selection

@@ -182,6 +182,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         textView.isApplyingChange = false
         shown = new
         showSelection()
+        // The text view moves its own selection along with the text, so `showSelection` sees nothing to scroll to.
+        if !isFirst, restored == nil, !changed.isEmpty, session.changedAtSelection { textView.scrollRangeToVisible(textView.selectedRange()) }
         textView.didChangeText()
         textView.noticeRejectedFix()
         if !isFirst, restored == nil { textView.recheckSpelling(around: changed) }
