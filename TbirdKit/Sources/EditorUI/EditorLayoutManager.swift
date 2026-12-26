@@ -37,9 +37,15 @@ final class EditorLayoutManager: NSLayoutManager {
                 let paragraph = text.paragraphRange(for: NSRange(location: position, length: 0))
                 if paragraph.location >= characters.location, let line = firstLine(ofParagraphAt: paragraph.location) {
                     let font = storage.attribute(.font, at: paragraph.location, effectiveRange: nil) as? NSFont
-                    let glyph = glyphIndexForCharacter(at: paragraph.location)
-                    let baseline = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + self.location(forGlyphAt: glyph).y
-                    draw(box, before: line.offsetBy(dx: origin.x, dy: origin.y), baseline: baseline + origin.y, font: font)
+                    let baseline: CGFloat?
+                    if text.character(at: paragraph.location) == 10 {
+                        // The system puts a line break without text lower than it puts text.
+                        baseline = font.map { baselineOfText(in: line, font: $0) }
+                    } else {
+                        let glyph = glyphIndexForCharacter(at: paragraph.location)
+                        baseline = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + self.location(forGlyphAt: glyph).y
+                    }
+                    draw(box, before: line.offsetBy(dx: origin.x, dy: origin.y), baseline: baseline.map { $0 + origin.y }, font: font)
                 }
                 position = NSMaxRange(paragraph)
             }
@@ -50,8 +56,13 @@ final class EditorLayoutManager: NSLayoutManager {
     /// The view calls this itself for an empty document, which has no glyphs to draw.
     func drawLastLineMarker(at origin: NSPoint) {
         guard let lastLineMarker, let line = emptyLastLine else { return }
-        let baseline = lastLineFont.map { line.maxY - defaultLineHeight(for: $0) + defaultBaselineOffset(for: $0) + origin.y }
+        let baseline = lastLineFont.map { baselineOfText(in: line, font: $0) + origin.y }
         draw(lastLineMarker, before: line.offsetBy(dx: origin.x, dy: origin.y), baseline: baseline, font: lastLineFont)
+    }
+
+    /// Where the baseline of text would be on a line that has none yet.
+    private func baselineOfText(in line: NSRect, font: NSFont) -> CGFloat {
+        line.maxY - defaultLineHeight(for: font) + defaultBaselineOffset(for: font)
     }
 
     /// Where text would start on an empty last line. Unlike the place of a character, the system's
