@@ -133,6 +133,16 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "a")
     }
 
+    @Test func manyBlankLinesAreNoProblem() {
+        let count = 200_000, s = session("word" + String(repeating: "\n", count: count) + "end", 4 + count..<4 + count)
+        s.perform(.move(.backward, .word, extending: false))
+        #expect(s.selection == 0..<0)
+        s.perform(.move(.forward, .word, extending: false))
+        #expect(s.selection == 4..<4)
+        s.perform(.move(.forward, .word, extending: false))
+        #expect(s.selection.lowerBound == s.document.length)
+    }
+
     @Test func returnAfterHeadingGivesNormalText() {
         let s = session("Title")
         s.perform(.formatParagraphs(.style(.heading1)))

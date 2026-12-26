@@ -36,29 +36,37 @@ public struct TextNavigator {
     public func neighbor(_ unit: TextUnit, _ direction: Direction, from position: Int) -> Range<Int> {
         let end = document.length
         if unit == .document { return direction == .backward ? 0..<position : position..<end }
-        let paragraph = document.paragraph(at: position)
+        var paragraph = document.paragraph(at: position), start = position
         switch direction {
         case .backward:
-            if position == paragraph.start {
-                guard position > 0 else { return 0..<0 }
-                if unit == .character { return (position - 1)..<position }
-                let earlier = neighbor(unit, .backward, from: position - 1)
-                return earlier.lowerBound..<position
+            while start == paragraph.start {
+                guard start > 0 else { return 0..<position }
+                start -= 1
+                if unit == .character { return start..<position }
+                paragraph = document.paragraph(at: start)
             }
             if unit == .paragraph { return paragraph.start..<position }
-            let found = ranges(of: unit, in: paragraph).last { $0.lowerBound < position }
+            if unit == .character { return character(at: start - 1, in: paragraph).lowerBound..<position }
+            let found = ranges(of: unit, in: paragraph).last { $0.lowerBound < start }
             return (found?.lowerBound ?? paragraph.start)..<position
         case .forward:
-            if position == paragraph.end {
-                guard position < end else { return end..<end }
-                if unit == .character { return position..<(position + 1) }
-                let later = neighbor(unit, .forward, from: position + 1)
-                return position..<later.upperBound
+            while start == paragraph.end {
+                guard start < end else { return position..<end }
+                start += 1
+                if unit == .character { return position..<start }
+                paragraph = document.paragraph(at: start)
             }
             if unit == .paragraph { return position..<paragraph.end }
-            let found = ranges(of: unit, in: paragraph).first { $0.upperBound > position }
+            if unit == .character { return position..<character(at: start, in: paragraph).upperBound }
+            let found = ranges(of: unit, in: paragraph).first { $0.upperBound > start }
             return position..<(found?.upperBound ?? paragraph.end)
         }
+    }
+
+    /// The whole character that a position is in, without a look at the rest of the paragraph. Some take up several positions.
+    private func character(at position: Int, in paragraph: LocatedParagraph) -> Range<Int> {
+        let found = (paragraph.paragraph.text as NSString).rangeOfComposedCharacterSequence(at: position - paragraph.start)
+        return paragraph.start + found.location..<paragraph.start + NSMaxRange(found)
     }
 
     /// The units a choice stands for, seen from the current selection, or `nil` if there are none.
