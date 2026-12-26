@@ -29,6 +29,14 @@ public final class AppleTranscriber: Transcriber {
         /// and become a phrase of their own if there is a short pause before them.
         public var quickPhrases: [String] = []
         public var quickPause = Duration.milliseconds(400)
+        /// Phrases that ask for the other style, such as "command mode". Nobody has to pause after them:
+        /// what follows is heard again by the recognizer for the new style. In text, they need a short
+        /// silence before them, so "I like command mode" is text.
+        public var handovers: [Style: [String]] = [:]
+        /// Right after these, such as "the", a phrase in text only names the other style.
+        public var wordsBeforeNames: [String] = []
+        /// How long to wait before acting on one, in case its last word is still changing.
+        public var handoverPause = Duration.milliseconds(100)
 
         public init() {}
     }

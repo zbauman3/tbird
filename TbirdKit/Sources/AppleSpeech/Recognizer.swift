@@ -12,8 +12,6 @@ final class Recognizer: @unchecked Sendable {
     private let input: AsyncStream<AnalyzerInput>.Continuation
     private let results: Task<Void, any Error>
     private let progress: Progress
-    private var recent: [(chunk: AVReadOnlyAudioPCMBuffer, start: Double)] = []
-    private var time = 0.0
 
     init(style: AppleTranscriber.Style, settings: AppleTranscriber.Settings, phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation) async throws {
         self.style = style
@@ -48,10 +46,8 @@ final class Recognizer: @unchecked Sendable {
     }
 
     func hear(_ chunk: AVReadOnlyAudioPCMBuffer) throws {
+        progress.state.withLock { $0.sound.add(chunk) }
         for part in try converter.convert(AVAudioPCMBuffer(copying: chunk), at: nil) { input.yield(part) }
-        recent.append((chunk, time))
-        time += Double(chunk.frameLength) / chunk.format.sampleRate
-        recent.removeAll { $0.start < time - 5 }
     }
 
     /// Whether another recognizer has to go on, with `heardSinceLastWord`. When a phrase is ended early,
@@ -61,8 +57,7 @@ final class Recognizer: @unchecked Sendable {
 
     /// Sound after the last word that was delivered, for up to 5 seconds.
     var heardSinceLastWord: [AVReadOnlyAudioPCMBuffer] {
-        let end = progress.state.withLock { $0.lastWordEnd }
-        return recent.filter { $0.start >= end }.map(\.chunk)
+        progress.state.withLock { $0.sound.after($0.lastWordEnd) }
     }
 
     /// Delivers everything heard so far.
@@ -99,6 +94,34 @@ final class Recognizer: @unchecked Sendable {
         /// Where the last word stops. Punctuation that nobody said takes no time, and can come much later.
         var lastWordEnd: Double { words.last { !$0.isAddedPunctuation }?.end ?? end }
 
+        func part(_ range: some RangeExpression<Int>) -> Heard {
+            var part = self
+            part.words = Array(words[range])
+            part.text = part.words.map(\.text).joined()
+            return part
+        }
+
+        /// Adds commas where someone stopped for a moment, so that "select last word, bold" is two commands.
+        mutating func markSilences(in sound: RecentSound) {
+            for index in words.indices.dropFirst() where words[index].start - words[index - 1].end > QuickPhrases.shortGap {
+                let word = words[index - 1], text = word.text.trimmingCharacters(in: .whitespaces)
+                guard text.last?.isLetter == true, !word.text.contains(where: \.isNewline), !words[index].isAddedPunctuation,
+                      sound.silence(in: word.start..<words[index].start + 0.1, atLeast: 0.18, whileSaying: word.start..<words[index].end) != nil else { continue }
+                words[index - 1] = Word(text: text + ", ", start: word.start, end: word.end)
+            }
+            self.text = words.map(\.text).joined()
+        }
+
+        /// Adds a word that got lost at the end.
+        func adding(_ word: String) -> Heard {
+            var result = self
+            let start = lastWordEnd
+            result.words.removeAll { $0.isAddedPunctuation && $0.start >= start }
+            result.words.append(Word(text: (result.words.last?.text.last?.isWhitespace == true ? "" : " ") + word, start: start, end: max(end, start + 0.1)))
+            result.text = result.words.map(\.text).joined()
+            return result
+        }
+
         /// Takes away what someone started to say after these unfinished words, and tells whether there was
         /// anything. Words without a silence before them were only late, and stay.
         mutating func removeWords(after unfinished: Heard) -> Bool {
@@ -123,8 +146,16 @@ final class Recognizer: @unchecked Sendable {
         in style: AppleTranscriber.Style, _ settings: AppleTranscriber.Settings, _ analyzer: SpeechAnalyzer, _ progress: Progress
     ) async throws {
         let quickPhrases = QuickPhrases(settings.quickPhrases)
-        var latest = "", ending: Task<Void, Never>?
-        defer { ending?.cancel() }
+        let handovers = QuickPhrases(settings.handovers[style] ?? [], notAfter: style == .text ? settings.wordsBeforeNames : [])
+        var latest = "", ending: Task<Void, Never>?, handingOver: Task<Void, Never>?
+        defer {
+            ending?.cancel()
+            handingOver?.cancel()
+        }
+        @Sendable func end(through unfinished: Heard) async {
+            progress.state.withLock { $0.endsEarly = unfinished }
+            try? await analyzer.finalize(through: CMTime(seconds: unfinished.end, preferredTimescale: 16000))
+        }
         for try await var item in heard {
             // "New line" and "comma" arrive as the characters themselves.
             func clean(_ text: String) -> String {
@@ -133,17 +164,44 @@ final class Recognizer: @unchecked Sendable {
             }
             if item.isFinal {
                 ending?.cancel()
+                handingOver?.cancel()
+                handingOver = nil
                 let endedEarly = progress.state.withLock { state -> Heard? in
                     guard let unfinished = state.endsEarly, item.end >= unfinished.end else { return nil }
                     state.endsEarly = nil
                     return unfinished
                 }
-                // These are only half heard.
-                let isCut = endedEarly.map { item.removeWords(after: $0) } ?? false
+                if let endedEarly, let phrase = handovers.missing(from: item, heardIn: endedEarly) { item = item.adding(phrase) }
+                var isCut = false
+                var handover = handovers.first(in: item)
+                var phraseEnd: Double?
+                if let found = handover {
+                    let sound = progress.state.withLock { $0.sound }
+                    if !found.isApart { handover?.isApart = Self.isApart(found.words, of: item, in: sound) }
+                    phraseEnd = Self.end(of: found.words, of: item, in: sound)
+                }
+                if let found = handover, found.isApart || endedEarly != nil {
+                    // Another recognizer hears the rest again. "I like command mode" goes on as text.
+                    item = item.part(..<found.words.upperBound)
+                    isCut = true
+                } else if let endedEarly {
+                    // These are only half heard.
+                    isCut = item.removeWords(after: endedEarly)
+                }
+                if handover?.isApart == false { handover = nil }
                 // A period can follow by itself, long after the sentence. A spoken one is unfinished first.
                 let isExtra = latest.isEmpty && !item.text.contains { $0.isLetter || $0.isNumber || $0.isNewline }
                 latest = ""
-                let found = isExtra ? [] : quickPhrases.split(item, atSilenceOf: style == .text ? settings.textGap : nil).map(clean).filter { !$0.isEmpty }
+                if style == .commands { item.markSilences(in: progress.state.withLock { $0.sound }) }
+                let silence = style == .text ? settings.textGap : nil
+                let parts = if isExtra {
+                    [String]()
+                } else if let handover {
+                    quickPhrases.split(item.part(..<handover.words.lowerBound), atSilenceOf: silence, isFollowed: true) + [item.part(handover.words.lowerBound...).text]
+                } else {
+                    quickPhrases.split(item, atSilenceOf: silence)
+                }
+                let found = parts.map(clean).filter { !$0.isEmpty }
                 guard !Task.isCancelled else { continue }
                 if isExtra {
                     let ending = clean(item.text)
@@ -154,13 +212,27 @@ final class Recognizer: @unchecked Sendable {
                 for phrase in found { phrases.yield(.phrase(phrase)) }
                 // Last, because another recognizer can take over right after this.
                 progress.state.withLock { state in
-                    state.lastWordEnd = item.lastWordEnd
-                    if endedEarly != nil, style == .commands || isCut { state.isDone = true }
+                    state.lastWordEnd = isCut ? phraseEnd ?? item.lastWordEnd : item.lastWordEnd
+                    if isCut || endedEarly != nil && style == .commands { state.isDone = true }
                 }
+                // Whatever this one still says, the other one says too.
+                if isCut { return }
             } else if item.text != latest {
                 latest = item.text
                 if !Task.isCancelled { phrases.yield(.unfinished(clean(item.text))) }
                 ending?.cancel()
+                progress.state.withLock { $0.unfinished = item }
+                if handovers.isIn(item.text) {
+                    // More words do not stop this, because nobody has to pause.
+                    handingOver = handingOver ?? Task {
+                        try? await Task.sleep(for: settings.handoverPause)
+                        guard !Task.isCancelled, let unfinished = progress.state.withLock({ $0.unfinished }) else { return }
+                        await end(through: unfinished)
+                    }
+                    continue
+                }
+                handingOver?.cancel()
+                handingOver = nil
                 let normal = style == .commands ? settings.commandPause : nil
                 let quick: Duration? = switch quickPhrases.ending(of: item.text) {
                 case .complete: settings.quickPause
@@ -171,19 +243,42 @@ final class Recognizer: @unchecked Sendable {
                 let unfinished = item
                 ending = Task {
                     try? await Task.sleep(for: pause)
+                    // The recognizer can be late, so someone may still be in the middle of a word. Noise must
+                    // not keep a command from ending.
+                    for _ in 0..<8 where !Task.isCancelled && progress.state.withLock({ $0.sound }).isInTheMiddleOfAWord { try? await Task.sleep(for: .milliseconds(50)) }
                     guard !Task.isCancelled else { return }
-                    progress.state.withLock { $0.endsEarly = unfinished }
-                    try? await analyzer.finalize(through: CMTime(seconds: unfinished.end, preferredTimescale: 16000))
+                    await end(through: unfinished)
                 }
             }
         }
+    }
+
+    /// Whether there was a short silence before some words. The one inside "like command" lasts up to 0.14 s.
+    private static func isApart(_ words: Range<Int>, of heard: Heard, in sound: RecentSound) -> Bool {
+        let start = heard.words[words.lowerBound].start, end = heard.words[words.upperBound - 1].end
+        guard let silence = sound.silence(in: start - 0.25..<start + 0.45, atLeast: 0.18, whileSaying: start - 0.25..<end) else { return false }
+        return silence.upperBound < start + 0.45
+    }
+
+    /// When a phrase was really over, or `nil` if there was no silence after it.
+    private static func end(of words: Range<Int>, of heard: Heard, in sound: RecentSound) -> Double? {
+        let start = heard.words[words.lowerBound].start
+        let next = heard.words[words.upperBound...].first { !$0.isAddedPunctuation }
+        let limit = next.map { min($0.start + 0.1, heard.end) } ?? heard.end
+        // Nobody says it faster than this. Before that, there can be a silence inside it. The last word says
+        // more than the first one, which can be stretched over something that was not understood.
+        func soonest(_ words: Range<Int>) -> Double { heard.words[words.lowerBound].start + 0.05 * Double(heard.part(words).text.count { $0.isLetter }) }
+        let earliest = max(soonest(words), soonest(words.upperBound - 1..<words.upperBound))
+        guard earliest < limit, let silence = sound.silence(in: earliest..<limit, atLeast: 0.05, whileSaying: start..<limit) else { return nil }
+        // The next word needs a clean start.
+        return max(silence.lowerBound, silence.upperBound - 0.1)
     }
 
     /// "select select last word" becomes "select last word". The recognizer sometimes hears a word
     /// twice, and people sometimes say it twice. Commands hardly ever need that, but text can.
     static func withoutRepeatedWords(_ phrase: String) -> String {
         var words: [Substring] = []
-        for word in phrase.split(separator: " ") where word.contains(where: \.isNumber) || words.last?.lowercased() != word.lowercased() { words.append(word) }
+        for word in phrase.split(separator: " ") where word.contains(where: \.isNumber) || words.last.map({ QuickPhrases.plain(String($0)) }) != QuickPhrases.plain(String(word)) { words.append(word) }
         return words.joined(separator: " ")
     }
 
@@ -214,8 +309,11 @@ private final class Progress: Sendable {
     struct State {
         /// In seconds since the recognizer started, like all times here.
         var lastWordEnd = 0.0
+        var sound = RecentSound()
         /// The unfinished words that the recognizer was told to make a phrase of.
         var endsEarly: Recognizer.Heard?
+        /// The latest unfinished words.
+        var unfinished: Recognizer.Heard?
         var isDone = false
     }
 

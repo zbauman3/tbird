@@ -33,7 +33,7 @@ These work in both modes, from one list. In dictation mode they can be anywhere 
 
 ## While dictating
 
-These work without leaving dictation mode. They count only by themselves, with a short pause before and after, so "I like command mode" is text.
+These work without leaving dictation mode. They count only by themselves, with a short pause before and after. "Command mode" needs no pause after it, only the usual short stop before it, so "We went to the lake. Command mode. Bold. Dictation mode. And then…" works at the speed of ordinary speech. "I like command mode" and "the command mode" are text.
 
 | Say | What happens |
 |---|---|

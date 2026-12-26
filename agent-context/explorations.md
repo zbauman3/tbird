@@ -187,6 +187,17 @@ Up to six system voices, with sound at normal speed. Times are from the end of t
 - **"Scratch that" and the mode phrases were right for all six voices.** "Undo" was right for the three natural ones. The others gave "I knew" or "a new", which are too common in text to accept. "Hey tbird" never worked.
 - **A sentence of 25 s without a pause** arrived whole.
 
+### Switching modes without pauses
+
+- **Date:** 2026-12-26
+
+"We went to the lake. Command mode. Bold. Dictation mode. And then we had lunch by the water", as one passage from the system voices. Before, all of it became text for the three voices tried, because mode phrases needed 0.3 s of silence on both sides. Now a recognizer stops right at a mode phrase, and the one for the other mode hears the rest again.
+
+- **Modes and text were right in all 15 recordings with little noise:** normal speed, fast speech, pauses of 0.5 and 0.9 s, and several commands in a row. With loud hiss, the mode changed and the text was kept for 8 of 9 voices, but "bold" itself was misheard for 5.
+- **Word times are not exact.** The recognizer stretches a word over a short silence, and over the start of the next word. So `RecentSound` looks for the silence in the sound itself.
+- **Real stops were at least 0.22 s, and the silence inside "like command" up to 0.14 s.** The limit is 0.18 s.
+- **"Bold" is easy to mishear:** "Dialed" and "boil" with one voice, however long the pauses.
+
 ### Spoken punctuation
 
 - **Date:** 2026-12-24

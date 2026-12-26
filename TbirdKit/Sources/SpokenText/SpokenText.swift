@@ -182,7 +182,8 @@ extension MarkList {
     private static let otherWords: Set = ["a", "an", "the", "another", "1", "and", "then"]
     private static let verbs: Set = ["add", "insert", "type", "put", "enter", "write"]
     /// Words after which the name of a mark is an ordinary word. Only those that cannot end a sentence.
-    private static let articles: Set = ["a", "an", "the", "my", "your", "our", "their", "every"]
+    /// Right after these, the name of a mark is an ordinary word.
+    public static let articles: Set = ["a", "an", "the", "my", "your", "our", "their", "every"]
 
     private func isOrdinary(_ range: Range<Int>, in words: Words) -> Bool {
         func areTogether(_ first: Int, _ second: Int) -> Bool {

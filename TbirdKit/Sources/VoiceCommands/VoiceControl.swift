@@ -1,4 +1,5 @@
 import Decisions
+import SpokenText
 
 /// What the user is doing by voice.
 public enum VoiceMode: String, Hashable, Sendable, CaseIterable {
@@ -42,6 +43,18 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
     public static let quickPhrases = whileDictating.flatMap(\.phrases)
         // "Start commands" would have to wait for "mode", which hardly anybody adds.
         .filter { !$0.hasSuffix(" commands mode") }
+
+    /// Phrases for the other mode that count while someone goes on talking, with no pause after them.
+    /// While dictating, only the name that tbird suggests does: "Edit mode is off" could be text.
+    public static func handovers(from mode: VoiceMode) -> [String] {
+        switch mode {
+        case .dictation: startCommands.phrases.filter { $0.hasSuffix("command mode") }
+        case .command: (startDictation.phrases + ModePhrases.dictationFromCommands).filter { $0.hasSuffix(" mode") }
+        }
+    }
+
+    /// Right after these, "command mode" is text, as in "the command mode".
+    public static let wordsBeforeNames = Array(MarkList.articles)
 
     static func resumes(_ phrase: String) -> Bool { VoiceControl.resume.count(in: Words(phrase).texts) > 0 }
 

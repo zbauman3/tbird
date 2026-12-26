@@ -45,7 +45,10 @@ public struct CommandTree: Sendable {
                 }
                 index += 1
             }
-            if start < texts.count { parts.append(part(to: texts.count)) }
+            // "Italic, and then" can end there if dictation mode comes next.
+            var end = texts.count
+            while end > start + 1, ["and", "then"].contains(texts[end - 1]) { end -= 1 }
+            if start < end { parts.append(part(to: end)) }
             return parts
         }
     }

@@ -50,6 +50,8 @@ private var settings: AppleTranscriber.Settings {
     settings.commandHints = VoiceHints.commands
     settings.textHints = VoiceHints.dictation
     settings.quickPhrases = VoiceControl.quickPhrases
+    settings.handovers = [.text: VoiceControl.handovers(from: .dictation), .commands: VoiceControl.handovers(from: .command)]
+    settings.wordsBeforeNames = VoiceControl.wordsBeforeNames
     return settings
 }
 
@@ -181,4 +183,53 @@ func quickCommandsKeepTheirStart() async throws {
         if phrases.count == 4 { break }
     }
     #expect(phrases == ["select last word", "bold", "go to the end", "undo"])
+}
+
+@Test func modePhrasesNeedNoPauseAfterThem() {
+    let command = QuickPhrases(["command mode", "switch to command mode"], notAfter: ["the"])
+    func first(_ words: (String, Double, Double)...) -> String? {
+        let item = Recognizer.Heard(text: words.map(\.0).joined(), isFinal: true, end: words.last!.2, words: words.map { .init(text: $0.0, start: $0.1, end: $0.2) })
+        return command.first(in: item).map { item.part($0.words).text.trimmingCharacters(in: .whitespaces) + ($0.isApart ? "" : " (text)") }
+    }
+    #expect(first(("lake", 0, 1), (", ", 1, 1), ("command mode ", 1, 2), ("bold", 2, 2.5)) == "command mode", "A mark stands for a silence")
+    #expect(first(("lake ", 0, 1), ("switch ", 1.1, 1.4), ("to ", 1.4, 1.5), ("command ", 1.5, 2), ("mode ", 2, 2.4), ("bold", 2.4, 3)) == "switch to command mode")
+    #expect(first(("like ", 0, 1), ("command mode ", 1, 2), ("because", 2, 2.5)) == "command mode (text)")
+    #expect(first(("the ", 0, 1), ("command mode ", 1.2, 2), ("is", 2, 2.5)) == nil)
+    #expect(command.isIn("We left, command mode bold") && !command.isIn("We left the command mode on"))
+    #expect(command.missing(from: heard(("left ", 0, 1), ("command", 1.2, 2)), heardIn: heard(("left ", 0, 1), ("command mode", 1.2, 2))) == "mode")
+}
+
+@Test func silencesAreFoundInTheSound() throws {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1))
+    var sound = RecentSound()
+    // Half a second of speech, 0.2 s of a quiet room, and speech again, in chunks of 0.1 s.
+    for chunk in 0..<12 {
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 1600))
+        buffer.frameLength = 1600
+        let level: Float = (5..<7).contains(chunk) ? 0.002 : 0.3
+        for index in 0..<1600 { buffer.floatChannelData![0][index] = level * sin(Float(index) / 5) }
+        sound.add(AVReadOnlyAudioPCMBuffer(copying: buffer))
+    }
+    let silence = try #require(sound.silence(in: 0.1..<1.2, atLeast: 0.15, whileSaying: 0..<1.2))
+    #expect(abs(silence.lowerBound - 0.5) < 0.02 && abs(silence.upperBound - 0.7) < 0.02)
+    #expect(sound.silence(in: 0.1..<1.2, atLeast: 0.25, whileSaying: 0..<1.2) == nil)
+    #expect(sound.isInTheMiddleOfAWord)
+    #expect(sound.after(0.65).reduce(0) { $0 + Int($1.frameLength) } == 8800, "It starts inside a chunk")
+}
+
+/// Said as one passage, at the speed of ordinary speech. All of it was once written as text.
+@Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+func modesSwitchWithoutPauses() async throws {
+    let file = try Recording.saying("[[rate 180]] We went to the lake. Command mode. Undo. Dictation mode. And then we had lunch by the water. [[slnc 2500]]")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let transcriber = AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings)
+    var phrases: [String] = []
+    for try await words in transcriber.transcribe() {
+        guard case .phrase(let phrase) = words else { continue }
+        phrases.append(plain(phrase))
+        if phrases.last == "command mode" { transcriber.change(to: .commands, isSpoken: true) }
+        if phrases.last == "dictation mode" { transcriber.change(to: .text, isSpoken: true) }
+        if phrases.count == 5 { break }
+    }
+    #expect(phrases == ["we went to the lake", "command mode", "undo", "dictation mode", "and then we had lunch by the water"])
 }

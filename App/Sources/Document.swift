@@ -20,6 +20,8 @@ final class Document: NSDocument {
         settings.commandHints = VoiceHints.commands
         settings.textHints = VoiceHints.dictation
         settings.quickPhrases = VoiceControl.quickPhrases
+        settings.handovers = [.text: VoiceControl.handovers(from: .dictation), .commands: VoiceControl.handovers(from: .command)]
+        settings.wordsBeforeNames = VoiceControl.wordsBeforeNames
         return AppleTranscriber(settings: settings)
     }()
     private(set) lazy var voice = VoiceSession(
