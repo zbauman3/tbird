@@ -25,6 +25,7 @@ final class EditorLayoutManager: NSLayoutManager {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
+        let glyphsToShow = withoutHiddenRows(glyphsToShow, drawnAt: origin)
         super.drawGlyphs(forGlyphRange: glyphsToShow, at: origin)
         guard let storage = textStorage else { return }
         // Unlike `string`, this makes no copy.
@@ -77,7 +78,7 @@ final class EditorLayoutManager: NSLayoutManager {
 
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         drawingOrigin = origin
-        super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
+        super.drawBackground(forGlyphRange: withoutHiddenRows(glyphsToShow, drawnAt: origin), at: origin)
     }
 
     /// Draws highlights only behind the text, and keeps selected text readable. Text on a highlight or a colored cell is black or white to suit

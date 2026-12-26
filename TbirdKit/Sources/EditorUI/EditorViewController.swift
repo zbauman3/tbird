@@ -159,14 +159,14 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     private func showDocument(restoring restored: Range<Int>? = nil) {
         guard let storage = textView.textStorage else { return }
         let new = DrawnDocument(session.document)
-        var changes = [(text: 0..<storage.length, blocks: new.document.blocks.indices)], changed: [NSRange] = []
+        var changes = [(text: 0..<storage.length, part: DrawnDocument.Part.blocks(new.document.blocks.indices))], changed: [NSRange] = []
         if let shown, let restored {
             if shown.document == new.document {
                 let blocks = new.blocks(around: restored)
-                changes = [(new.start(of: blocks.lowerBound)..<new.start(of: blocks.upperBound) + storage.length - new.document.length, blocks)]
+                changes = [(new.start(of: blocks.lowerBound)..<new.start(of: blocks.upperBound) + storage.length - new.document.length, .blocks(blocks))]
             }
         } else if let shown {
-            changes = new.changes(since: shown).map { (shown.start(of: $0.old.lowerBound)..<shown.start(of: $0.old.upperBound), $0.new) }
+            changes = new.changes(since: shown).map { (shown.range(of: $0.old), $0.new) }
         }
         let isFirst = shown == nil
 
@@ -174,8 +174,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         storage.beginEditing()
         // From the end, so that earlier ranges stay right.
         for change in changes.reversed() {
-            guard let part = storage.update(NSRange(change.text), to: renderer.render(change.blocks, of: new)) else { continue }
-            changed.append(NSRange(location: new.start(of: change.blocks.lowerBound) + part.location, length: part.length))
+            guard let part = storage.update(NSRange(change.text), to: render(change.part, of: new, replacing: change.text, in: storage)) else { continue }
+            changed.append(NSRange(location: new.range(of: change.part).lowerBound + part.location, length: part.length))
         }
         storage.endEditing()
         textView.isApplyingChange = false
@@ -186,6 +186,16 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         textView.didChangeText()
         textView.noticeRejectedFix()
         if !isFirst, restored == nil { textView.recheckSpelling(around: changed) }
+    }
+
+    private func render(_ part: DrawnDocument.Part, of drawn: DrawnDocument, replacing range: Range<Int>, in storage: NSTextStorage) -> NSAttributedString {
+        switch part {
+        case .blocks(let blocks): return renderer.render(blocks, of: drawn)
+        case .cell(let block, let row, let column):
+            let style = storage.attribute(.paragraphStyle, at: range.lowerBound, effectiveRange: nil) as? NSParagraphStyle
+            guard let textBlock = style?.textBlocks.first as? NSTextTableBlock else { preconditionFailure("A cell on screen is always in a table.") }
+            return renderer.render(cell: row, column, ofBlock: block, in: textBlock, of: drawn)
+        }
     }
 
     private func showSelection() {

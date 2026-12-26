@@ -126,6 +126,32 @@ func measureEditing() {
 }
 measureEditing()
 
+/// Text that is hard on layout: a long table, and a paragraph as long as a chapter.
+func measureLargeParts() {
+    guard watch.isWanted("table") || watch.isWanted("long paragraph") else { return }
+    let none = NSRange(location: NSNotFound, length: 0)
+    let cells = (0..<200).map { row in (0..<5).map { Cell([Paragraph("Row \(row) column \($0)")]) } }
+    let table = TestWindow(RichDocument([.paragraph(Paragraph("Before")), .table(Table(cells: cells)), .paragraph(Paragraph("After"))]))
+    let middle = table.session.document.paragraphs[501]
+    table.perform(.select(middle.end..<middle.end))
+    watch.measure("table: type a letter among 1,000 cells", times: 20) { table.textView.insertText("a", replacementRange: none); table.show() }
+    watch.measure("table: delete a letter", times: 20) { table.textView.deleteBackward(nil); table.show() }
+    watch.measure("table: next cell", times: 20) { table.perform(.moveToCell(.forward)) }
+    watch.measure("table: move the mouse", times: 40) {
+        let place = NSPoint(x: Double.random(in: 200..<800), y: 300)
+        table.textView.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: place, modifierFlags: [], timestamp: 0, windowNumber: table.window.windowNumber, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!)
+    }
+    table.window.close()
+    let words = String(repeating: "The dog wandered down toward the river where two boats were tied. ", count: 750)
+    let long = TestWindow(RichDocument(text: words))
+    long.perform(.select(words.count / 2..<words.count / 2))
+    watch.measure("long paragraph: type a letter", times: 20) { long.textView.insertText("a", replacementRange: none); long.show() }
+    watch.measure("long paragraph: delete a letter", times: 20) { long.textView.deleteBackward(nil); long.show() }
+    watch.measure("long paragraph: next word (voice)", times: 20) { long.perform(.move(.forward, .word, extending: false)) }
+    long.window.close()
+}
+measureLargeParts()
+
 func measureMemory() {
     guard watch.isWanted("memory") else { return }
     let test = TestWindow(document)

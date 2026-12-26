@@ -83,8 +83,60 @@ struct DrawnDocument {
         document.paragraph(at: range.lowerBound).location.block..<document.paragraph(at: range.upperBound).location.block + 1
     }
 
-    /// The blocks that looked different in an older document, there and here, in order. Everything between them is the same.
-    func changes(since old: DrawnDocument) -> [(old: Range<Int>, new: Range<Int>)] {
+    /// A part that is drawn by itself.
+    enum Part {
+        case blocks(Range<Int>)
+        /// The text of one table cell. The table around it stays as it is.
+        case cell(block: Int, row: Int, column: Int)
+    }
+
+    /// Where a part is in the text, with the line break at its end.
+    func range(of part: Part) -> Range<Int> {
+        switch part {
+        case .blocks(let blocks): return start(of: blocks.lowerBound)..<start(of: blocks.upperBound)
+        case .cell(let block, let row, let column):
+            let items = paragraphs[paragraphs(inCell: row, column, of: block)]
+            return items.first!.start..<items.last!.end + 1
+        }
+    }
+
+    fileprivate func paragraphs(inCell row: Int, _ column: Int, of block: Int) -> Range<Int> {
+        guard let table = document.table(at: block) else { return 0..<0 }
+        let before = table.rows[..<row].reduce(0) { $0 + $1.reduce(0) { $0 + $1.paragraphs.count } }
+        let first = firstParagraphs[block] + table.rows[row][..<column].reduce(before) { $0 + $1.paragraphs.count }
+        return first..<first + table.rows[row][column].paragraphs.count
+    }
+
+    /// The parts that looked different in an older document, there and here, in order. Everything between them is the same.
+    func changes(since old: DrawnDocument) -> [(old: Part, new: Part)] {
+        changedBlocks(since: old).flatMap { change -> [(old: Part, new: Part)] in
+            if change.old.count == 1, change.new.count == 1, let cells = changedCells(ofBlock: change.new.lowerBound, since: old, change.old.lowerBound) {
+                return cells
+            }
+            return [(.blocks(change.old), .blocks(change.new))]
+        }
+    }
+
+    /// The cells with other text, or `nil` if more than that is different about a table.
+    private func changedCells(ofBlock block: Int, since old: DrawnDocument, _ oldBlock: Int) -> [(old: Part, new: Part)]? {
+        guard let table = document.table(at: block), let before = old.document.table(at: oldBlock), table.rows.count == before.rows.count,
+              table.columnWidths == before.columnWidths, table.rowHeights == before.rowHeights else { return nil }
+        var changes: [(old: Part, new: Part)] = [], first = firstParagraphs[block], oldFirst = old.firstParagraphs[oldBlock]
+        for (row, cells) in table.rows.enumerated() {
+            for (column, cell) in cells.enumerated() {
+                let other = before.rows[row][column]
+                guard cell.format == other.format else { return nil }
+                let own = first..<first + cell.paragraphs.count, others = oldFirst..<oldFirst + other.paragraphs.count
+                if cell.paragraphs != other.paragraphs || markers[own] != old.markers[others] {
+                    changes.append((.cell(block: oldBlock, row: row, column: column), .cell(block: block, row: row, column: column)))
+                }
+                (first, oldFirst) = (own.upperBound, others.upperBound)
+            }
+        }
+        return changes
+    }
+
+    private func changedBlocks(since old: DrawnDocument) -> [(old: Range<Int>, new: Range<Int>)] {
         let count = document.blocks.count, oldCount = old.document.blocks.count
         func isSame(_ index: Int, _ oldIndex: Int) -> Bool {
             let own = firstParagraphs[index]..<firstParagraphs[index + 1], others = old.firstParagraphs[oldIndex]..<old.firstParagraphs[oldIndex + 1]
@@ -141,6 +193,17 @@ struct DocumentRenderer {
         result.beginEditing()
         for index in blocks { render(index, of: drawn, into: result) }
         result.endEditing()
+        return result
+    }
+
+    /// The text of one cell, for a table that is already on screen. `textBlock` is what the cell has there. With another
+    /// one, the system would lay out all of the table again.
+    func render(cell row: Int, _ column: Int, ofBlock block: Int, in textBlock: NSTextTableBlock, of drawn: DrawnDocument) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        guard let cell = drawn.document.table(at: block)?.rows[row][column] else { return result }
+        for (paragraph, index) in zip(cell.paragraphs, drawn.paragraphs(inCell: row, column, of: block)) {
+            render(paragraph, marker: drawn.markers[index], cell: textBlock, background: cell.format.background, endsWithBreak: true, into: result)
+        }
         return result
     }
 

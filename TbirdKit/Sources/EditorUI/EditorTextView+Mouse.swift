@@ -70,24 +70,12 @@ extension EditorTextView {
 
     private func cell(at point: NSPoint) -> (NSRect, LocatedParagraph, row: Int, column: Int)? {
         // Unfinished text is only on screen, so positions there do not match the document.
-        guard !isComposing, let layoutManager, let textContainer, storage.length > 0 else { return nil }
-        let origin = textContainerOrigin
-        let inside = NSPoint(x: point.x - origin.x, y: point.y - origin.y)
-        let glyph = layoutManager.glyphIndex(for: inside, in: textContainer)
-        let character = min(layoutManager.characterIndexForGlyph(at: glyph), storage.length - 1)
-        guard case .cell(let block, _, _, _) = session.document.paragraph(at: character).location else { return nil }
-        // The nearest character can be in a neighboring cell, so compare the cells' own rectangles.
-        for item in session.document.paragraphs(ofBlock: block) {
-            guard case .cell(_, let row, let column, 0) = item.location else { continue }
-            let style = storage.attribute(.paragraphStyle, at: item.start, effectiveRange: nil) as? NSParagraphStyle
-            guard let textBlock = style?.textBlocks.first else { continue }
-            let range = layoutManager.glyphRange(
-                forCharacterRange: storage.range(of: textBlock, at: item.start), actualCharacterRange: nil
-            )
-            let rect = layoutManager.boundsRect(for: textBlock, glyphRange: range).offsetBy(dx: origin.x, dy: origin.y)
-            if rect.contains(point) { return (rect, item, row, column) }
-        }
-        return nil
+        guard !isComposing, let layoutManager = layoutManager as? EditorLayoutManager else { return nil }
+        let origin = textContainerOrigin, inside = NSPoint(x: point.x - origin.x, y: point.y - origin.y)
+        guard let cell = layoutManager.tableRow(at: inside)?.cells.first(where: { $0.rect.contains(inside) }) else { return nil }
+        let item = session.document.paragraph(at: cell.characters.location)
+        guard case .cell(_, let row, let column, _) = item.location else { return nil }
+        return (cell.rect.offsetBy(dx: origin.x, dy: origin.y), item, row, column)
     }
 
     /// Shows a line while dragging, then resizes the table once, so it is one undo step.

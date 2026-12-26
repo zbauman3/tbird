@@ -59,3 +59,87 @@ private func edges(_ view: EditorTextView) throws -> [EditorTextView.TableEdge.K
     #expect(try #require(try edges(view)[.row]).cell.height > after.cell.height + 30)
     withExtendedLifetime(controller) {}
 }
+
+@MainActor
+private func longTable() throws -> (EditorSession, EditorViewController, EditorTextView) {
+    // The first cell of every seventh row is short beside a tall one, so its text is far from the bottom of the row.
+    let rows = (0..<60).map { row in
+        (0..<3).map { column in
+            var format = CellFormat()
+            if (row + column) % 4 == 0 { format.background = DocumentColor(red: 1, green: 0.9, blue: 0.6) }
+            if row % 5 == 0 { format.borderWidth = 3 }
+            let lines = row % 7 == 3 && column == 2 ? 12 : 1
+            return Cell((0..<lines).map { Paragraph("Row \(row) column \(column) line \($0)") }, format: format)
+        }
+    }
+    let session = EditorSession(document: RichDocument([.paragraph(Paragraph("above")), .table(Table(cells: rows)), .paragraph(Paragraph("below"))]))
+    let controller = EditorViewController(session: session)
+    let window = NSWindow(contentViewController: controller)
+    window.setContentSize(NSSize(width: 648, height: 500))
+    window.layoutIfNeeded()
+    let view = try #require((controller.view as? NSScrollView)?.documentView as? EditorTextView)
+    view.layoutManager?.ensureLayout(for: try #require(view.textContainer))
+    return (session, controller, view)
+}
+
+/// Whatever is left out while a part of a table is drawn must not be missing.
+@MainActor
+@Test func aPartOfATableLooksLikeThatPartOfAllOfIt() throws {
+    let (session, controller, view) = try longTable()
+    session.perform(.select(40..<900))
+    func draw(_ rect: NSRect) throws -> NSBitmapImageRep {
+        let picture = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(rect.width), pixelsHigh: Int(rect.height), bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        view.cacheDisplay(in: rect, to: picture)
+        return picture
+    }
+    let height = view.bounds.height.rounded(.down), all = try draw(NSRect(x: 0, y: 0, width: 640, height: height))
+    let rowLength = all.bytesPerRow, whole = try #require(all.bitmapData)
+    #expect(Set(UnsafeBufferPointer(start: whole, count: rowLength * Int(height))).count > 10, "There has to be something to compare")
+    for y in stride(from: 0, to: height - 90, by: 61) {
+        let part = try draw(NSRect(x: 0, y: y, width: 640, height: 90))
+        #expect(part.bytesPerRow == rowLength)
+        #expect(memcmp(part.bitmapData, whole + Int(y) * rowLength, rowLength * 90) == 0, "At \(y)")
+    }
+    withExtendedLifetime(controller) {}
+}
+
+@MainActor
+@Test func cellsAreFoundAnywhereInALongTable() throws {
+    let (session, controller, view) = try longTable()
+    let manager = try #require(view.layoutManager as? EditorLayoutManager), origin = view.textContainerOrigin
+    var found: Set<Int> = []
+    for y in stride(from: 0, to: view.bounds.height, by: 7) {
+        let point = NSPoint(x: 40, y: y - origin.y)
+        guard let row = manager.tableRow(at: point) else { continue }
+        #expect(row.cells.count == 3 && row.rect.minY <= point.y && point.y < row.rect.maxY)
+        guard case .cell(_, let index, 0, 0) = session.document.paragraph(at: row.characters.location).location else {
+            Issue.record("Rows start with their first cell")
+            return
+        }
+        found.insert(index)
+    }
+    #expect(found == Set(0..<60))
+    withExtendedLifetime(controller) {}
+}
+
+/// With a new table on screen for every key, long tables would be slow to type in.
+@MainActor
+@Test func typingInACellLeavesTheTableAlone() throws {
+    let (session, controller, view) = try longTable()
+    func table(at position: Int) -> NSTextTable? {
+        let style = view.storage.attribute(.paragraphStyle, at: position, effectiveRange: nil) as? NSParagraphStyle
+        return (style?.textBlocks.first as? NSTextTableBlock)?.table
+    }
+    let before = try #require(table(at: 6)), middle = session.document.paragraphs(ofBlock: 1).dropFirst(100).first!
+    session.perform(.select(middle.end..<middle.end))
+    session.perform(.insertText("more\nlines"))
+    session.perform(.toggleList(.numbered))
+    session.perform(.toggle(.bold))
+    session.perform(.insertText("!"))
+    #expect(table(at: 6) === before && table(at: middle.start) === before && table(at: session.document.length - 6) === before)
+    #expect(view.string == session.document.text)
+    withExtendedLifetime(controller) {}
+}
