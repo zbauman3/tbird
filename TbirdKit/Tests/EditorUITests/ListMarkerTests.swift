@@ -80,4 +80,32 @@ import Testing
         #expect(style.headIndent > 0)
         #expect(session.document.paragraphs[1].paragraph.format.list?.kind == .bulleted)
     }
+
+    /// Counts how often lines have to be laid out again, which makes the cursor jump and blink.
+    private final class LayoutCounter: NSObject, NSLayoutManagerDelegate {
+        var count = 0
+        func layoutManagerDidInvalidateLayout(_ sender: NSLayoutManager) { count += 1 }
+    }
+
+    @Test func clickingDoesNotMoveAnEmptyLastItem() throws {
+        let session = EditorSession(document: RichDocument(text: "One\n"))
+        let controller = EditorViewController(session: session), view = controller.textView
+        let window = NSWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 900, height: 500))
+        let layout = try #require(view.layoutManager as? EditorLayoutManager), container = try #require(view.textContainer)
+        session.perform(.select(4..<4))
+        session.perform(.toggleList(.bulleted))
+        layout.ensureLayout(for: container)
+        let counter = LayoutCounter()
+        layout.delegate = counter
+        for position in [1, 4, 4] {
+            for isDown in [true, false] {
+                view.setSelectedRanges([NSValue(range: NSRange(location: position, length: 0))], affinity: .downstream, stillSelecting: isDown)
+                #expect(counter.count == 0, "\(position) \(isDown)")
+                counter.count = 0
+                layout.ensureLayout(for: container)
+            }
+        }
+    }
 }

@@ -234,7 +234,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         let attributes = renderer.typingAttributes(TextFormat(), in: last.format, cell: nil, marker: shown?.markers.last ?? nil)
         layoutManager.lastLineMarker = attributes[.listMarker] as? MarkerBox
         layoutManager.lastLineFont = (typed ?? attributes)[.font] as? NSFont
-        layoutManager.lastLineAttributes = typed == nil ? attributes.filter { $0.key != .listMarker } : nil
+        // In an empty document the cursor is always there, and the system lays the line out again by itself.
+        layoutManager.lastLineAttributes = session.document.isEmpty ? nil : (typed ?? attributes).filter { $0.key != .listMarker }
     }
 }
 

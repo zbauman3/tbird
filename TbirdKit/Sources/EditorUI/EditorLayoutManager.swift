@@ -6,8 +6,8 @@ final class EditorLayoutManager: NSLayoutManager {
     /// The marker for an empty last line, which has no character to carry one.
     var lastLineMarker: MarkerBox?
     var lastLineFont: NSFont?
-    /// How an empty last line looks. The system lays it out like the text at the
-    /// cursor, which is right only if the cursor is there.
+    /// How an empty last line looks. The system lays it out like the text at the cursor, which can be
+    /// in another paragraph.
     var lastLineAttributes: [NSAttributedString.Key: Any]? {
         didSet {
             guard !(lastLineAttributes as NSDictionary? ?? [:]).isEqual(oldValue as NSDictionary? ?? [:]) else { return }

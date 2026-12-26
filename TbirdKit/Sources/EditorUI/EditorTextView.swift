@@ -78,16 +78,23 @@ final class EditorTextView: NSTextView {
     // MARK: Selection
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
-        let look = typingAttributes, before = session.selection
+        isSettingSelection = true
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+        isSettingSelection = false
         guard !isApplyingChange, !isComposing else { return }
         let selected = selectedRanges.map(\.rangeValue)
         let start = selected.map(\.location).min() ?? 0
         let end = selected.map { NSMaxRange($0) }.max() ?? 0
         session.perform(.select(start..<end))
-        // The system takes the look of the text before the cursor, even from another paragraph. When the
-        // selection changes, the session's look replaces that. But a click sets the same selection twice.
-        if session.selection == before { typingAttributes = look }
+    }
+
+    private var isSettingSelection = false
+
+    /// With each selection, the system sets the look of the text before the cursor, even from another
+    /// paragraph. An empty last line would jump to that look and back, so only the session's look counts.
+    override var typingAttributes: [NSAttributedString.Key: Any] {
+        get { super.typingAttributes }
+        set { if !isSettingSelection || isApplyingChange { super.typingAttributes = newValue } }
     }
 
     // MARK: Editing
