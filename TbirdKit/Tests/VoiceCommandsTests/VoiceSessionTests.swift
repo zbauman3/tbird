@@ -45,6 +45,14 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.feedback != nil)
     }
 
+    @Test func aPhraseIsDoneCompletelyOrNotAtAll() async {
+        let before = (editor.document, editor.selection)
+        await say("make the first word bold and go to the word banana")
+        #expect(voice.feedback?.kind == .refused)
+        #expect(editor.document == before.0 && editor.selection == before.1)
+        #expect(!editor.canPerform(.undo))
+    }
+
     @Test func selectsThenActs() async {
         await say("select the last word", "make it bold")
         #expect(editor.selectedText == "five")

@@ -8,7 +8,7 @@
 2. The model answers one question at a time, starting with the branch. It always sees the same choices, whatever the state of the document.
 3. Plain code reads numbers, such as "3 words", and quoted or searched text, such as the word in "go to banana".
 4. The user is asked "yes or no?" if the model is unsure, and always before deleting the whole document. An unsure guess that cannot work counts as not understood.
-5. The app asks the editor whether the command applies (`canPerform`). If it does, it runs. If not, nothing changes and the user is told why, and what to say instead.
+5. The app asks the editor whether the command applies (`canPerform`). If it does, it runs. If not, nothing changes and the user is told why, and what to say instead. That goes for the whole phrase: if its second command does not apply, the first one is taken back (ADR-0038).
 
 Phrases that only ask for [punctuation or white space](#punctuation-and-white-space) are also found by plain code, before the model.
 

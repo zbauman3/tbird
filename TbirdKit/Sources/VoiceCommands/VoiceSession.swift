@@ -14,7 +14,7 @@ public final class VoiceSession {
     public struct Feedback: Hashable, Sendable {
         public enum Kind: Hashable, Sendable {
             case done
-            /// The command was clear, but does not apply right now. Nothing changed.
+            /// The command was clear, but does not apply right now. Nothing changed, unless it was about undoing.
             case refused
             case notUnderstood
             /// Waits for yes or no.
@@ -450,25 +450,28 @@ public final class VoiceSession {
     private func perform(_ readings: [Reading]) -> Feedback {
         lastReadings = readings
         let steps = readings.flatMap(\.steps)
-        var refusal: String?
+        struct Refusal: Error { let reason: String }
         // More changes to the same text count as one.
         var change = lastChange?.moment == editor.moment ? lastChange : nil
         lastChange = nil
-        func performAll() {
+        func performAll() throws(Refusal) {
             for reading in readings {
                 for step in reading.steps {
                     if reading.path.first == "change", change?.selection != editor.selection {
                         change = Change(moment: editor.moment, selection: editor.selection, look: editor.formatAtSelectionEnd)
                     }
-                    refusal = perform(step)
-                    if refusal != nil { return }
+                    if let reason = perform(step) { throw Refusal(reason: reason) }
                 }
             }
         }
         // One phrase is one step to undo, unless it is about undoing itself.
         let isHistory = steps.contains { [.run(.undo), .run(.redo)].contains($0.once) }
-        if isHistory { performAll() } else { editor.performAsOneStep(performAll) }
-        if let refusal { return Feedback(kind: .refused, message: refusal) }
+        do {
+            // Doing half of what was asked would be confusing, so what came before a refusal is taken back.
+            if isHistory { try performAll() } else { try editor.performAsOneStep(performAll) }
+        } catch {
+            return Feedback(kind: .refused, message: (error as? Refusal)?.reason ?? error.localizedDescription)
+        }
         if readings.last?.path.first == "change", var change {
             change.moment = editor.moment
             lastChange = change

@@ -383,16 +383,32 @@ public final class EditorSession {
 
     /// Makes one undo step of all commands that run inside, or none if they change nothing. Without a
     /// name, it gets the one of the last command. `undo` and `redo` do not belong inside.
-    public func performAsOneStep(named name: String? = nil, _ commands: () -> Void) {
-        guard step == nil else { return commands() }
+    ///
+    /// If `commands` throws, the document and the selection go back to how they were. Inside of another
+    /// step, that only happens if the error gets out of the outer one, too.
+    public func performAsOneStep(named name: String? = nil, _ commands: () throws -> Void) rethrows {
+        guard step == nil else { return try commands() }
         finishInput?(.command)
         let before = (document: document, selection: selection, format: pendingFormat)
         step = (false, "")
-        commands()
+        do {
+            try commands()
+        } catch {
+            step = nil
+            let event: Event? = document != before.document ? .contentChanged : selection != before.selection || pendingFormat != before.format ? .selectionChanged : nil
+            (document, selection, pendingFormat) = before
+            isTyping = false
+            if let event { notify(event) }
+            throw error
+        }
         let finished = step
         step = nil
-        if let finished, finished.needsUndo, document != before.document {
+        guard let finished, finished.needsUndo else { return }
+        if document != before.document {
             registerUndo(to: before.document, before.selection, before.format, named: name ?? finished.name)
+        } else {
+            // There is no undo step that more typing could join.
+            isTyping = false
         }
     }
 

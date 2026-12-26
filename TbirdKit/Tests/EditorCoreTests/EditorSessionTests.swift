@@ -57,6 +57,38 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(!s.canPerform(.redo))
     }
 
+    @Test func typingAfterAStepThatChangedNothingCanBeUndone() {
+        let s = session("a", 0..<1)
+        s.performAsOneStep {
+            s.perform(.delete(.backward, .character))
+            s.perform(.insertText("a"))
+        }
+        #expect(!s.canPerform(.undo))
+        s.perform(.insertText("b"))
+        #expect(s.document.text == "ab" && s.canPerform(.undo))
+    }
+
+    @Test func aStepThatFailsChangesNothing() {
+        struct Failure: Error {}
+        let s = session("one two", 0..<3)
+        s.perform(.formatText(.italic(true)))
+        let before = s.document
+        var events = 0
+        s.observe { _ in events += 1 }
+        #expect(throws: Failure.self) {
+            try s.performAsOneStep {
+                s.perform(.formatText(.bold(true)))
+                s.perform(.select(4..<7))
+                s.perform(.delete(.backward, .character))
+                throw Failure()
+            }
+        }
+        #expect(s.document == before && s.selection == 0..<3)
+        #expect(events == 4, "Whoever follows the session has to hear that it went back")
+        s.perform(.undo)
+        #expect(s.document == RichDocument(text: "one two"))
+    }
+
     @Test func savingSplitsTypingIntoSteps() {
         let s = session("")
         s.perform(.insertText("a"))

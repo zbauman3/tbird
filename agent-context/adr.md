@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0038: A spoken phrase is done completely or not at all
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** One phrase can hold several commands. When a later one did not apply, as in "make the next word bold and go to the word banana", tbird said that it did nothing, but the word was already bold.
+
+**Decision:** When a part of a phrase does not apply, everything the phrase did before it is taken back. `EditorSession.performAsOneStep` does that for any commands: if they throw an error, the document and the selection go back to how they were. Phrases with "undo" or "redo" are left out, because they are about the steps themselves.
+
+**Consequences:** "Refused" always means that the document is the same as before, and the user can say the whole phrase again. Something that was copied stays on the clipboard.
+
 ## ADR-0036: The toolbar is always the same
 
 - **Date:** 2026-12-26
