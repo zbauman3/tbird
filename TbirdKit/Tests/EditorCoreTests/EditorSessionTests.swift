@@ -588,6 +588,62 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "befer")
     }
 
+    @Test func aTableThatStartsTheDocumentIsLikeAnyOther() {
+        let s = session("")
+        s.perform(.insertTable(rows: 2, columns: 2))
+        s.perform(.insertText("a"))
+        let table = s.document
+        s.perform(.selectAll)
+        #expect(s.document.content(in: s.selection).table(at: 0) == table.table(at: 0))
+        s.perform(.delete(.backward, .character))
+        #expect(s.document == RichDocument())
+        s.perform(.undo)
+        #expect(s.document == table)
+
+        // Nothing but the table: only its text goes away.
+        let end = s.document.paragraphs(ofBlock: 0).last!.end
+        s.perform(.select(0..<end))
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.table(at: 0)?.rows.count == 2 && s.document.text.allSatisfy { $0 == "\n" })
+    }
+
+    @Test func whatFollowsADeletedTableKeepsItsLook() {
+        let s = session("")
+        s.perform(.insertTable(rows: 1, columns: 1))
+        s.perform(.select(s.document.length..<s.document.length))
+        s.perform(.insertText("Title"))
+        s.perform(.formatParagraphs(.style(.heading1)))
+        s.perform(.select(0..<3))
+        s.perform(.delete(.backward, .character))
+        #expect(s.document.text == "tle" && s.document.paragraphs[0].paragraph.format.style == .heading1)
+    }
+
+    @Test func returnMakesRoomAboveATableThatStartsTheDocument() {
+        let s = session("")
+        s.perform(.insertTable(rows: 1, columns: 2))
+        s.perform(.select(0..<0))
+        s.perform(.insertParagraph)
+        #expect(s.document.paragraphs.map(\.location.block) == [0, 1, 1, 2])
+        #expect(s.selection == 0..<0 && s.selectedCells == nil)
+        s.perform(.undo)
+        // In a cell with text before the cursor, and in any other table, it stays a new line in the cell.
+        s.perform(.insertText("ab"))
+        s.perform(.select(1..<1))
+        s.perform(.insertParagraph)
+        #expect(s.document.table(at: 0)?.rows[0][0].paragraphs.map(\.text) == ["a", "b"])
+    }
+
+    @Test func backspaceBelowATableOnlyMovesTheCursor() {
+        let s = session("")
+        s.perform(.insertTable(rows: 1, columns: 1))
+        s.perform(.select(1..<1))
+        s.perform(.insertText("below"))
+        s.perform(.select(1..<1))
+        let before = s.document
+        s.perform(.delete(.backward, .character))
+        #expect(s.document == before && s.selection == 0..<0)
+    }
+
     @Test func deletingAtTheEdgeOfACellDoesNothing() {
         let s = withTable()
         s.perform(.select(9..<9))

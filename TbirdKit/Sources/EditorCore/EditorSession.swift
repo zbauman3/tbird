@@ -312,6 +312,11 @@ public final class EditorSession {
 
     private func insertParagraph() {
         let item = firstParagraph
+        if selection == 0..<0, item.location.isInTable {
+            // Nobody can put the cursor above a table that starts the document, so this makes room there.
+            commit(named: "Typing") { document, _ in document.insertParagraph(atBlock: 0) }
+            return
+        }
         var format = item.paragraph.format
         // Return on an empty list item leaves the list, one level at a time.
         if selection.isEmpty, item.length == 0, format.list != nil {
@@ -369,6 +374,10 @@ public final class EditorSession {
             return
         }
         var range = selection.isEmpty ? navigator.neighbor(unit, direction, from: selection.lowerBound) : selection
+        if selection.isEmpty, !document.staysInPlace(range) {
+            // At the edge of a table cell, there is nothing beside the cursor to delete.
+            return select(Range(at: direction == .backward ? range.upperBound - 1 : range.lowerBound))
+        }
         if closingGap, !selection.isEmpty { range = document.closingGap(around: range) }
         let format = directFormat
         commit(named: "Delete") { document, cursor in

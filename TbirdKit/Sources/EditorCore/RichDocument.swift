@@ -126,15 +126,29 @@ public struct RichDocument: Hashable, Sendable {
         if blocks.indices.contains(block), case .table(let table) = blocks[block] { table } else { nil }
     }
 
-    /// Copies the content of a range, for the clipboard. Tables are kept only when fully covered.
+    /// Whether a range holds a whole table and goes on beyond it. Then it is about the table itself, and not
+    /// only about the text in its cells.
+    private func covers(_ block: Int, _ range: Range<Int>) -> Bool {
+        guard table(at: block) != nil, let first = paragraphs(ofBlock: block).first, let last = paragraphs(ofBlock: block).last else { return false }
+        return range.lowerBound <= first.start && range.upperBound >= last.end && range != first.start..<last.end
+    }
+
+    /// Whether a range starts and ends in the same cell, or both outside of tables.
+    func staysInPlace(_ range: Range<Int>) -> Bool {
+        Self.shareContainer(paragraph(at: range.lowerBound).location, paragraph(at: range.upperBound).location)
+    }
+
+    /// Copies the content of a range, for the clipboard. A table stays one if the range covers it and goes on beyond it.
     public func content(in range: Range<Int>) -> RichDocument {
         let touched = paragraphs(touching: range)
         var result: [Block] = []
-        var copiedTables: Set<Int> = []
+        var copiedTable: Int?
         for item in touched {
             let block = item.location.block
-            if let table = table(at: block), touched.first!.location.block < block, touched.last!.location.block > block {
-                if copiedTables.insert(block).inserted { result.append(.table(table)) }
+            if block == copiedTable { continue }
+            if let table = table(at: block), covers(block, range) {
+                copiedTable = block
+                result.append(.table(table))
                 continue
             }
             let local = max(range.lowerBound - item.start, 0)..<max(min(range.upperBound, item.end) - item.start, 0)
@@ -268,6 +282,8 @@ public struct RichDocument: Hashable, Sendable {
         }
     }
 
+    mutating func insertParagraph(atBlock block: Int) { blocks.insert(.paragraph(Paragraph()), at: block) }
+
     mutating func removeBlock(at block: Int) {
         blocks.remove(at: block)
         restoreEnding()
@@ -284,7 +300,8 @@ public struct RichDocument: Hashable, Sendable {
     /// Replaces a range with new blocks and returns the position after them.
     ///
     /// The first and last paragraphs join the text around the range. When a range covers only part
-    /// of a table, its cells are emptied and the table stays. Tables inside a cell become text.
+    /// of a table, or nothing but the table, its cells are emptied and the table stays. Tables inside a
+    /// cell become text.
     @discardableResult
     mutating func replace(_ range: Range<Int>, with content: [Block]) -> Int {
         let range = clamped(range)
@@ -292,20 +309,28 @@ public struct RichDocument: Hashable, Sendable {
         let first = all[all.lastIndex { $0.start <= range.lowerBound }]
         let last = all[all.lastIndex { $0.start <= range.upperBound }]
 
-        guard Self.shareContainer(first.location, last.location) else {
-            for part in separateParts(of: range, from: first, to: last, in: all).reversed() where !part.isEmpty {
+        // A table at one end goes away as a whole. Then the text at the other end decides how what stays looks.
+        let startsWithTable = first.location.isInTable && covers(first.location.block, range)
+        let endsWithTable = last.location.isInTable && covers(last.location.block, range)
+        let start = startsWithTable ? .body(block: first.location.block) : first.location
+        let end = endsWithTable ? .body(block: last.location.block) : last.location
+
+        guard Self.shareContainer(start, end) else {
+            for part in separateParts(of: range, from: start, to: end).reversed() where !part.isEmpty {
                 replace(part, with: [])
             }
             return replace(range.lowerBound..<range.lowerBound, with: content)
         }
 
         let lengthAfter = length - range.upperBound
-        let before = first.paragraph.runs(in: 0..<(range.lowerBound - first.start))
-        let after = last.paragraph.runs(in: (range.upperBound - last.start)..<last.length)
-        let content = first.location.isInTable ? Self.flattened(content) : content
-        let joined = Self.join(before, first.paragraph.format, content, after, last.paragraph.format)
+        let before = startsWithTable ? [] : first.paragraph.runs(in: 0..<(range.lowerBound - first.start))
+        let after = endsWithTable ? [] : last.paragraph.runs(in: (range.upperBound - last.start)..<last.length)
+        let content = start.isInTable ? Self.flattened(content) : content
+        let usual = startsWithTable && endsWithTable ? ParagraphFormat() : nil
+        let joined = Self.join(
+            before, usual ?? (startsWithTable ? last : first).paragraph.format, content, after, usual ?? (endsWithTable ? first : last).paragraph.format)
 
-        switch (first.location, last.location) {
+        switch (start, end) {
         case (.body(let from), .body(let to)):
             blocks.replaceSubrange(from...to, with: joined)
         case (.cell(let block, let row, let column, let from), .cell(_, _, _, let to)):
@@ -332,11 +357,12 @@ public struct RichDocument: Hashable, Sendable {
         let first = all[all.lastIndex { $0.start <= range.lowerBound }]
         let last = all[all.lastIndex { $0.start <= range.upperBound }]
         guard case .paragraph(let pasted) = content.first else { return replace(range, with: content) }
-        let old = first.paragraph.format
+        let startsWithTable = first.location.isInTable && covers(first.location.block, range)
+        let old = startsWithTable ? ParagraphFormat() : first.paragraph.format
         let isEmpty = range.lowerBound == first.start && range.upperBound == last.end
         if content.count == 1, isEmpty, old.list == nil, pasted.format.style != old.style || pasted.format.list != nil {
             let end = replace(range, with: content)
-            updateParagraph(at: first.location) { paragraph in
+            updateParagraph(at: startsWithTable ? .body(block: first.location.block) : first.location) { paragraph in
                 paragraph.format = pasted.format
                 paragraph.format.anchor = old.anchor
             }
@@ -357,27 +383,22 @@ public struct RichDocument: Hashable, Sendable {
         }
     }
 
-    /// Splits a range that crosses a table's edge into parts that can each be emptied safely.
-    private func separateParts(
-        of range: Range<Int>, from first: LocatedParagraph, to last: LocatedParagraph, in all: [LocatedParagraph]
-    ) -> [Range<Int>] {
+    /// Splits a range that crosses a table's edge into parts that can each be emptied safely. `start` and
+    /// `end` are where it begins and ends, and a table that goes away as a whole counts as part of the body.
+    private func separateParts(of range: Range<Int>, from start: ParagraphLocation, to end: ParagraphLocation) -> [Range<Int>] {
         var parts: [Range<Int>] = []
-        let body = all.filter {
-            !$0.location.isInTable && $0.location.block >= first.location.block && $0.location.block <= last.location.block
-        }
-        // Tables between two body paragraphs go away along with them.
-        let covered = body.isEmpty ? nil : body.first!.location.block...body.last!.location.block
-        for block in first.location.block...last.location.block where table(at: block) != nil && covered?.contains(block) != true {
+        for block in Set([start, end].filter(\.isInTable).map(\.block)) {
             var cells: [[Int]: Range<Int>] = [:]
-            for item in all where item.location.block == block {
+            for item in paragraphs(ofBlock: block) {
                 guard case .cell(_, let row, let column, _) = item.location else { continue }
                 let start = cells[[row, column]]?.lowerBound ?? item.start
                 cells[[row, column]] = start..<item.end
             }
             parts += cells.values.filter { $0.overlaps(range) }.map { $0.clamped(to: range) }
         }
-        if let start = body.first, let end = body.last {
-            parts.append(max(start.start, range.lowerBound)..<min(end.end, range.upperBound))
+        let first = start.isInTable ? start.block + 1 : start.block, last = end.isInTable ? end.block - 1 : end.block
+        if first <= last {
+            parts.append(max(paragraphs(ofBlock: first).first!.start, range.lowerBound)..<min(paragraphs(ofBlock: last).last!.end, range.upperBound))
         }
         return parts.sorted { $0.lowerBound < $1.lowerBound }
     }
