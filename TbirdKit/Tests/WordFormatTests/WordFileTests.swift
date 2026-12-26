@@ -316,4 +316,24 @@ private func paragraphs(_ document: RichDocument) -> [Paragraph] { document.para
         #expect(copy.paragraphs[0].paragraph.format.anchor == "_1234_abc")
         #expect(copy.paragraphs[1].paragraph.runs[0].format.link == "#_1234_abc")
     }
+
+    @Test func linksToHeadingsStayApart() throws {
+        let anchors = ["第一章", "第二章", "A-b", "a-B", "long " + String(repeating: "x", count: 60) + "1", "long " + String(repeating: "x", count: 60) + "2"]
+        let document = RichDocument(anchors.map { anchor in
+            var format = ParagraphFormat(style: .heading1)
+            format.anchor = anchor
+            return .paragraph(Paragraph(anchor, format: format))
+        } + anchors.map { anchor in
+            var link = TextFormat()
+            link.link = "#" + anchor
+            return .paragraph(Paragraph([Run("to " + anchor, link)]))
+        })
+        let copy = try WordFile.document(from: WordFile.data(for: document)).document
+        for (index, anchor) in anchors.enumerated() {
+            let link = try #require(copy.paragraphs[anchors.count + index].paragraph.runs[0].format.link)
+            let position = try #require(copy.position(ofLink: link))
+            #expect(copy.paragraph(at: position).paragraph.text == anchor)
+            #expect(link.count <= 41)
+        }
+    }
 }

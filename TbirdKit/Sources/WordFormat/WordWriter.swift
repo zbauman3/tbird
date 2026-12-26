@@ -10,6 +10,9 @@ struct WordWriter {
 
     private var links: [String] = []
     private var bookmarks = 0
+    /// The name in Word for each anchor.
+    private var names: [String: String] = [:]
+    private var usedNames: Set<String> = []
     private var controls = 0
     /// For each numbered list, the level and number it starts from.
     private var numberedLists: [(level: Int, start: Int)] = []
@@ -90,7 +93,7 @@ struct WordWriter {
 
         if let anchor = format.anchor {
             bookmarks += 1
-            content += "<w:bookmarkStart w:id=\"\(bookmarks)\" w:name=\"\(Self.bookmark(anchor))\"/><w:bookmarkEnd w:id=\"\(bookmarks)\"/>"
+            content += "<w:bookmarkStart w:id=\"\(bookmarks)\" w:name=\"\(name(for: anchor))\"/><w:bookmarkEnd w:id=\"\(bookmarks)\"/>"
         }
         if case .checkbox(let isChecked) = marker {
             controls += 1
@@ -118,7 +121,7 @@ struct WordWriter {
 
     private mutating func linked(_ run: Run) -> String {
         guard let link = run.format.link else { return xml(run) }
-        if link.hasPrefix("#") { return "<w:hyperlink w:anchor=\"\(Self.bookmark(String(link.dropFirst())))\">\(xml(run))</w:hyperlink>" }
+        if link.hasPrefix("#") { return "<w:hyperlink w:anchor=\"\(name(for: String(link.dropFirst())))\">\(xml(run))</w:hyperlink>" }
         let index = links.firstIndex(of: link) ?? links.count
         if index == links.count { links.append(link) }
         return "<w:hyperlink r:id=\"link\(index + 1)\">\(xml(run))</w:hyperlink>"
@@ -275,10 +278,19 @@ struct WordWriter {
         return result
     }
 
-    /// Word only accepts short names of letters, digits, and underscores that do not start with a digit.
-    private static func bookmark(_ anchor: String) -> String {
-        let name = String(anchor.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(39))
-        return name.first?.isLetter == true || name.first == "_" ? name : "_" + name
+    /// Word only accepts short names of letters, digits, and underscores that do not start with a digit. Different anchors,
+    /// such as two in Chinese, have to stay different, and Word does not tell capital letters apart.
+    private mutating func name(for anchor: String) -> String {
+        if let known = names[anchor] { return known }
+        var base = String(anchor.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(32))
+        if base.first?.isLetter != true { base = "_" + base }
+        var name = base, number = 2
+        while !usedNames.insert(name.lowercased()).inserted {
+            name = "\(base)_\(number)"
+            number += 1
+        }
+        names[anchor] = name
+        return name
     }
 
     private static func twips(_ points: Double) -> Int { Int((points * twipsPerPoint).rounded()) }
