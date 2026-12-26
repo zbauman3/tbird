@@ -114,7 +114,7 @@ public struct Details: Hashable, Sendable {
     public internal(set) var upOrDown: Direction?
 
     /// How often to repeat something: "undo 3 times".
-    var times: Int { number.map { min(max(Int($0), 1), 100) } ?? 1 }
+    var times: Int { number.map { Int(min(max($0, 1), 100)) } ?? 1 }
 
     /// The step that selects the target, if the phrase names one.
     var selectingTarget: [VoiceStep] { target.map { $0.steps(countingFrom: .next) } ?? [] }

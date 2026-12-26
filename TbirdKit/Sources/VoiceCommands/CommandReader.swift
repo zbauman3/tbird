@@ -206,7 +206,7 @@ public struct CommandReader: Sendable {
         }
         reading.steps = node.build?(reading.details) ?? []
         // Words to look for can be anything.
-        let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || Double($0) != nil }
+        let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || Words.number($0) != nil }
         reading.isListed = isDirect && reading.isUnderstood && !reading.isRefused && reading.confidence == 1 && hasOnlyKnownWords
         return reading
     }
@@ -254,7 +254,7 @@ public struct CommandReader: Sendable {
     }
 
     private func unknownWords(in words: Words, _ known: Set<String>) -> [String] {
-        words.texts.filter { !tuning.fillers.contains($0) && !known.contains($0) && Double($0) == nil }
+        words.texts.filter { !tuning.fillers.contains($0) && !known.contains($0) && Words.number($0) == nil }
     }
 
     /// Finds the count of the target, and returns the first other number.
@@ -263,14 +263,14 @@ public struct CommandReader: Sendable {
         var numbers = texts.indices.filter { index in
             // The "one" of "make this one bold" is not a number.
             let isPronoun = index > 0 && texts[index] == "1" && tuning.wordsBeforePronounOne.contains(texts[index - 1])
-            return Double(texts[index]) != nil && !isPronoun
+            return Words.number(texts[index]) != nil && !isPronoun
         }
         if let unit = target?.unit.rawValue, let position = texts.firstIndex(where: { $0.hasPrefix(unit) || (unit == "character" && $0.hasPrefix("letter")) }),
            let index = numbers.last(where: { $0 < position && position - $0 <= 2 }), let count = Int(texts[index]) {
             target?.count = count
             numbers.removeAll { $0 == index }
         }
-        return numbers.first.flatMap { Double(texts[$0]) } ?? (texts.contains("twice") ? 2 : nil)
+        return numbers.first.flatMap { Words.number(texts[$0]) } ?? (texts.contains("twice") ? 2 : nil)
     }
 
     private func capturedText(_ openings: [String], _ words: Words) -> String? {

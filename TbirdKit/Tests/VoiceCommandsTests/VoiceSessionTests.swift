@@ -38,6 +38,13 @@ private struct BrokenModel: DecisionModel {
         for phrase in phrases { await voice.receive(phrase) }
     }
 
+    @Test(arguments: ["undo nan", "undo 99999999999999999999 times", "undo infinity times", "delete the last nan words"])
+    func oddNumbersAreNoProblem(_ phrase: String) async {
+        editor.perform(.insertText(" Six."))
+        await say(phrase)
+        #expect(voice.feedback != nil)
+    }
+
     @Test func selectsThenActs() async {
         await say("select the last word", "make it bold")
         #expect(editor.selectedText == "five")

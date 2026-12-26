@@ -31,6 +31,9 @@ public struct Words: Hashable, Sendable {
 
     public var texts: [String] { words.map(\.text) }
 
+    /// The number that a word stands for. Only digits count: "nan" and "infinity" are ordinary words.
+    public static func number(_ text: String) -> Double? { text.utf8.allSatisfy { (48...57).contains($0) || $0 == 46 } ? Double(text) : nil }
+
     /// The original text from one word to the end.
     public func text(from index: Int) -> String {
         words.indices.contains(index) ? String(original[words[index].range.lowerBound...]) : ""

@@ -8,6 +8,10 @@ import Testing
     #expect(Words("go to New York").text(from: 2) == "New York")
 }
 
+@Test func onlyDigitsAreNumbers() {
+    #expect(["3", "2.5", "nan", "inf", "infinity", "0x10", "-3", ""].map(Words.number) == [3, 2.5, nil, nil, nil, nil, nil, nil])
+}
+
 @Test func patternsAllowWordsInBetween() {
     #expect(WordPattern("take … out").firstMatch(in: ["please", "take", "it", "out"]) == 1..<4)
     #expect(WordPattern("take … out").firstMatch(in: ["take", "out"]) == 0..<2)
