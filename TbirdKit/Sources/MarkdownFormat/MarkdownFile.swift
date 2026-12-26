@@ -43,7 +43,7 @@ struct MarkdownReader {
                 runs = []
             }
             // Marks can split what counts as one character, such as a letter and its accent.
-            if let new = read(run, String(String.UnicodeScalarView(parsed.unicodeScalars[run.range]))) { runs.append(new) }
+            if let new = read(run, String(decoding: parsed.utf8[run.range], as: UTF8.self)) { runs.append(new) }
         }
         finish(current, runs)
         finishTable()

@@ -175,7 +175,8 @@ enum MarkdownWriter {
     /// Readers of Markdown find web addresses by themselves, and take the backslashes in them for a part of the
     /// address. In "<" and ">", an address needs none.
     private static func escapedAroundAddresses(_ text: String) -> String {
-        guard text.contains("://") || text.contains("www.") else { return escaped(text) }
+        let plain = escaped(text)
+        guard plain != text, text.contains("://") || text.contains("www.") else { return plain }
         var result = "", rest = text[...]
         while let match = rest.firstMatch(of: /(?:https?|ftp):\/\/[^\s<>]+|www\.[^\s<>]+/.ignoresCase()) {
             result += escaped(String(rest[..<match.range.lowerBound]))
