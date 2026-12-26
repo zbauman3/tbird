@@ -489,6 +489,14 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
     }
 
     /// Swift takes "é" as one letter for the same text as "e" with an accent, but positions differ.
+    @Test(arguments: [
+        ("youtube.com/@name", "https://youtube.com/@name"), ("me@example.com", "mailto:me@example.com"),
+        ("example.com/?to=me@example.com", "https://example.com/?to=me@example.com"),
+    ])
+    func addressesAreCompletedAsWebsitesOrEmail(_ text: String, _ address: String) {
+        #expect(LinkAddress.completed(text) == address)
+    }
+
     @Test func textIsOnlyTheSameIfItsPositionsAre() {
         #expect(RichDocument(text: "caf\u{E9}") != RichDocument(text: "cafe\u{301}"))
         let s = session("caf\u{E9} now", 0..<4)

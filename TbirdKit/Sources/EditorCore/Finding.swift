@@ -99,7 +99,8 @@ public enum LinkAddress {
             if ["http", "https", "mailto", "tel"].contains(scheme) { return text }
             if text.contains("://") || ["javascript", "data", "file"].contains(scheme) { return nil }
         }
-        if text.contains("@") { return "mailto:" + text }
+        // Websites have names such as "youtube.com/@name", too.
+        if text.prefix(while: { !"/?#".contains($0) }).contains("@") { return "mailto:" + text }
         return text.contains(".") ? "https://" + text : nil
     }
 }
