@@ -474,6 +474,15 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(TextStatistics("").words == 0)
     }
 
+    @Test func onlyDocumentsWithNothingInThemAreEmpty() {
+        #expect(RichDocument().isEmpty)
+        #expect(!RichDocument(text: " ").isEmpty)
+        #expect(!RichDocument(text: "\n").isEmpty)
+        let s = session("", 0..<0)
+        s.perform(.insertTable(rows: 1, columns: 1))
+        #expect(!s.document.isEmpty)
+    }
+
     @Test func outlineListsHeadings() {
         let s = session("Title\nbody\nPart", 0..<0)
         s.perform(.formatParagraphs(.style(.title)))

@@ -81,6 +81,8 @@ public struct RichDocument: Hashable, Sendable {
 
     public var text: String { paragraphs.map(\.paragraph.text).joined(separator: "\n") }
     public var length: Int { paragraphs.last!.end }
+    /// Whether there is nothing in it. A table counts as content, even without text, because a paragraph follows it.
+    public var isEmpty: Bool { length == 0 }
 
     /// The format set directly on the text at a position, or before it at the end of a paragraph.
     func textFormat(at position: Int) -> TextFormat {

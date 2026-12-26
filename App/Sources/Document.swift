@@ -84,6 +84,24 @@ final class Document: NSDocument {
         updateChangeCount(.changeDone)
     }
 
+    /// Whether this is a new document with nothing in it, and nobody is about to put something there by voice.
+    var isBlank: Bool {
+        guard fileURL == nil, importedName == nil, !voice.isListening, windowForSheet?.attachedSheet == nil else { return false }
+        session.finishTyping()
+        return session.document.isEmpty
+    }
+
+    /// Closes this blank document, and puts the window of the one that was opened instead in its place.
+    func giveWay(to other: NSDocument) {
+        if let window = windowForSheet, let new = other.windowForSheet, new.tabGroup == nil || new.tabGroup !== window.tabGroup,
+           !window.styleMask.contains(.fullScreen), !new.styleMask.contains(.fullScreen) {
+            new.setFrame(window.frame, display: true)
+        }
+        // There is nothing to save, even if something was typed and deleted again.
+        updateChangeCount(.changeCleared)
+        close()
+    }
+
     /// Tells the user about a change that they did not make.
     func showNote(_ message: String, about range: Range<Int>) { content?.showNote(message, about: range) }
 
