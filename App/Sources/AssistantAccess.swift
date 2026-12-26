@@ -53,11 +53,6 @@ final class AssistantAccess: NSObject, NSMenuItemValidation, DocumentLibrary {
         NSFontManager.shared.availableFontFamilies.first { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
     }
 
-    func didChange(_ document: OpenDocument, at range: Range<Int>) {
-        let changed = NSApp.orderedDocuments.lazy.compactMap { $0 as? Document }.first { $0.session === document.session }
-        changed?.showNote("An AI app changed this document", about: range)
-    }
-
     private func open(_ document: Document) -> OpenDocument {
         let id = ids.object(forKey: document) ?? {
             lastID += 1

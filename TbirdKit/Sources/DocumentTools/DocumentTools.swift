@@ -26,8 +26,6 @@ public protocol DocumentLibrary: AnyObject {
     func create(named name: String, _ content: RichDocument) -> OpenDocument?
     /// The exact name of a font family that is installed, or `nil`.
     func fontFamily(named name: String) -> String?
-    /// Called after each change, so that the app can tell the user. `range` is the first paragraph that is different now.
-    func didChange(_ document: OpenDocument, at range: Range<Int>)
 }
 
 /// Lets AI apps read and change open documents as text in an outside format, such as Markdown.
@@ -155,11 +153,7 @@ public final class DocumentTools {
         session.performAsOneStep(named: "AI Edit") {
             for command in commands { session.perform(command) }
         }
-        guard session.document != before else { return false }
-        let after = session.document, old = before.paragraphs, new = after.paragraphs
-        let first = zip(old, new).prefix { $0.paragraph == $1.paragraph && before.cellFormat(at: $0.location) == after.cellFormat(at: $1.location) }.count
-        library?.didChange(document, at: new[min(first, new.count - 1)].range)
-        return true
+        return session.document != before
     }
 
     private func create(_ arguments: [String: JSON]) async throws -> ToolResult {
@@ -228,13 +222,5 @@ private struct TextFormatConverter: Sendable {
     func changeNow(_ document: RichDocument, _ edit: (String) throws -> String) throws -> Change {
         let old = try write(document), new = try edit(String(decoding: old, as: UTF8.self))
         return Change(to: document, shown: try read(old), edited: try read(Data(new.utf8)))
-    }
-}
-
-private extension RichDocument {
-    /// `nil` outside tables.
-    func cellFormat(at location: ParagraphLocation) -> CellFormat? {
-        guard case .cell(let block, let row, let column, _) = location else { return nil }
-        return table(at: block)?.rows[row][column].format
     }
 }

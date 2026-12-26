@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0035: No note after an AI app changes a document
+
+- **Date:** 2026-12-26
+- **Status:** Accepted. Changes ADR-0029
+
+**Context:** A note above the text told the user about each change by an AI app, and offered to show and undo it. The project owner does not want it.
+
+**Decision:** Remove the note, and the call in `DocumentLibrary` that was only there for it.
+
+**Consequences:** Changes appear without a message, also for VoiceOver. Edit > Undo still takes each one back in one step.
+
 ## ADR-0034: Fewer controls for text
 
 - **Date:** 2026-12-26
@@ -87,7 +98,7 @@ The `Benchmark` program measures all of it, and the documented build is a Releas
 ## ADR-0029: Let AI apps use open documents through a local MCP server
 
 - **Date:** 2026-12-24
-- **Status:** Accepted
+- **Status:** Accepted, but ADR-0035 removed the note above the text
 
 **Context:** Claude and other AI apps on the Mac should be able to read and change documents. Claude Desktop starts local servers itself and talks to them over standard input. A server started that way does not have the open documents.
 

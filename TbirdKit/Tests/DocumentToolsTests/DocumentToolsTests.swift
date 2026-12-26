@@ -8,10 +8,8 @@ import Testing
 @MainActor
 private final class Library: DocumentLibrary {
     var documents: [OpenDocument] = []
-    var changes: [Range<Int>] = []
 
     func fontFamily(named name: String) -> String? { name.lowercased() == "georgia" ? "Georgia" : nil }
-    func didChange(_ document: OpenDocument, at range: Range<Int>) { changes.append(range) }
 
     func create(named name: String, _ content: RichDocument) -> OpenDocument? {
         let undoManager = UndoManager()
@@ -160,9 +158,7 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(found[1].runs.map(\.text) == ["One ", "two", " one"])
         #expect(found[1].runs[1].format == text { $0.fontName = "Georgia"; $0.fontSize = 20.5; $0.bold = true; $0.highlight = DocumentColor(hex: "FFEE80") })
         #expect(session.selection == 6..<6)
-        #expect(library.changes == [0..<4, 5..<16], "The app hears where")
         #expect(await format(["paragraphs": "headings", "color": "blue"]).texts[0].hasPrefix("Nothing changed"))
-        #expect(library.changes.count == 2)
         session.perform(.undo)
         #expect(session.document.paragraphs[1].paragraph.runs.count == 1, "One call is one step")
     }
@@ -219,7 +215,7 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(try await readFormatting(["skip": 2]) == [all[2]])
         #expect(await tools.call(ToolCall("read_formatting", ["skip": 3])).isError)
         #expect(await tools.call(ToolCall("read_formatting", ["size": 3])).isError)
-        #expect(library.changes.isEmpty)
+        #expect(!session.undoManager.canUndo, "Reading changes nothing")
         session.perform(.select(5..<7))
         #expect(try await readFormatting(["paragraphs": "selection"]) == [["style": "normal", "parts": [["text": "On", "font_size": 14]]]])
     }
@@ -247,9 +243,7 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
     @Test func formatsTableCells() async throws {
         let session = openTable()
         #expect(await !format(["row": 1, "cell_color": "blue", "bold": true]).isError)
-        #expect(library.changes == [6..<11], "The first cell that changed")
         #expect(await !format(["table": 1, "row": 2, "column": 2, "border_color": "#112233", "border_width": 2, "cell_padding": 10, "vertical_alignment": "middle"]).isError)
-        #expect(library.changes.last == 24..<25, "Only the look of the cell changed, but not its text")
         let table = try #require(session.document.table(at: 1)), blue = NamedColor.highlight[2].color
         #expect(table.rows.map { $0.map(\.format.background) } == [[blue, blue], [nil, nil]])
         #expect(table.rows.map { $0.map { $0.paragraphs[0].runs[0].format.bold } } == [[true, true], [nil, nil]])

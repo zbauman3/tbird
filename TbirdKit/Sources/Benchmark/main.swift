@@ -161,7 +161,6 @@ final class Library: DocumentLibrary {
     var documents: [OpenDocument] = []
     func create(named name: String, _ content: RichDocument) -> OpenDocument? { nil }
     func fontFamily(named name: String) -> String? { name }
-    func didChange(_ document: OpenDocument, at range: Range<Int>) {}
 }
 
 func measureTools() async {
