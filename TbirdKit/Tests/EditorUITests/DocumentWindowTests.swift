@@ -32,3 +32,27 @@ private final class TestBar: NSSplitViewItemAccessoryViewController {
         #expect(!bar.wasHiddenBeforeItWasAdded)
     }
 }
+
+/// The view appears again when a window comes back from the Dock, or when its app is shown again.
+@MainActor
+@Test func aWindowComesBackTheWayItWas() throws {
+    let controller = EditorViewController(session: EditorSession(document: RichDocument(text: "one two")))
+    let window = NSWindow(contentViewController: controller)
+    func appear() {
+        controller.viewWillAppear()
+        controller.viewDidAppear()
+    }
+    appear()
+    #expect(window.firstResponder is EditorTextView, "A new window is ready for typing")
+
+    let field = NSTextField(string: "")
+    window.contentView?.addSubview(field)
+    window.makeFirstResponder(field)
+    let zoom = controller.zoom, saved = EditorSettings.store.object(forKey: "Zoom")
+    defer { EditorSettings.store.set(saved, forKey: "Zoom") }
+    // As if someone zoomed in another window.
+    EditorSettings.store.set(zoom + 0.5, forKey: "Zoom")
+    appear()
+    #expect(!(window.firstResponder is EditorTextView))
+    #expect(controller.zoom == zoom)
+}

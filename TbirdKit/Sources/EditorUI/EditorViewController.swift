@@ -75,9 +75,14 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         NotificationCenter.default.addObserver(self, selector: #selector(rememberZoom), name: NSScrollView.didEndLiveMagnifyNotification, object: scrollView)
     }
 
+    /// The view appears again whenever its window comes back from the Dock. Only a new window starts in the text and at the
+    /// usual zoom. Later, both stay as they were.
+    private var hasAppeared = false
+
     public override func viewDidAppear() {
         super.viewDidAppear()
-        view.window?.makeFirstResponder(textView)
+        if !hasAppeared { view.window?.makeFirstResponder(textView) }
+        hasAppeared = true
     }
 
     // MARK: Zoom
@@ -115,6 +120,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     /// New windows open at the size that was used last.
     public override func viewWillAppear() {
         super.viewWillAppear()
+        guard !hasAppeared else { return }
         let saved = EditorSettings.store.double(forKey: Self.zoomSetting)
         if saved > 0, zoom == 1 {
             scrollView.magnification = saved
