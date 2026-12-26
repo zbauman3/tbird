@@ -192,6 +192,14 @@ extension EditorTextView {
             case .link(let range, let address):
                 let range = range.lowerBound + start..<range.upperBound + start
                 if session.document.linkRange(at: range.lowerBound + 1) == nil { session.perform(.addLink(address, to: range)) }
+            case .list(let range, let kind):
+                guard session.firstParagraph.paragraph.format.list == nil else { continue }
+                // Undoing this leaves the characters that were typed.
+                session.performAsOneStep {
+                    session.perform(.select(range.lowerBound + start..<range.upperBound + start))
+                    session.perform(.delete(.backward, .character))
+                    session.perform(.toggleList(kind))
+                }
             }
         }
     }

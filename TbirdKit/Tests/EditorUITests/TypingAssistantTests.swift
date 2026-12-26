@@ -44,6 +44,11 @@ import Testing
         #expect(assistant.changes(afterTyping: "Hello.there ").isEmpty)
     }
 
+    @Test func aHyphenStartsAListOnlyAtTheStart() {
+        #expect(assistant.changes(afterTyping: "- ") == [.list(0..<2, .bulleted)])
+        for text in ["-", "a - ", " - ", "-- "] { #expect(!assistant.changes(afterTyping: text).contains(.list(0..<2, .bulleted))) }
+    }
+
     @Test func everythingCanBeTurnedOff() {
         var off = assistant
         off.options = .init(spelling: false, capitals: false, quotes: false, dashes: false, shortcuts: false, periods: false, links: false)
@@ -87,4 +92,72 @@ import Testing
     type("\"")
     #expect(session.document.text == "I say \u{201C}Hi example.com now")
     withExtendedLifetime(controller) {}
+}
+
+@MainActor
+@Suite struct ListTypingTests {
+    private let session: EditorSession
+    private let controller: EditorViewController
+    private var kinds: [ListKind?] { session.document.paragraphs.map { $0.paragraph.format.list?.kind } }
+
+    init() {
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        session = EditorSession(undoManager: undoManager)
+        controller = EditorViewController(session: session)
+    }
+
+    private func type(_ text: String) {
+        for character in text {
+            controller.textView.insertText(String(character), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+    }
+
+    @Test func aHyphenAndASpaceStartABulletedList() {
+        type("Things")
+        controller.textView.insertNewline(nil)
+        type("- 12")
+        controller.textView.insertNewline(nil)
+        type("34")
+        #expect(session.document.text == "Things\n12\n34")
+        #expect(controller.textView.string == session.document.text)
+        #expect(kinds == [nil, .bulleted, .bulleted])
+        #expect(session.selection == 12..<12)
+    }
+
+    @Test func undoingLeavesTheHyphen() {
+        type("- ")
+        #expect(kinds == [.bulleted])
+        session.perform(.undo)
+        #expect(session.document.text == "- ")
+        #expect(kinds == [nil])
+        #expect(session.selection == 2..<2)
+        type("12")
+        #expect(session.document.text == "- 12")
+        #expect(kinds == [nil])
+    }
+
+    @Test func textAfterTheCursorBecomesTheItem() {
+        type("12")
+        session.perform(.select(0..<0))
+        type("- ")
+        #expect(session.document.text == "12")
+        #expect(kinds == [.bulleted])
+        #expect(session.selection == 0..<0)
+    }
+
+    @Test func listsKeepTheirKindAndTheirHyphens() {
+        session.perform(.toggleList(.numbered))
+        type("- ")
+        #expect(session.document.text == "- ")
+        #expect(kinds == [.numbered])
+    }
+
+    @Test func boldStaysOn() {
+        session.perform(.toggle(.bold))
+        type("- 12")
+        #expect(session.document.text == "12")
+        session.perform(.selectAll)
+        #expect(session.isOn(.bold))
+    }
 }

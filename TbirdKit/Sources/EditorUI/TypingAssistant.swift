@@ -1,10 +1,10 @@
 import AppKit
 import EditorCore
 
-/// Decides what to fix as someone types: spelling, capitals, quotes, dashes, shortcuts, and links.
+/// Decides what to change as someone types: spelling, capitals, quotes, dashes, shortcuts, links, and lists.
 ///
 /// It only looks at text and returns changes. The text view turns each change into a command, so
-/// every fix is its own undo step.
+/// every change is its own undo step.
 struct TypingAssistant {
     struct Options: Hashable {
         var spelling = true
@@ -20,6 +20,8 @@ struct TypingAssistant {
         /// Ranges are UTF-16 offsets into the text that was passed in.
         case replace(Range<Int>, String)
         case link(Range<Int>, String)
+        /// Takes out the characters that stand for a list, and starts one.
+        case list(Range<Int>, ListKind)
     }
 
     var options = Options()
@@ -33,6 +35,7 @@ struct TypingAssistant {
     /// What to change after a character is typed. `text` is the paragraph up to and including it.
     func changes(afterTyping text: String) -> [Change] {
         guard let typed = text.last else { return [] }
+        if text == "- " { return [.list(0..<2, .bulleted)] }
         let before = text.dropLast()
         let end = before.utf16.count
         if options.quotes, typed == "\"" || typed == "'" {

@@ -212,6 +212,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | Word count | Pages, words, and characters, for the document or a selection | Core |
 | Live word count | Shown while typing | Later |
 | Dictionary lookup | | Later |
+| Lists while typing | "- " at the start of a paragraph begins a bulleted list. Undo brings the hyphen back | Core |
 | Markdown while typing | Such as "# " for a heading | Later |
 | Typing suggestions | Finishes sentences. Work or school accounts only | Later |
 | Translate document | Makes a translated copy | Later |
