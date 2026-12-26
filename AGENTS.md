@@ -73,7 +73,7 @@ Large types are split by topic into files such as `EditorTextView+Clipboard.swif
 
 `tools/claude-extension/` is what tbird > AI Access > Add to Claude Desktop… installs. The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voice-model/` trains the models for voice commands. Only `App/Sources/VoiceModels.swift` knows which models exist.
 
-`App/AppIcon.icon` is the app icon. Open it in Icon Composer to change it (ADR-0032).
+`App/AppIcon.icon` is the app icon. Open it in Icon Composer to change it, then run `tools/export-logo.sh` for the README and the extension (ADR-0032).
 
 ## Build, run, and test
 

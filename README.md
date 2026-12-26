@@ -1,3 +1,5 @@
+<img src="tools/claude-extension/icon.png" width="128" alt="The tbird icon: a squawking beak">
+
 # tbird
 
 A native macOS writing environment that pairs a full-featured rich text editor with equally capable voice controls, designed for people who find typing difficult.

@@ -30,7 +30,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 Documents only set a label (`UTTypeIconText`). macOS then draws a page with the app icon and "TBIRD", as it does for Pages.
 
-**Consequences:** Xcode makes all sizes and the dark, clear, and tinted looks from this one file. There are no separate images to keep up to date.
+**Consequences:** Xcode makes all sizes and the dark, clear, and tinted looks from this one file. The one separate image is `tools/claude-extension/icon.png`, for the README and the Claude Desktop extension. `tools/export-logo.sh` makes it again after a change.
 
 ## ADR-0031: Give the voice model a function for each input length
 
