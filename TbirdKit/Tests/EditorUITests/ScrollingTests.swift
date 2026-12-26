@@ -77,4 +77,33 @@ import Testing
         session.perform(.undo)
         #expect(clip.bounds.origin == place)
     }
+
+    /// Text is laid out as it comes on screen. That once moved the view back in the middle of scrolling, or never ended.
+    @Test(arguments: [0.75, 0.9, 1, 1.1, 1.25, 1.75])
+    func scrollingDownNeverStopsOrGoesBack(zoom: Double) async throws {
+        let before = EditorSettings.store.object(forKey: "Zoom")
+        EditorSettings.store.set(zoom, forKey: "Zoom")
+        let text = (0..<300).map { "Paragraph \($0). " + String(repeating: "Some words that wrap around the line. ", count: $0 % 7 + 1) }
+        let content = DocumentViewController(session: EditorSession(document: RichDocument(text: text.joined(separator: "\n"))))
+        let window = NSWindow(contentViewController: content), scrollView = content.editor.view as! NSScrollView
+        window.isReleasedWhenClosed = false
+        window.styleMask.insert(.fullSizeContentView)
+        window.setContentSize(NSSize(width: 1120, height: 720))
+        window.orderBack(nil)
+        defer { window.close() }
+        // Other tests run while this one waits, and they have this setting, too.
+        EditorSettings.store.set(before, forKey: "Zoom")
+        window.displayIfNeeded()
+        #expect(abs(content.editor.zoom - zoom) < 0.001)
+        let clip = scrollView.contentView
+        for step in 0..<45 {
+            let start = clip.bounds.minY
+            clip.scroll(to: clip.constrainBoundsRect(clip.bounds.offsetBy(dx: 0, dy: 120)).origin)
+            scrollView.reflectScrolledClipView(clip)
+            window.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(5))
+            #expect(abs(clip.bounds.minY - start - 120) < 2, "Step \(step)")
+        }
+        content.editor.textView.sizeToFit()
+    }
 }

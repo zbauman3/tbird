@@ -60,8 +60,11 @@ final class EditorTextView: NSTextView {
         // While a window opens zoomed in, the scroll view sets the width from before zooming. Then the text
         // would be off center, or go past the edge.
         if let clipView = superview as? WritingAreaClipView, clipView.bounds.width > 0 { newSize.width = clipView.bounds.width }
+        // When zoomed, the width of the same window can differ in its last digit each time. Taken for a new width,
+        // that would lay out the whole text again and move the view, over and over.
+        if abs(newSize.width - frame.width) < 0.01 { newSize.width = frame.width }
         let inset = max(24, (newSize.width - WritingArea.maximumTextWidth) / 2)
-        if inset != textContainerInset.width { textContainerInset = NSSize(width: inset, height: 24) }
+        if abs(inset - textContainerInset.width) > 0.01 { textContainerInset = NSSize(width: inset, height: 24) }
         super.setFrameSize(newSize)
     }
 
