@@ -63,6 +63,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     public override func loadView() { view = scrollView }
 
     private func prepareScrollView() {
+        scrollView.contentView = WritingAreaClipView()
+        scrollView.drawsBackground = true
+        scrollView.backgroundColor = textView.backgroundColor
         scrollView.hasVerticalScroller = true
         scrollView.allowsMagnification = true
         scrollView.minMagnification = Self.zoomLevels.first!
@@ -87,13 +90,23 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         get { scrollView.magnification }
         set {
             scrollView.magnification = newValue
+            fitTextToWindow()
             textView.scrollRangeToVisible(textView.selectedRange())
             rememberZoom()
         }
     }
 
     /// Also called after pinching on a trackpad.
-    @objc private func rememberZoom() { EditorSettings.store.set(Double(zoom), forKey: Self.zoomSetting) }
+    @objc private func rememberZoom() {
+        fitTextToWindow()
+        EditorSettings.store.set(Double(zoom), forKey: Self.zoomSetting)
+    }
+
+    /// The scroll view only does this when the window changes its size, not when the zoom changes.
+    private func fitTextToWindow() {
+        textView.setFrameSize(textView.frame.size)
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: scrollView.contentView.bounds.minY))
+    }
 
     @objc func zoomIn(_ sender: Any?) { zoom = Self.zoomLevels.first { $0 > zoom + 0.01 } ?? zoom }
     @objc func zoomOut(_ sender: Any?) { zoom = Self.zoomLevels.last { $0 < zoom - 0.01 } ?? zoom }
@@ -103,7 +116,10 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     public override func viewWillAppear() {
         super.viewWillAppear()
         let saved = EditorSettings.store.double(forKey: Self.zoomSetting)
-        if saved > 0, zoom == 1 { scrollView.magnification = saved }
+        if saved > 0, zoom == 1 {
+            scrollView.magnification = saved
+            fitTextToWindow()
+        }
     }
 
     // MARK: Commands

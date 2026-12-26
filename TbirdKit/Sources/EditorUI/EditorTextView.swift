@@ -6,8 +6,6 @@ import EditorCore
 /// The one exception is text still being composed, such as an accent or Japanese input. It stays
 /// in the view until it is finished, and then it is sent as a command.
 final class EditorTextView: NSTextView {
-    static let maximumTextWidth: CGFloat = 720
-
     let session: EditorSession
     /// Called to draw a part of the document again after the unfinished text in its place is taken out.
     var restoreText: (Range<Int>) -> Void = { _ in }
@@ -58,9 +56,18 @@ final class EditorTextView: NSTextView {
 
     /// Keeps lines at a comfortable length in wide windows.
     override func setFrameSize(_ newSize: NSSize) {
-        let inset = max(24, (newSize.width - Self.maximumTextWidth) / 2)
+        var newSize = newSize
+        // While a window opens zoomed in, the scroll view sets the width from before zooming. Then the text
+        // would be off center, or go past the edge.
+        if let clipView = superview as? WritingAreaClipView, clipView.bounds.width > 0 { newSize.width = clipView.bounds.width }
+        let inset = max(24, (newSize.width - WritingArea.maximumTextWidth) / 2)
         if inset != textContainerInset.width { textContainerInset = NSSize(width: inset, height: 24) }
         super.setFrameSize(newSize)
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        if NSGraphicsContext.currentContextDrawingToScreen() { WritingArea.drawSurroundings(in: rect, width: bounds.width) }
     }
 
     override func draw(_ dirtyRect: NSRect) {
