@@ -213,9 +213,6 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             }
         }
         textView.typingAttributes = attributes
-        if let font = attributes[.font] as? NSFont, viewIfLoaded?.window?.isMainWindow == true {
-            NSFontManager.shared.setSelectedFont(font, isMultiple: false)
-        }
         textView.isApplyingChange = false
         showLastLine(typed: isLast ? attributes : nil)
         // Nothing else redraws an empty document when only its marker changes.

@@ -7,8 +7,6 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
     private let session: EditorSession
     private weak var editor: EditorViewController?
     private(set) var buttons: [(button: NSButton, command: EditorCommand)] = []
-    private(set) var menus: [NSPopUpButton] = []
-    private let weightMenu = NSPopUpButton()
     private var shown: EditorSession.Moment?
 
     init(editor: EditorViewController) {
@@ -24,30 +22,14 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
     }
 
     override func loadView() {
-        weightMenu.menu = CommandMenus.weight()
-        weightMenu.bezelStyle = .accessoryBar
-        weightMenu.toolTip = "Weight"
-        weightMenu.setAccessibilityLabel("Weight")
-        menus.append(weightMenu)
-
         let clipboard = editor.map { [pullDown(CommandMenus.clipboard(for: $0.textView), "doc.on.clipboard")] } ?? []
         let groups: [[NSView]] = [
             clipboard,
             [
-                fontsButton(),
-                button("Smaller", "textformat.size.smaller", .changeFontSize(by: -1)),
-                button("Bigger", "textformat.size.larger", .changeFontSize(by: 1)),
-            ],
-            [weightMenu],
-            [
                 button("Superscript", "textformat.superscript", .toggle(.superscript), staysOn: true),
                 button("Subscript", "textformat.subscript", .toggle(.subscript), staysOn: true),
-                button("Small Caps", "textformat.size", .toggle(.smallCaps), staysOn: true),
             ],
-            [
-                pullDown(CommandMenus.letterSpacing(), "textformat.characters.arrow.left.and.right"),
-                pullDown(CommandMenus.capitalization(), "characters.uppercase"),
-            ],
+            [pullDown(CommandMenus.capitalization(), "characters.uppercase")],
             [
                 button("Copy Style", "eyedropper", .copyFormat),
                 button("Paste Style", "paintbrush", .pasteFormat),
@@ -110,8 +92,6 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
             if button.isEnabled != isEnabled { button.isEnabled = isEnabled }
             if button.state != state { button.state = state }
         }
-        let weight = FontWeight.allCases.firstIndex(of: session.visibleFormat.fontWeight ?? .regular) ?? 0
-        if weightMenu.indexOfSelectedItem != weight { weightMenu.selectItem(at: weight) }
     }
 
     @objc private func runButton(_ sender: NSButton) {
@@ -128,10 +108,6 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
         button.setButtonType(staysOn ? .pushOnPushOff : .momentaryPushIn)
         buttons.append((button, command))
         return button
-    }
-
-    private func fontsButton() -> NSButton {
-        symbolButton("Show Fonts", "textformat", target: NSFontManager.shared, action: #selector(NSFontManager.orderFrontFontPanel(_:)))
     }
 
     private func symbolButton(_ title: String, _ symbol: String, target: AnyObject, action: Selector) -> NSButton {
@@ -155,7 +131,6 @@ final class FormatBar: NSSplitViewItemAccessoryViewController {
         button.bezelStyle = .accessoryBar
         button.toolTip = menu.title
         button.setAccessibilityLabel(menu.title)
-        menus.append(button)
         return button
     }
 }

@@ -95,16 +95,14 @@ private func allItems(_ menu: NSMenu) -> [NSMenuItem] {
     let bar = FormatBar(editor: editor)
     _ = bar.view
     session.perform(.selectAll)
-    let smallCaps = try #require(bar.buttons.first { $0.button.title == "Small Caps" }).button
-    #expect(smallCaps.state == .off)
-    smallCaps.performClick(nil)
-    #expect(session.isOn(.smallCaps))
-    #expect(smallCaps.state == .on)
-    session.perform(.formatText(.fontWeight(.light)))
-    #expect(bar.menus.first?.titleOfSelectedItem == "Light")
+    let superscript = try #require(bar.buttons.first { $0.button.title == "Superscript" }).button
+    #expect(superscript.state == .off)
+    superscript.performClick(nil)
+    #expect(session.isOn(.superscript))
+    #expect(superscript.state == .on)
     try #require(bar.buttons.first { $0.button.title == "Clear Formatting" }).button.performClick(nil)
-    #expect(!session.isOn(.smallCaps))
-    #expect(smallCaps.state == .off)
+    #expect(!session.isOn(.superscript))
+    #expect(superscript.state == .off)
 }
 
 @MainActor

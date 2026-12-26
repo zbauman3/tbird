@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0034: Fewer controls for text
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** The project owner wants a simpler window. Some controls did the same as others, and some were for features that are not wanted.
+
+**Decision:** Remove the Font panel, Bigger and Smaller, Weight, Letter Spacing, and Small Caps from the Format menu and the format bar. The font and size boxes and Bold do the job.
+
+**Consequences:** `TextFormat` still has these values, so existing documents, imports, and pasted text keep their look, and Clear Formatting takes it away. Voice and the tools for AI apps can still set them. Taking them out of the command tree means training the voice model again.
+
 ## ADR-0033: Remove the outline beside the document
 
 - **Date:** 2026-12-26

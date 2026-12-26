@@ -42,15 +42,15 @@ Features marked † come from general knowledge and were not confirmed in the so
 |---|---|---|
 | Bold, italic, underline | | Core |
 | Strikethrough | | Core |
-| Font | Pick from a list, search by name, choose a weight | Core |
-| Font size | Set a number, or step up and down | Core |
+| Font | Pick from a list, or search by name | Core |
+| Font size | Set a number. Steps up and down only by voice | Core |
 | Text color | | Core |
 | Highlight color | | Core |
 | Clear formatting | Back to the plain style | Core |
 | Superscript and subscript | | Core |
 | Capitalization | Lowercase, uppercase, title case | Core |
-| Small caps | | Core |
-| Letter spacing | Presets or a custom value | Core |
+| Small caps | No controls in the window (ADR-0034) | Skip |
+| Letter spacing | No controls in the window (ADR-0034) | Skip |
 | Copy formatting | Copy the look of some text and apply it elsewhere | Core |
 | Add more fonts | From Google's font library | Skip |
 

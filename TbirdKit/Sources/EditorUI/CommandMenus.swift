@@ -25,23 +25,15 @@ enum CommandMenus {
     static func format() -> NSMenu {
         NSMenu("Format", [
             NSMenuItem("Font", [
-                NSMenuItem(title: "Show Fonts", action: #selector(NSFontManager.orderFrontFontPanel(_:)), keyEquivalent: "t"),
-                .separator(),
                 item("Bold", .toggle(.bold), "b"),
                 item("Italic", .toggle(.italic), "i"),
                 item("Underline", .toggle(.underline), "u"),
                 item("Strikethrough", .toggle(.strikethrough), "x", [.command, .shift]),
                 .separator(),
-                item("Bigger", .changeFontSize(by: 1), "+"),
-                item("Smaller", .changeFontSize(by: -1), "-"),
-                .separator(),
-                NSMenuItem(submenu: weight()),
                 NSMenuItem("Baseline", [
                     item("Superscript", .toggle(.superscript), "+", [.command, .control]),
                     item("Subscript", .toggle(.subscript), "-", [.command, .control]),
                 ]),
-                NSMenuItem(submenu: letterSpacing()),
-                item("Small Caps", .toggle(.smallCaps)),
             ]),
             NSMenuItem(submenu: textColor()),
             NSMenuItem(submenu: highlight()),
@@ -56,23 +48,6 @@ enum CommandMenus {
             item("Copy Style", .copyFormat, "c", [.command, .option]),
             item("Paste Style", .pasteFormat, "v", [.command, .option]),
             item("Clear Formatting", .formatText(.clear), "\\"),
-        ])
-    }
-
-    static func weight() -> NSMenu {
-        NSMenu("Weight", FontWeight.allCases.map {
-            item($0.rawValue.capitalized, .formatText(.fontWeight($0 == .regular ? nil : $0)))
-        })
-    }
-
-    static func letterSpacing() -> NSMenu {
-        NSMenu("Letter Spacing", [
-            item("Normal", .formatText(.letterSpacing(nil))),
-            item("Tight", .formatText(.letterSpacing(-0.5))),
-            item("Loose", .formatText(.letterSpacing(1))),
-            item("Very Loose", .formatText(.letterSpacing(2.5))),
-            .separator(),
-            NSMenuItem(title: "Custom…", action: #selector(EditorViewController.chooseLetterSpacing(_:)), keyEquivalent: ""),
         ])
     }
 

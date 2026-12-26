@@ -3,13 +3,6 @@ import EditorCore
 
 /// Commands that ask for something first, or only show something.
 extension EditorViewController {
-    @objc func chooseLetterSpacing(_ sender: Any?) {
-        askForNumber(
-            "Letter Spacing", "Extra space between letters, in points. Use a negative number to bring letters closer together.",
-            value: session.visibleFormat.letterSpacing ?? 0, range: -10...100
-        ) { .formatText(.letterSpacing($0 == 0 ? nil : $0)) }
-    }
-
     @objc func chooseLineSpacing(_ sender: Any?) {
         askForNumber(
             "Line Spacing", "A multiple of single spacing, such as 1.25.",
