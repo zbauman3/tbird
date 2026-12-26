@@ -192,7 +192,7 @@ public enum RichTextFile {
             if traits.contains(.italic) { format.italic = true }
             // System fonts have private names that start with a period.
             if let family = font.familyName, !family.hasPrefix(".") { format.fontName = family }
-            if font.pointSize != NamedStyle.normal.textFormat.fontSize { format.fontSize = font.pointSize }
+            if font.pointSize != NamedStyle.normal.textFormat.fontSize { TextFormatChange.fontSize(font.pointSize).apply(to: &format) }
         }
         if attributes[.underlineStyle] as? Int ?? 0 != 0, attributes[.link] == nil { format.underline = true }
         if attributes[.strikethroughStyle] as? Int ?? 0 != 0, !isChecked { format.strikethrough = true }

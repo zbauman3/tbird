@@ -118,8 +118,8 @@ public enum ParagraphChange: Hashable, Sendable {
         case .style(let style): format.style = style
         case .alignment(let value): format.alignment = value
         case .lineSpacing(let value): format.lineSpacing = value.map { min(max($0, 0.5), 10) }
-        case .spaceBefore(let value): format.spaceBefore = value.map { max($0, 0) }
-        case .spaceAfter(let value): format.spaceAfter = value.map { max($0, 0) }
+        case .spaceBefore(let value): format.spaceBefore = value.map { min(max($0, 0), 500) }
+        case .spaceAfter(let value): format.spaceAfter = value.map { min(max($0, 0), 500) }
         case .indent(let levels):
             format.indent = min(max(format.indent + levels, 0), ParagraphFormat.maximumIndent)
         case .indentLevel(let level): format.indent = min(max(level, 0), ParagraphFormat.maximumIndent)

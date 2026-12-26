@@ -52,4 +52,21 @@ import Testing
         #expect(document.text.utf16.count == document.length)
         #expect(document.paragraphs[0].paragraph.format.indent == ParagraphFormat.maximumIndent)
     }
+
+    /// Exporting such values to other formats would crash.
+    @Test func keepsSizesFromFilesWithinLimits() throws {
+        let file = """
+        {"version":1,"blocks":[\
+        {"paragraph":{"runs":[{"text":"a","format":{"fontSize":1e300,"letterSpacing":-1e300}}],\
+        "format":{"style":"normal","indent":-3,"lineSpacing":1e300,"spaceBefore":-5,"spaceAfter":1e300}}},\
+        {"table":{"rows":[[{"paragraphs":[],"format":{"borderWidth":1e300,"padding":-1,"verticalAlignment":"top"}}]],\
+        "columnWidths":[1e300],"rowHeights":[1e300]}}]}
+        """
+        let document = try DocumentFile.document(from: Data(file.utf8)), paragraph = document.paragraphs[0].paragraph
+        #expect(paragraph.runs[0].format.fontSize == 400 && paragraph.runs[0].format.letterSpacing == -100)
+        #expect(paragraph.format.lineSpacing == 10 && paragraph.format.spaceBefore == 0 && paragraph.format.spaceAfter == 500 && paragraph.format.indent == 0)
+        let table = try #require(document.table(at: 1))
+        #expect(table.rows[0][0].format.borderWidth == 20 && table.rows[0][0].format.padding == 0)
+        #expect(table.columnWidths == [1] && table.rowHeights == [2000])
+    }
 }

@@ -95,10 +95,12 @@ extension Paragraph {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
         let runs = try container.decode([Run].self, forKey: .runs).map { run in
-            Run(run.text.withoutLineBreaks, run.format)
+            Run(run.text.withoutLineBreaks, run.format.withinLimits)
         }
         var format = try container.decode(ParagraphFormat.self, forKey: .format)
-        ParagraphChange.indent(by: 0).apply(to: &format)
+        for change in [.indent(by: 0), .lineSpacing(format.lineSpacing), .spaceBefore(format.spaceBefore), .spaceAfter(format.spaceAfter)] as [ParagraphChange] {
+            change.apply(to: &format)
+        }
         self.init(runs, format: format)
     }
 }
@@ -110,10 +112,18 @@ extension Cell {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: Key.self)
-        self.init(
-            try container.decode([Paragraph].self, forKey: .paragraphs),
-            format: try container.decode(CellFormat.self, forKey: .format)
-        )
+        var format = try container.decode(CellFormat.self, forKey: .format)
+        for change in [.borderWidth(format.borderWidth), .padding(format.padding)] as [CellFormatChange] { change.apply(to: &format) }
+        self.init(try container.decode([Paragraph].self, forKey: .paragraphs), format: format)
+    }
+}
+
+private extension TextFormat {
+    var withinLimits: TextFormat {
+        var result = self
+        TextFormatChange.fontSize(fontSize).apply(to: &result)
+        result.letterSpacing = letterSpacing.map { min(max($0, -100), 100) }
+        return result
     }
 }
 
