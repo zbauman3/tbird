@@ -19,12 +19,28 @@
         {
           "glass": false,
           "image-name": "Nostrils.svg",
-          "name": "Nostrils"
+          "name": "Nostrils",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.35000,1.00000"
+              }
+            }
+          ]
         },
         {
           "glass": true,
           "image-name": "Upper Beak.svg",
-          "name": "Upper Beak"
+          "name": "Upper Beak",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
@@ -43,17 +59,41 @@
         {
           "glass": true,
           "image-name": "Lower Beak.svg",
-          "name": "Lower Beak"
+          "name": "Lower Beak",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.72000,1.00000"
+              }
+            }
+          ]
         },
         {
           "glass": true,
           "image-name": "Tongue.svg",
-          "name": "Tongue"
+          "name": "Tongue",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.55000,1.00000"
+              }
+            }
+          ]
         },
         {
           "glass": false,
           "image-name": "Mouth.svg",
-          "name": "Mouth"
+          "name": "Mouth",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.08000,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
@@ -72,7 +112,15 @@
         {
           "glass": true,
           "image-name": "Marks.svg",
-          "name": "Marks"
+          "name": "Marks",
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.86000,1.00000"
+              }
+            }
+          ]
         }
       ],
       "shadow": {
