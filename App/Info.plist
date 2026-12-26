@@ -117,6 +117,11 @@
 			<string>com.zbauman3.tbird.document</string>
 			<key>UTTypeDescription</key>
 			<string>tbird Document</string>
+			<key>UTTypeIcons</key>
+			<dict>
+				<key>UTTypeIconText</key>
+				<string>tbird</string>
+			</dict>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>

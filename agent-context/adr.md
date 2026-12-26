@@ -28,6 +28,8 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 `App/AppIcon.icon` is an Icon Composer file with one SVG for each part, in three groups: upper beak, lower beak, and marks. The shapes are flat, and macOS adds the light on the edges and the shadows. Dark mode has a darker background (`#2A1068`). The clear and tinted looks have their own grays, so that the beak is the brightest part and not the marks.
 
+Documents only set a label (`UTTypeIconText`). macOS then draws a page with the app icon and "TBIRD", as it does for Pages.
+
 **Consequences:** Xcode makes all sizes and the dark, clear, and tinted looks from this one file. There are no separate images to keep up to date.
 
 ## ADR-0031: Give the voice model a function for each input length
