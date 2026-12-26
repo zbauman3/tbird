@@ -17,6 +17,19 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0032: Use a squawking beak as the app icon
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** tbird had no icon. The name was picked because it sounds like "transcription" and "talk", so the icon should be about being loud, not about a microphone.
+
+**Decision:** The icon is a bird's open beak, seen from the front and close up, on a deep blue-purple (`#5B22D6`). Cream wedges shoot out of it, inspired by the honk in Untitled Goose Game. They are straight and get wider toward the outside, because thin or curved ones look like hair. Eyes, sound waves, and a distortion effect were tried and dropped.
+
+`App/AppIcon.icon` is an Icon Composer file with one SVG for each part, in three groups: upper beak, lower beak, and marks. The shapes are flat, and macOS adds the light on the edges and the shadows. Dark mode has a darker background (`#2A1068`).
+
+**Consequences:** Xcode makes all sizes and the dark, clear, and tinted looks from this one file. There are no separate images to keep up to date.
+
 ## ADR-0031: Give the voice model a function for each input length
 
 - **Date:** 2026-12-24
