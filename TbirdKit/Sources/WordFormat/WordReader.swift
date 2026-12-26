@@ -110,7 +110,7 @@ struct WordReader {
             case "w:tbl": result.append(.table(self.table(from: child)))
             case "w:sdt":
                 if child["w:sdtPr"]?.first("w:docPartGallery")?.value == "Table of Contents" {
-                    leftOut.add("Table of contents", note: "The outline beside the document does the same job.")
+                    leftOut.add("Table of contents")
                 } else if let content = child["w:sdtContent"] {
                     result += blocks(in: content, table: table)
                 }
@@ -133,7 +133,7 @@ struct WordReader {
         let style = styles.style(properties?["w:pStyle"]?.value) ?? styles.standard
         if style.name.hasPrefix("toc ") {
             if !leftOut.contains(where: { $0.name == "Table of contents" }) {
-                leftOut.add("Table of contents", note: "The outline beside the document does the same job.")
+                leftOut.add("Table of contents")
             }
             return []
         }

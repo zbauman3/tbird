@@ -11,7 +11,7 @@ public struct FindQuery: Hashable, Sendable {
     }
 }
 
-/// A heading in the document's outline.
+/// A heading, for links to it and for moving between headings.
 public struct OutlineItem: Hashable, Sendable {
     /// 1 to 6. A document title counts as level 1.
     public let level: Int
@@ -50,6 +50,7 @@ extension RichDocument {
         return nil
     }
 
+    /// The document's headings, in order.
     public var outline: [OutlineItem] {
         paragraphs.compactMap { item in
             let style = item.paragraph.format.style

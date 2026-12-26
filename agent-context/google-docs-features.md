@@ -145,7 +145,7 @@ Google Docs has two formats. **Pages** shows real pages, like Word. **Pageless**
 | Feature | Details | tbird |
 |---|---|---|
 | Links | To the web, an email address, a heading, or a bookmark | Core |
-| Document outline | Side panel built from headings. Click to jump | Core |
+| Document outline | Side panel built from headings. Click to jump. Removed again (ADR-0033) | Skip |
 | Table of contents | Placed in the document, with a refresh button | Later |
 | Bookmarks | Named places to link to | Later |
 | Document tabs | Several tabs in one file, nested up to 3 levels | Later |

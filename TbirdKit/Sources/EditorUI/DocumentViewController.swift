@@ -1,8 +1,7 @@
 import AppKit
 import EditorCore
-import SwiftUI
 
-/// The content of a document window: the outline beside the editor.
+/// The content of a document window: the editor, and the bars above and below it.
 public final class DocumentViewController: NSSplitViewController {
     public let editor: EditorViewController
     private let content: NSSplitViewItem
@@ -14,15 +13,6 @@ public final class DocumentViewController: NSSplitViewController {
         content = NSSplitViewItem(viewController: editor)
         note = DocumentNote(editor: editor)
         super.init(nibName: nil, bundle: nil)
-        let model = OutlineModel(session: session) { [weak editor] in editor?.focusText() }
-        let outline = NSHostingController(rootView: OutlineView(model: model))
-        // The outline fills the space it gets. Otherwise its content would set the window's height.
-        outline.sizingOptions = []
-        let sidebar = NSSplitViewItem(sidebarWithViewController: outline)
-        sidebar.minimumThickness = 160
-        sidebar.maximumThickness = 360
-        sidebar.isCollapsed = true
-        addSplitViewItem(sidebar)
         let formatBar = FormatBar(editor: editor)
         content.addTopAlignedAccessoryViewController(formatBar)
         content.addTopAlignedAccessoryViewController(NoteBarController(note: note))
@@ -65,69 +55,8 @@ public final class DocumentViewController: NSSplitViewController {
     /// `range` is where it is. Call this right after the change.
     public func showNote(_ message: String, about range: Range<Int>) { note.show(message, about: range) }
 
-    /// Lets menus and the toolbar reach the editor while the outline has the keyboard.
+    /// Lets menus and the toolbar reach the editor while a control in one of the bars has the keyboard.
     public override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
         editor.responds(to: action) ? editor : super.supplementalTarget(forAction: action, sender: sender)
-    }
-}
-
-@MainActor @Observable
-final class OutlineModel {
-    private(set) var items: [OutlineItem] = []
-    /// The heading that the cursor is under.
-    private(set) var current: Int?
-    @ObservationIgnored private let session: EditorSession
-    @ObservationIgnored private let didChoose: () -> Void
-
-    init(session: EditorSession, didChoose: @escaping () -> Void) {
-        self.session = session
-        self.didChoose = didChoose
-        update(.contentChanged)
-        session.observe { [weak self] in self?.update($0) }
-    }
-
-    private func update(_ event: EditorSession.Event) {
-        if case .contentChanged = event {
-            let new = session.document.outline
-            if new != items { items = new }
-        }
-        let index = items.lastIndex { $0.position <= session.selection.lowerBound }
-        if index != current { current = index }
-    }
-
-    /// Moves the cursor to a heading. The keyboard stays in the outline, so the arrow keys work.
-    func choose(_ index: Int?) {
-        guard let index, items.indices.contains(index), index != current else { return }
-        session.perform(.select(items[index].position..<items[index].position))
-    }
-
-    /// Moves the keyboard to the text.
-    func finish() { didChoose() }
-}
-
-struct OutlineView: View {
-    let model: OutlineModel
-
-    var body: some View {
-        if model.items.isEmpty {
-            ContentUnavailableView("No Headings", systemImage: "list.bullet.indent", description: Text("Headings in the document appear here."))
-        } else {
-            List(selection: Binding { model.current } set: { model.choose($0) }) {
-                ForEach(Array(model.items.enumerated()), id: \.offset) { _, item in
-                    Text(item.title)
-                        .lineLimit(2)
-                        .padding(.leading, CGFloat(item.level - 1) * 12)
-                        .accessibilityLabel("\(item.title), level \(item.level)")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                        .simultaneousGesture(TapGesture().onEnded { model.finish() })
-                }
-            }
-            .onKeyPress(.return) {
-                model.finish()
-                return .handled
-            }
-            .listStyle(.sidebar)
-        }
     }
 }

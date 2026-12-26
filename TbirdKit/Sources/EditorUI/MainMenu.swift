@@ -98,7 +98,6 @@ public enum MainMenu {
             item("Link…", #selector(EditorViewController.editLink(_:)), "k"),
         ])
         let viewMenu = NSMenu("View", [
-            item("Show Outline", #selector(NSSplitViewController.toggleSidebar(_:)), "s", [.command, .option]),
             item("Show Toolbar", #selector(NSWindow.toggleToolbarShown(_:)), "t", [.command, .option]),
             item("Customize Toolbar…", #selector(NSWindow.runToolbarCustomizationPalette(_:))),
             .separator(),

@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0033: Remove the outline beside the document
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** Document windows had a sidebar that listed the headings. The project owner does not want it.
+
+**Decision:** Remove the sidebar, its toolbar button, and its menu item. Heading styles stay, and so do links to headings and moving between headings by voice and VoiceOver, which use `RichDocument.outline`.
+
+**Consequences:** A window holds only the document and its bars. `DocumentViewController` is still a split view controller with a single item, because the system's bars above and below the text need one.
+
 ## ADR-0032: Use a squawking beak as the app icon
 
 - **Date:** 2026-12-26
