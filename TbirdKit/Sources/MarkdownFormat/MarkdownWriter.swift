@@ -183,7 +183,9 @@ enum MarkdownWriter {
             let found = String(match.output)
             // Marks at the end belong to the sentence.
             let address = String(found.reversed().drop { "?!.,:;*_~'\")]`\\".contains($0) }.reversed())
-            if escaped(found) == found {
+            // A backslash right after it would join the address, too.
+            let isBeforeMark = rest[match.range.upperBound...].first.map { "<>".contains($0) } ?? false
+            if escaped(found) == found, !isBeforeMark {
                 result += found
             } else if found.lowercased().hasPrefix("www.") {
                 // Only a complete address can be in "<" and ">". This keeps readers from seeing one.

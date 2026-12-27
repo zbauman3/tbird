@@ -76,6 +76,7 @@ import Testing
     @Test(arguments: [
         "see http://example.com/a_b_c now", "https://example.com/~me/*x*.", "(http://example.com/a_b_)", "www.example.com/a_b, or a_b",
         "https://example.com/?a_b=1&amp;c=2", "http://example.com/a_b http://example.com", "HTTP://EXAMPLE.COM/A_B!",
+        "https://example.com/<name>/file", "<script src=\"https://example.com/a.js\"></script>", "www.example.com/<name>",
     ])
     func addressesStayAsTheyAre(_ text: String) {
         var bold = TextFormat(), link = TextFormat()
