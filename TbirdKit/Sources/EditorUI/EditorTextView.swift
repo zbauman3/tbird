@@ -227,6 +227,9 @@ final class EditorTextView: NSTextView {
     /// EditorTextView+Spelling
     var isTypingText = false
     var spellingCheck: Task<Void, Never>?
+    var isSubstituting = false
+    /// Right after a word that is only shown while someone chooses one.
+    var shownCompletion: EditorSession.Moment?
     /// The last word that was fixed, before the fix.
     var lastFix: Fix?
     /// What came back when the user undid a fix. It is left alone for as long as it is there.

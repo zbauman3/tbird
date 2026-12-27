@@ -29,6 +29,8 @@ extension EditorTextView {
     /// Adds the table commands to the usual menu when the click is inside a table.
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = super.menu(for: event)
+        // Vertical text would only turn the window's view of it. A document cannot say so.
+        menu?.items.removeAll { $0.submenu?.items.contains { $0.action == #selector(changeLayoutOrientation(_:)) } == true }
         guard session.selectedCells != nil, let menu, !menu.items.contains(where: { $0.title == "Table" }) else { return menu }
         let item = NSMenuItem(title: "Table", action: nil, keyEquivalent: "")
         item.submenu = CommandMenus.table()

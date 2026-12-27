@@ -116,11 +116,46 @@ extension EditorTextView {
         if range.length > 0 || charRange.length == 0 { super.setSpellingState(value, range: range) }
     }
 
+    /// The system calls this while someone types, too, but then without options. With some, it is for a menu item
+    /// such as Replace Quotes, or for the Substitutions panel.
+    override func checkText(in range: NSRange, types: NSTextCheckingTypes, options: [NSSpellChecker.OptionKey: Any] = [:]) {
+        if !options.isEmpty { finishInput(for: .command) }
+        isSubstituting = !options.isEmpty
+        defer { isSubstituting = false }
+        super.checkText(in: range, types: types, options: options)
+    }
+
+    /// Makes the changes that someone asked for, as one step to undo.
+    private func substitute(_ results: [NSTextCheckingResult]) {
+        let kinds: NSTextCheckingResult.CheckingType = [.quote, .dash, .replacement], text = string as NSString
+        session.performAsOneStep {
+            // Links first, because they leave every place as it is.
+            for result in results where result.resultType == .link && session.document.linkRange(at: result.range.location + 1) == nil {
+                session.perform(.addLink(text.substring(with: result.range), to: Range(result.range)!))
+            }
+            let replacements = results.filter { kinds.contains($0.resultType) }.compactMap { result in
+                result.replacementString.map { TextReplacement(Range(result.range)!, with: $0) }
+            }
+            if !replacements.isEmpty { session.perform(.replaceText(replacements)) }
+        }
+    }
+
+    /// Option-Escape shows words to choose from, and each one appears in the text right away. Only the last one is
+    /// a step to undo, or none if nobody chose any.
+    override func insertCompletion(_ word: String, forPartialWordRange charRange: NSRange, movement: Int, isFinal flag: Bool) {
+        if let shownCompletion, shownCompletion == session.moment { session.perform(.undo) }
+        shownCompletion = nil
+        guard let range = Range(charRange), (string as NSString).substring(with: charRange) != word else { return }
+        session.perform(.replaceText([TextReplacement(range, with: word)]))
+        if !flag { shownCompletion = session.moment }
+    }
+
     /// The system marks mistakes. `TypingAssistant` makes the changes, as commands.
     override func handleTextCheckingResults(
         _ results: [NSTextCheckingResult], forRange range: NSRange, types: NSTextCheckingTypes,
         options: [NSSpellChecker.OptionKey: Any] = [:], orthography: NSOrthography, wordCount: Int
     ) {
+        if isSubstituting { return substitute(results) }
         guard composition?.isSpeech != true, results.allSatisfy({ $0.resultType != .spelling || isMistake($0.range) }) else {
             let all = NSRange(location: 0, length: (string as NSString).length)
             return recheckSpelling(around: [NSIntersectionRange(range, all)])
