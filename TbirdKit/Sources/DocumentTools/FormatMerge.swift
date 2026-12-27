@@ -15,9 +15,7 @@ enum FormatMerge {
             // Whatever is there cannot be seen, such as empty lines.
             return edited.isEmpty ? [] : [BlockReplacement(blocks.indices, with: edited)]
         }
-        // Where each shown block is in the document. Formats may leave out empty paragraphs.
-        var origins = [Int?](repeating: nil, count: shown.count)
-        _ = Matching.gaps(blocks.map(text), shown.map(text)) { origins[$1] = $0 }
+        let origins = origins(of: shown, in: blocks)
         /// Where each shown block starts, and with it the empty paragraphs after it.
         var starts = [Int](repeating: blocks.count, count: shown.count + 1)
         for index in shown.indices.reversed() { starts[index] = origins[index] ?? starts[index + 1] }
@@ -54,6 +52,18 @@ enum FormatMerge {
         }
         finish(upTo: shown.count)
         return changes.filter { !$0.range.isEmpty || !$0.blocks.isEmpty }.reversed()
+    }
+
+    /// Where each shown block is in the document. Formats may leave out empty paragraphs, but everything else
+    /// is there in the same order, even if the words come out a little different.
+    private static func origins(of shown: [Block], in blocks: [Block]) -> [Int?] {
+        let filled = blocks.indices.filter { !isEmptyLine(blocks[$0]) }
+        if filled.count == shown.count { return filled }
+        return Matching.sources(of: shown.map(text), in: blocks.map(text)) { $0 }
+    }
+
+    private static func isEmptyLine(_ block: Block) -> Bool {
+        if case .paragraph(let paragraph) = block { paragraph.format.list == nil && text(paragraph).isEmpty } else { false }
     }
 
     /// Without the empty paragraph that every document ends with when there is nothing else to end with.

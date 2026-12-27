@@ -1,4 +1,4 @@
-import EditorCore
+@testable import EditorCore
 import Foundation
 import MarkdownFormat
 import MCPServer
@@ -105,6 +105,24 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(session.document.text.trimmingCharacters(in: .newlines) == "")
         #expect(await !rewrite("Again").isError)
         #expect(session.document == RichDocument(text: "Again"))
+    }
+
+    @Test func fillsInAnEmptyListItem() async {
+        let session = open(paragraph(Run("To do")), paragraph(), paragraph() { $0.list = ListItem(.checklist) })
+        #expect(await !edit("- [ ] ", "- [ ] Water the plants\n- [ ] Call Ana").isError)
+        #expect(session.document.paragraphs.map(\.paragraph.text) == ["To do", "Water the plants", "Call Ana", ""])
+        #expect(session.document.paragraphs.map { $0.paragraph.format.list?.kind } == [nil, .checklist, .checklist, nil])
+    }
+
+    /// Text that comes out of the format a little different must not be taken for new text.
+    @Test func removesTextThatTheFormatShowsDifferently() {
+        let old = RichDocument([paragraph(), paragraph(Run("a_b")), paragraph(), paragraph(Run("c"))])
+        let shown = RichDocument([paragraph(Run("x")), paragraph(Run("c"))])
+        for (edited, text) in [(RichDocument(text: "c"), "\nc"), (RichDocument(text: "new\nc"), "\nnew\n\nc"), (RichDocument(text: "x\nd"), "\na_b\n\nd")] {
+            var selection = 0..<0, document = old
+            document.replaceBlocks(FormatMerge.changes(to: old, shown: shown, edited: edited), keeping: &selection)
+            #expect(document.text == text, "\(edited.text.debugDescription)")
+        }
     }
 
     @Test func tablesKeepTheirLook() async {
