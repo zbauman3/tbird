@@ -661,6 +661,25 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "before\na\nb\nc\nd\n\nafter")
     }
 
+    @Test func deletingStopsAtTheEdgeOfATable() {
+        let s = EditorSession(document: RichDocument([
+            .paragraph(Paragraph("one two")), .table(Table(rows: 1, columns: 1)), .paragraph(Paragraph("three")),
+        ]), undoManager: UndoManager())
+        let document = s.document
+        // The nearest word is on the other side of the empty table.
+        s.perform(.select(9..<9))
+        #expect(s.perform(.delete(.backward, .word)))
+        #expect(s.document == document)
+        #expect(s.selection == 8..<8)
+        s.perform(.select(7..<7))
+        #expect(!s.canPerform(.delete(.forward, .word)))
+        #expect(!s.perform(.delete(.forward, .word)))
+        #expect(s.document == document)
+        s.perform(.select(14..<14))
+        s.perform(.delete(.backward, .paragraph))
+        #expect(s.document.text == "one two\n\n")
+    }
+
     @Test func tableCommandsNeedATable() {
         let s = session("text")
         #expect(!s.canPerform(.insertTableRow(.after)))

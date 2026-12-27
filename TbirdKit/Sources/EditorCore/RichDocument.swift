@@ -133,9 +133,21 @@ public struct RichDocument: Hashable, Sendable {
         return range.lowerBound <= first.start && range.upperBound >= last.end && range != first.start..<last.end
     }
 
-    /// Whether a range starts and ends in the same cell, or both outside of tables.
-    func staysInPlace(_ range: Range<Int>) -> Bool {
-        Self.shareContainer(paragraph(at: range.lowerBound).location, paragraph(at: range.upperBound).location)
+    /// The part of a range that is next to one of its ends, without crossing the edge of a table or of a cell.
+    func upToTableEdge(_ range: Range<Int>, from end: Direction) -> Range<Int> {
+        let items = paragraphs[paragraphs.firstIndex { $0.end >= range.lowerBound }...paragraphs.lastIndex { $0.start <= range.upperBound }]
+        func isSamePlace(_ a: LocatedParagraph, _ b: LocatedParagraph) -> Bool {
+            // Paragraphs on both sides of a table are not in the same place.
+            Self.shareContainer(a.location, b.location) && b.location.block - a.location.block <= 1
+        }
+        switch end {
+        case .backward:
+            guard let edge = zip(items, items.dropFirst()).first(where: { !isSamePlace($0, $1) }) else { return range }
+            return range.lowerBound..<min(edge.0.end, range.upperBound)
+        case .forward:
+            guard let edge = zip(items, items.dropFirst()).reversed().first(where: { !isSamePlace($0, $1) }) else { return range }
+            return max(edge.1.start, range.lowerBound)..<range.upperBound
+        }
     }
 
     /// Copies the content of a range, for the clipboard. A table stays one if the range covers it and goes on beyond it.

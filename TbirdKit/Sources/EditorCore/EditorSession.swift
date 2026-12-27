@@ -106,8 +106,9 @@ public final class EditorSession {
         case .linkToHeading(let position): return document.outline.contains { $0.position == position }
         case .pasteFormat: return Self.copiedFormat != nil
         case .delete(let direction, let unit, _):
-            return !selection.isEmpty || deletingRemovesFormat(direction, unit)
-                || !navigator.neighbor(unit, direction, from: selection.lowerBound).isEmpty
+            // Going backward into a table only moves the cursor there.
+            return deletingRemovesFormat(direction, unit) || !rangeToDelete(direction, unit).isEmpty
+                || direction == .backward && selection.lowerBound > 0
         case .changeCase: return !selection.isEmpty
         case .formatTyping: return selection.isEmpty
         case .moveSelection(let target):
@@ -366,6 +367,14 @@ public final class EditorSession {
             && (format.list != nil || format.indent > 0)
     }
 
+    /// The selection, or what is beside the cursor. Empty at the edge of a table or of a cell.
+    private func rangeToDelete(_ direction: Direction, _ unit: TextUnit) -> Range<Int> {
+        guard selection.isEmpty else { return selection }
+        let range = navigator.neighbor(unit, direction, from: selection.lowerBound)
+        // Only someone who asks to delete everything means the table beside the cursor, too.
+        return unit == .document ? range : document.upToTableEdge(range, from: direction == .backward ? .forward : .backward)
+    }
+
     private func delete(_ direction: Direction, _ unit: TextUnit, closingGap: Bool) {
         if deletingRemovesFormat(direction, unit) {
             formatParagraphs(named: "Delete") {
@@ -373,11 +382,8 @@ public final class EditorSession {
             }
             return
         }
-        var range = selection.isEmpty ? navigator.neighbor(unit, direction, from: selection.lowerBound) : selection
-        if selection.isEmpty, !document.staysInPlace(range) {
-            // At the edge of a table cell, there is nothing beside the cursor to delete.
-            return select(Range(at: direction == .backward ? range.upperBound - 1 : range.lowerBound))
-        }
+        var range = rangeToDelete(direction, unit)
+        if range.isEmpty { return select(Range(at: selection.lowerBound - 1)) }
         if closingGap, !selection.isEmpty { range = document.closingGap(around: range) }
         let format = directFormat
         commit(named: "Delete") { document, cursor in
