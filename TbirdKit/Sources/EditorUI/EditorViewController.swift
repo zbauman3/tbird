@@ -179,8 +179,11 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         storage.beginEditing()
         // From the end, so that earlier ranges stay right.
         for change in changes.reversed() {
-            guard let part = storage.update(NSRange(change.text), to: render(change.part, of: new, replacing: change.text, in: storage), keeping: &place) else { continue }
-            changed.append(NSRange(location: new.range(of: change.part).lowerBound + part.location, length: part.length))
+            guard let update = storage.update(NSRange(change.text), to: render(change.part, of: new, replacing: change.text, in: storage)) else { continue }
+            let start = new.range(of: change.part).lowerBound + update.replaced.location - change.text.lowerBound
+            changed.append(NSRange(location: start, length: update.length))
+            if let position = place?.position { place?.position = update.moved(position) }
+            if let position = textView.press?.position { textView.press = .init(position: update.moved(position), isOutdated: true) }
         }
         storage.endEditing()
         textView.isApplyingChange = false
@@ -252,26 +255,34 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     }
 }
 
+/// Characters that were replaced in the text on screen.
+private struct TextChange {
+    let replaced: NSRange
+    /// How many characters are there now.
+    let length: Int
+
+    /// A place stays at the same text, or in about the same part of text that was replaced.
+    func moved(_ position: Int) -> Int {
+        if position <= replaced.location { return position }
+        if position >= NSMaxRange(replaced) { return position + length - replaced.length }
+        return replaced.location + (position - replaced.location) * length / replaced.length
+    }
+}
+
 private extension NSTextStorage {
     /// Changes a range to match new text while touching as few characters as possible, so that
-    /// layout, scrolling, and spelling marks elsewhere are left alone. Returns where characters of the
-    /// new text differ, or `nil` if only their looks did. A place stays at the same text, or in about the same part of
-    /// text that is replaced.
-    func update(_ range: NSRange, to new: NSAttributedString, keeping place: inout ReadingPlace?) -> NSRange? {
-        let current = mutableString.substring(with: range), isChanged = !(current as NSString).isEqual(to: new.string)
-        var changed = NSRange(location: 0, length: 0)
-        if isChanged {
+    /// layout, scrolling, and spelling marks elsewhere are left alone. Returns `nil` if only the looks differed.
+    func update(_ range: NSRange, to new: NSAttributedString) -> TextChange? {
+        let current = mutableString.substring(with: range)
+        var change: TextChange?
+        if !(current as NSString).isEqual(to: new.string) {
             let old = Array(current.utf16), text = Array(new.string.utf16)
             let prefix = zip(old, text).prefix { $0 == $1 }.count
             let suffix = min(zip(old.reversed(), text.reversed()).prefix { $0 == $1 }.count, min(old.count, text.count) - prefix)
-            changed = NSRange(location: prefix, length: text.count - prefix - suffix)
             let replaced = NSRange(location: range.location + prefix, length: old.count - prefix - suffix)
-            replaceCharacters(in: replaced, with: new.attributedSubstring(from: changed))
-            if let position = place?.position, position > replaced.location {
-                place?.position = position >= NSMaxRange(replaced)
-                    ? position + changed.length - replaced.length
-                    : replaced.location + (position - replaced.location) * changed.length / replaced.length
-            }
+            let length = text.count - prefix - suffix
+            replaceCharacters(in: replaced, with: new.attributedSubstring(from: NSRange(location: prefix, length: length)))
+            change = TextChange(replaced: replaced, length: length)
         }
         new.enumerateAttributes(in: NSRange(location: 0, length: new.length)) { attributes, part, _ in
             let target = NSRange(location: range.location + part.location, length: part.length)
@@ -279,6 +290,6 @@ private extension NSTextStorage {
             let current = self.attributes(at: target.location, longestEffectiveRange: &effective, in: target)
             if effective != target || !(current as NSDictionary).isEqual(to: attributes) { setAttributes(attributes, range: target) }
         }
-        return isChanged ? changed : nil
+        return change
     }
 }

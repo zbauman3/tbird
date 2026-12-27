@@ -222,6 +222,8 @@ final class EditorTextView: NSTextView {
 
     // Extensions cannot store anything. Only the file named here uses these.
 
+    /// EditorTextView+Mouse
+    var press: MousePress?
     /// EditorTextView+Composing
     var composition: Composition?
     /// How the system draws unfinished text, kept while speech has its own look.

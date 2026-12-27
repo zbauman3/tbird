@@ -143,3 +143,23 @@ private func longTable() throws -> (EditorSession, EditorViewController, EditorT
     #expect(view.string == session.document.text)
     withExtendedLifetime(controller) {}
 }
+
+/// Speech and AI apps can change the document before the mouse button is released.
+@MainActor
+@Test func resizingFollowsATableThatMoves() throws {
+    let (session, controller, view) = try tableEditor()
+    let edge = try #require(try edges(view)[.column])
+    view.press = .init(position: edge.position)
+    session.perform(.replaceBlocks([BlockReplacement(0..<0, with: [.paragraph(Paragraph("A new first line")), .table(Table(cells: [[Cell([Paragraph("x")])]]))])]))
+    view.resize(edge, at: view.press?.position, by: 60)
+    #expect(abs(try #require(session.document.table(at: 3)).columnWidths[0] - 0.6) < 0.02)
+
+    // The column, and then the table, is gone.
+    for blocks in [[Block.table(Table(cells: [[Cell([Paragraph("a")])]]))], []] {
+        session.perform(.replaceBlocks([BlockReplacement(3..<session.document.blocks.count, with: blocks)]))
+        let before = session.document
+        view.resize(edge, at: view.press?.position, by: 60)
+        #expect(session.document == before)
+    }
+    withExtendedLifetime(controller) {}
+}

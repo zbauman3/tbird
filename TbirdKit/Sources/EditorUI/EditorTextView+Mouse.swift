@@ -3,20 +3,51 @@ import EditorCore
 
 /// Checkboxes, table edges, and the contextual menu.
 extension EditorTextView {
-    // MARK: Checkboxes
+    // MARK: Pressing the mouse button
+
+    /// Where a drag began. Until the button is released, speech and AI apps can still change the text.
+    struct MousePress {
+        /// In the text on screen. It moves along when text before it changes.
+        var position: Int
+        /// The text has changed since.
+        var isOutdated = false
+    }
 
     override func mouseDown(with event: NSEvent) {
         showSpeech(nil)
         let point = convert(event.locationInWindow, from: nil)
         if let edge = tableEdge(at: point) {
+            press = MousePress(position: edge.position)
             resize(edge, from: event)
         } else if let position = checkbox(at: point) {
             session.perform(.select(position..<position))
             session.perform(.toggleChecked)
         } else {
+            press = MousePress(position: dragStart(for: event, at: characterIndexForInsertion(at: point)))
             super.mouseDown(with: event)
         }
+        press = nil
     }
+
+    /// With Shift, a click moves the closer end of the selection, and the other one stays.
+    private func dragStart(for event: NSEvent, at position: Int) -> Int {
+        guard event.modifierFlags.contains(.shift) else { return position }
+        let selected = selectedRange()
+        return position - selected.location < NSMaxRange(selected) - position ? NSMaxRange(selected) : selected.location
+    }
+
+    /// The system only knows how many characters into the old text a drag began. Once the text changes, that is
+    /// another place, or even past the end.
+    override func selectionRange(forProposedRange proposed: NSRange, granularity: NSSelectionGranularity) -> NSRange {
+        guard let press, press.isOutdated, let window else { return super.selectionRange(forProposedRange: proposed, granularity: granularity) }
+        // Other events, such as those for scrolling at the edge, have no place.
+        let event = NSApp.currentEvent.flatMap { [.leftMouseDown, .leftMouseDragged, .leftMouseUp].contains($0.type) ? $0 : nil }
+        let mouse = characterIndexForInsertion(at: convert(event?.locationInWindow ?? window.mouseLocationOutsideOfEventStream, from: nil))
+        let range = min(press.position, mouse)..<max(press.position, mouse)
+        return super.selectionRange(forProposedRange: NSRange(range), granularity: granularity)
+    }
+
+    // MARK: Checkboxes
 
     override func mouseMoved(with event: NSEvent) {
         switch tableEdge(at: convert(event.locationInWindow, from: nil))?.kind {
@@ -104,12 +135,16 @@ extension EditorTextView {
             }
             next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp])
         }
-        if abs(distance) >= 1 { resize(edge, by: distance) }
+        if abs(distance) >= 1 { resize(edge, at: press?.position, by: distance) }
     }
 
-    func resize(_ edge: TableEdge, by distance: CGFloat) {
-        session.perform(.select(edge.position..<edge.position))
-        guard let cells = session.selectedCells, let table = session.document.table(at: cells.block) else { return }
+    /// `position` is where the start of the cell before the edge is by now.
+    func resize(_ edge: TableEdge, at position: Int? = nil, by distance: CGFloat) {
+        let position = position ?? edge.position
+        // The table, or its column, can be gone by now.
+        guard case .cell(let block, let row, edge.column, _) = session.document.paragraph(at: position).location,
+              let table = session.document.table(at: block), edge.kind == .row || edge.column < table.columnCount - 1 else { return }
+        session.perform(.select(position..<position))
         switch edge.kind {
         case .column:
             var widths = table.columnWidths
@@ -120,7 +155,7 @@ extension EditorTextView {
             widths[edge.column + 1] = total - widths[edge.column]
             session.perform(.setTableColumnWidths(widths))
         case .row:
-            let format = table.rows[edge.row][edge.column].format
+            let format = table.rows[row][edge.column].format
             let content = edge.cell.height + distance - 2 * (format.padding + format.borderWidth)
             session.perform(.setTableRowHeight(max(content, 0)))
         }

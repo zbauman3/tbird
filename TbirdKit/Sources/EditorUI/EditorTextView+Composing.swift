@@ -68,8 +68,8 @@ extension EditorTextView {
             if composition?.isSpeech == true { unmarkText() }
             return
         }
-        // Someone may be typing an accent.
-        guard composition == nil || composition?.isSpeech == true else { return }
+        // Someone may be typing an accent, or selecting text with the mouse.
+        guard composition == nil || composition?.isSpeech == true, press == nil else { return }
         let selection = session.selection, range = max(selection.lowerBound - replaced, 0)..<selection.upperBound
         if composition?.range != range { showSpeech(nil) }
         let isFirst = composition == nil
