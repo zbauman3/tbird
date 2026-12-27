@@ -126,6 +126,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             scrollView.magnification = saved
             fitTextToWindow()
         }
+        // Until all text has a layout, nobody knows how tall it is, and scrolling would stop too early.
+        if let container = textView.textContainer { textView.layoutManager?.ensureLayout(for: container) }
     }
 
     // MARK: Commands
@@ -169,17 +171,21 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             changes = new.changes(since: shown).map { (shown.range(of: $0.old), $0.new) }
         }
         let isFirst = shown == nil
+        // Text that comes and goes above what someone is reading would move it away.
+        var place = isFirst || restored != nil ? nil : textView.readingPlace
 
         textView.isApplyingChange = true
         storage.beginEditing()
         // From the end, so that earlier ranges stay right.
         for change in changes.reversed() {
-            guard let part = storage.update(NSRange(change.text), to: render(change.part, of: new, replacing: change.text, in: storage)) else { continue }
+            guard let part = storage.update(NSRange(change.text), to: render(change.part, of: new, replacing: change.text, in: storage), keeping: &place) else { continue }
             changed.append(NSRange(location: new.range(of: change.part).lowerBound + part.location, length: part.length))
         }
         storage.endEditing()
         textView.isApplyingChange = false
         shown = new
+        // First of all, because a change at the cursor scrolls there.
+        if let place { textView.keep(place) }
         showSelection()
         // The text view moves its own selection along with the text, so `showSelection` sees nothing to scroll to.
         if !isFirst, restored == nil, !changed.isEmpty, session.changedAtSelection { textView.scrollRangeToVisible(textView.selectedRange()) }
@@ -248,8 +254,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 private extension NSTextStorage {
     /// Changes a range to match new text while touching as few characters as possible, so that
     /// layout, scrolling, and spelling marks elsewhere are left alone. Returns where characters of the
-    /// new text differ, or `nil` if only their looks did.
-    func update(_ range: NSRange, to new: NSAttributedString) -> NSRange? {
+    /// new text differ, or `nil` if only their looks did. A place stays at the same text, or in about the same part of
+    /// text that is replaced.
+    func update(_ range: NSRange, to new: NSAttributedString, keeping place: inout ReadingPlace?) -> NSRange? {
         let current = mutableString.substring(with: range), isChanged = !(current as NSString).isEqual(to: new.string)
         var changed = NSRange(location: 0, length: 0)
         if isChanged {
@@ -257,7 +264,13 @@ private extension NSTextStorage {
             let prefix = zip(old, text).prefix { $0 == $1 }.count
             let suffix = min(zip(old.reversed(), text.reversed()).prefix { $0 == $1 }.count, min(old.count, text.count) - prefix)
             changed = NSRange(location: prefix, length: text.count - prefix - suffix)
-            replaceCharacters(in: NSRange(location: range.location + prefix, length: old.count - prefix - suffix), with: new.attributedSubstring(from: changed))
+            let replaced = NSRange(location: range.location + prefix, length: old.count - prefix - suffix)
+            replaceCharacters(in: replaced, with: new.attributedSubstring(from: changed))
+            if let position = place?.position, position > replaced.location {
+                place?.position = position >= NSMaxRange(replaced)
+                    ? position + changed.length - replaced.length
+                    : replaced.location + (position - replaced.location) * changed.length / replaced.length
+            }
         }
         new.enumerateAttributes(in: NSRange(location: 0, length: new.length)) { attributes, part, _ in
             let target = NSRange(location: range.location + part.location, length: part.length)

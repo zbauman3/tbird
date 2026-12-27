@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0039: The text is laid out from start to end
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** The text system can skip ahead and lay out only what is on screen ("non-contiguous layout"). tbird used that so that long documents open quickly. But then the height of a document is a guess, up to 20% off, and scrolling stopped at a bottom that was not there. Worse, some characters take more shapes than expected, such as the "ﬁ" in text from PDFs and many Indic letters. Random changes to documents with those and emoji made the system crash while drawing, or never finish.
+
+**Decision:** Lay the text out from start to end, all of it before a window shows up. When something above changes, `EditorTextView+Reading.swift` keeps the first line on screen where it is.
+
+**Consequences:** A document of 60,000 words opens in 0.4 seconds instead of 0.2, and formatting all of it takes 0.13 seconds instead of 0.05. Typing is faster than before. Making a narrow window narrower lays out everything above again, which can stutter near the end of such a document. If that matters some day, change how much is laid out at once, not this.
+
 ## ADR-0038: A spoken phrase is done completely or not at all
 
 - **Date:** 2026-12-26

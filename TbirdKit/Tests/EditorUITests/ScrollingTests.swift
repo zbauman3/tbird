@@ -78,6 +78,50 @@ import Testing
         #expect(clip.bounds.origin == place)
     }
 
+    /// The line at the top of the window, below the bar.
+    private func topLine() -> String {
+        let point = NSPoint(x: clip.bounds.midX, y: clip.bounds.minY + clip.contentInsets.top + 20)
+        let text = view.string as NSString
+        return text.substring(with: text.paragraphRange(for: NSRange(location: view.characterIndexForInsertion(at: point), length: 0)))
+    }
+
+    /// Longer text, larger text, and a narrower window all push down what comes after.
+    @Test func changesAboveLeaveTheTextInPlace() {
+        let words = String(repeating: " and some more words that wrap around the line", count: 5)
+        func lines(_ range: Range<Int>, _ rest: String) -> [Block] { range.map { .paragraph(Paragraph("Line \($0)" + rest)) } }
+        session.perform(.replaceBlocks([BlockReplacement(0..<100, with: lines(0..<100, words))]))
+        view.textContainer.map { view.layoutManager?.ensureLayout(for: $0) }
+        view.scroll(NSPoint(x: 0, y: view.frame.height * 0.7))
+        let line = topLine()
+        #expect(line.hasPrefix("Line 6") || line.hasPrefix("Line 7"))
+
+        session.perform(.replaceBlocks([BlockReplacement(5..<10, with: lines(5..<10, words + words))]))
+        #expect(topLine() == line)
+        session.perform(.replaceBlocks([BlockReplacement(20..<30, with: [])]))
+        #expect(topLine() == line)
+        session.perform(.selectAll)
+        session.perform(.formatText(.fontSize(22)))
+        #expect(topLine() == line)
+        window.setContentSize(NSSize(width: 700, height: 500))
+        window.layoutIfNeeded()
+        #expect(topLine() == line)
+    }
+
+    /// The system can guess the height of text that was never on screen. Scrolling then stops at a bottom that is not there.
+    @Test func theWholeHeightIsKnownFromTheStart() throws {
+        let text = (0..<300).map { String(repeating: "Some words that wrap around the line. ", count: $0 % 7) }.joined(separator: "\n")
+        let content = DocumentViewController(session: EditorSession(document: RichDocument(text: text)))
+        let window = NSWindow(contentViewController: content), view = content.editor.textView
+        window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: 900, height: 700))
+        window.orderBack(nil)
+        defer { window.close() }
+        let height = view.frame.height
+        view.layoutManager?.ensureLayout(for: try #require(view.textContainer))
+        view.sizeToFit()
+        #expect(abs(view.frame.height - height) < 2)
+    }
+
     /// Text is laid out as it comes on screen. That once moved the view back in the middle of scrolling, or never ended.
     @Test(arguments: [0.75, 0.9, 1, 1.1, 1.25, 1.75])
     func scrollingDownNeverStopsOrGoesBack(zoom: Double) async throws {

@@ -20,7 +20,9 @@ final class EditorTextView: NSTextView {
         self.clipboardFormats = clipboardFormats
         let storage = NSTextStorage()
         let layoutManager = EditorLayoutManager()
-        layoutManager.allowsNonContiguousLayout = true
+        // With layout that skips ahead, the system only guesses how tall the text is, so scrolling stops at a bottom that
+        // is not there. Characters that take more shapes than expected, such as "ﬁ", even make it crash or never finish.
+        layoutManager.allowsNonContiguousLayout = false
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
         storage.addLayoutManager(layoutManager)
@@ -63,9 +65,12 @@ final class EditorTextView: NSTextView {
         // When zoomed, the width of the same window can differ in its last digit each time. Taken for a new width,
         // that would lay out the whole text again and move the view, over and over.
         if abs(newSize.width - frame.width) < 0.01 { newSize.width = frame.width }
+        // Lines wrap in other places in a narrower window, above what someone is reading, too.
+        let place = newSize.width == frame.width ? nil : readingPlace
         let inset = max(24, (newSize.width - WritingArea.maximumTextWidth) / 2)
         if abs(inset - textContainerInset.width) > 0.01 { textContainerInset = NSSize(width: inset, height: 24) }
         super.setFrameSize(newSize)
+        if let place { keep(place) }
     }
 
     override func drawBackground(in rect: NSRect) {
