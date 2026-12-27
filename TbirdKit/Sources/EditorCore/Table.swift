@@ -81,7 +81,8 @@ public struct Table: Codable, Hashable, Sendable {
         guard widths.count == columnCount, widths.allSatisfy({ $0.isFinite }) else { return }
         let safe = widths.map { max($0, Self.minimumColumnWidth) }
         let total = safe.reduce(0, +)
-        columnWidths = safe.map { $0 / total }
+        // Dividing again would change them a little each time a file is opened.
+        columnWidths = abs(total - 1) < 1e-9 ? safe : safe.map { $0 / total }
     }
 
     mutating func setRowHeight(_ height: Double, row: Int) {
