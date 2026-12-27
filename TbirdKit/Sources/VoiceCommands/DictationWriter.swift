@@ -10,8 +10,8 @@ final class DictationWriter {
 
     init(editor: EditorSession) { self.editor = editor }
 
-    /// How the text would look at the cursor. Changes nothing.
-    func preview(_ text: SpokenText) -> String { place(text, in: context).text }
+    /// How the text would look at the cursor, and how many characters before the cursor it would replace. Changes nothing.
+    func preview(_ text: SpokenText) -> (text: String, replaced: Int) { place(text, in: context) }
 
     /// The document as it would be with the text in it. Changes nothing.
     func document(with text: SpokenText) -> RichDocument {

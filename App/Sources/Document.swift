@@ -50,7 +50,7 @@ final class Document: NSDocument {
         }
         voice.moveLine = { [weak editor = content.editor] in editor?.moveLine($0) ?? false }
         voice.showUnfinishedText = { [weak self, weak editor = content.editor] in
-            editor?.showSpeech($0)
+            editor?.showSpeech($0, replacing: $1)
             self?.noteUnfinishedText()
         }
         voice.recognitionChanged = { [speech] mode, isSpoken in speech.change(to: mode == .command ? .commands : .text, isSpoken: isSpoken) }

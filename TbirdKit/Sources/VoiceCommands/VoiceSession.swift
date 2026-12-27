@@ -131,8 +131,9 @@ public final class VoiceSession {
     /// Moves the cursor up or down by a line, as the arrow keys do. Returns whether it moved.
     @ObservationIgnored public var moveLine: (Direction) -> Bool = { _ in false }
 
-    /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`.
-    @ObservationIgnored public var showUnfinishedText: (String?) -> Void = { _ in }
+    /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`. `replaced` is how many
+    /// characters before the cursor they are going to replace, such as the space before a comma.
+    @ObservationIgnored public var showUnfinishedText: (_ text: String?, _ replaced: Int) -> Void = { _, _ in }
     /// Called when `recognition` may have changed, and with whether a phrase asked for it.
     @ObservationIgnored public var recognitionChanged: (_ recognition: VoiceMode, _ isSpoken: Bool) -> Void = { _, _ in }
 
@@ -294,7 +295,8 @@ public final class VoiceSession {
     private func show(unfinished words: String) {
         guard !isPaused, unfinishedWords ?? "" != words else { return }
         unfinishedWords = words.isEmpty ? nil : words
-        showUnfinishedText(unfinishedText.map { writer.preview(reader.marks.text(from: $0)) })
+        let preview = unfinishedText.map { writer.preview(reader.marks.text(from: $0)) }
+        showUnfinishedText(preview?.text, preview?.replaced ?? 0)
     }
 
     /// Words that are only on screen so far, and are going to be text.

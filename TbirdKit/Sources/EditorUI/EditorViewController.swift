@@ -35,8 +35,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     }
 
     /// Shows words at the cursor while they are being spoken, or takes them away with `nil`. The
-    /// document does not change.
-    public func showSpeech(_ text: String?) { textView.showSpeech(text) }
+    /// document does not change. `replaced` is how many characters before the cursor they stand in for, such as the
+    /// space before a comma.
+    public func showSpeech(_ text: String?, replacing replaced: Int = 0) { textView.showSpeech(text, replacing: replaced) }
 
     // The clipboard, for controls outside the text view, which select whole words. Each returns `false` if there is nothing to do.
 

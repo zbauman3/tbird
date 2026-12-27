@@ -343,7 +343,7 @@ private struct BrokenModel: DecisionModel {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
         var shown: [String?] = []
-        voice.showUnfinishedText = { shown.append($0) }
+        voice.showUnfinishedText = { text, _ in shown.append(text) }
         voice.startListening()
         for words in ["six", "six seven"] { send?.yield(.unfinished(words)) }
         send?.yield(.phrase("Six seven."))
@@ -357,6 +357,28 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five. Six seven.")
         voice.stopListening()
         #expect(voice.unfinishedWords == nil)
+    }
+
+    /// A mark can take the place of the space or the period before it, and the screen has to show that, too.
+    @Test func unfinishedMarksLookLikeFinishedOnes() async throws {
+        var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
+        let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
+        var shown = ""
+        voice.showUnfinishedText = { [editor] text, replaced in
+            shown = text.map { String(editor.document.text.dropLast(replaced)) + $0 } ?? editor.document.text
+        }
+        voice.startListening()
+        for words in ["six seven.", "comma", "eight nine", "question mark", "new line", "ten"] {
+            send?.yield(.unfinished(words))
+            for _ in 0..<200 where voice.unfinishedWords != words { try await Task.sleep(for: .milliseconds(10)) }
+            let expected = shown
+            #expect(voice.documentOnScreen.text == expected)
+            send?.yield(.phrase(words))
+            for _ in 0..<200 where editor.document.text != expected { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(editor.document.text == expected)
+        }
+        #expect(editor.document.text == "One two. Three four five. Six seven, eight nine?\nTen")
+        voice.stopListening()
     }
 
     @Test func deletedWordsLeaveOneSpaceAndCanBeSaidAgain() async {
@@ -453,7 +475,7 @@ private struct BrokenModel: DecisionModel {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
         var shown: [String] = []
-        voice.showUnfinishedText = { if let text = $0 { shown.append(text) } }
+        voice.showUnfinishedText = { text, _ in if let text { shown.append(text) } }
         voice.mode = mode
         voice.pause()
         #expect(!voice.isPaused, "It is not listening yet")

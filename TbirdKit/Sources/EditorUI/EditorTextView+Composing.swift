@@ -61,20 +61,30 @@ extension EditorTextView {
     }
 
     /// Shows words at the cursor while they are being spoken. They are not part of the document, so
-    /// they are not saved or undone. `nil` takes them away.
-    func showSpeech(_ text: String?) {
+    /// they are not saved or undone. `nil` takes them away. `replaced` is how many characters before the
+    /// cursor are hidden meanwhile, because the words are going to replace them.
+    func showSpeech(_ text: String?, replacing replaced: Int = 0) {
         guard let text, !text.isEmpty else {
             if composition?.isSpeech == true { unmarkText() }
             return
         }
         // Someone may be typing an accent.
         guard composition == nil || composition?.isSpeech == true else { return }
-        let look = composition?.look ?? typingAttributes
-        composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, look: look, isSpeech: true)
+        let selection = session.selection, range = max(selection.lowerBound - replaced, 0)..<selection.upperBound
+        if composition?.range != range { showSpeech(nil) }
+        let isFirst = composition == nil
+        if isFirst {
+            // What the words stand in for stays in the document.
+            let hidden = range == selection ? "" : (string as NSString).substring(with: NSRange(range))
+            composition = Composition(range: range, text: hidden, isSuggestion: true, look: typingAttributes, isSpeech: true)
+        }
+        guard let look = composition?.look else { return }
         // The system adds a yellow background while the window is not in front. Speech goes on there too.
         if usualMarkedTextAttributes == nil { usualMarkedTextAttributes = .some(markedTextAttributes) }
         markedTextAttributes = [.foregroundColor: NSColor.secondaryLabelColor]
-        mark(text, NSRange(location: (text as NSString).length, length: 0), replacing: NSRange(location: NSNotFound, length: 0))
+        mark(
+            text, NSRange(location: (text as NSString).length, length: 0),
+            replacing: isFirst && range != selection ? NSRange(range) : NSRange(location: NSNotFound, length: 0))
         // The system uses the color and the underline of normal composing, whatever the text has.
         textStorage?.setAttributes(look.merging([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0]) { $1 }, range: markedRange())
         keepLook([:])

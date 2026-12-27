@@ -103,6 +103,29 @@ struct SpokenTextTests {
         #expect(session.selection == 5..<8, "The selection comes back")
     }
 
+    /// A spoken comma takes the place of a period before it, but only once it is finished.
+    @Test func standsInForTextBeforeTheCursor() {
+        session.perform(.insertText("."))
+        controller.showSpeech(" com")
+        #expect(view.string == "Dear Sam. com")
+        controller.showSpeech(",", replacing: 1)
+        #expect(view.string == "Dear Sam,")
+        controller.showSpeech(", how are", replacing: 1)
+        #expect(view.string == "Dear Sam, how are")
+        #expect(session.document.text == "Dear Sam.")
+        controller.showSpeech(" how are")
+        #expect(view.string == "Dear Sam. how are")
+        controller.showSpeech(",", replacing: 1)
+        controller.showSpeech(nil)
+        #expect(view.string == "Dear Sam.")
+        #expect(session.document.text == "Dear Sam." && session.selection == 9..<9)
+        controller.showSpeech(",", replacing: 1)
+        view.insertText("x", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(session.document.text == "Dear Sam.x" && view.string == "Dear Sam.x")
+        session.perform(.undo)
+        #expect(session.document.text == "Dear Sam", "Unfinished words are no step of their own")
+    }
+
     @Test func typingAndKeysWorkOnTheDocument() {
         controller.showSpeech(" how are")
         view.insertText("!", replacementRange: NSRange(location: NSNotFound, length: 0))
