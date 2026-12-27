@@ -31,6 +31,8 @@ final class Document: NSDocument {
     private var importedName: String?
     /// Words in the file that the recognizer had not finished yet when it was saved.
     private var savedUnfinishedText: String?
+    /// How often unfinished words counted as a change since then.
+    private var unfinishedChanges = 0
 
     override class var autosavesInPlace: Bool { true }
 
@@ -49,8 +51,7 @@ final class Document: NSDocument {
         voice.moveLine = { [weak editor = content.editor] in editor?.moveLine($0) ?? false }
         voice.showUnfinishedText = { [weak self, weak editor = content.editor] in
             editor?.showSpeech($0)
-            // The file holds what is on screen. So when words appear or change, there is something to save.
-            if let self, self.voice.unfinishedText != self.savedUnfinishedText { self.updateChangeCount(.changeDone) }
+            self?.noteUnfinishedText()
         }
         voice.recognitionChanged = { [speech] mode, isSpoken in speech.change(to: mode == .command ? .commands : .text, isSpoken: isSpoken) }
         voice.heardSpeech = { UserActivity.shared.declare() }
@@ -71,6 +72,18 @@ final class Document: NSDocument {
             window.cascadeTopLeft(from: front.cascadeTopLeft(from: .zero))
         }
         addWindowController(NSWindowController(window: window))
+    }
+
+    /// The file holds what is on screen. So when words appear or change, there is something to save. Once they
+    /// are what the file has, there is not, such as after a command, which never becomes text.
+    private func noteUnfinishedText() {
+        if voice.unfinishedText == savedUnfinishedText {
+            for _ in 0..<unfinishedChanges { updateChangeCount(.changeUndone) }
+            unfinishedChanges = 0
+        } else {
+            updateChangeCount(.changeDone)
+            unfinishedChanges += 1
+        }
     }
 
     /// Fills a new document with imported content. Saving it makes a new `.tbird` file.
@@ -233,6 +246,7 @@ final class Document: NSDocument {
         // Quitting saves first, and tells the app later. So words that were just said have to be in the file
         // without being in the document.
         savedUnfinishedText = voice.unfinishedText
+        unfinishedChanges = 0
         return try DocumentFile.data(for: voice.documentOnScreen)
     }
 
@@ -241,6 +255,9 @@ final class Document: NSDocument {
         // AppKit calls this on the main thread because concurrent reading is off by default.
         MainActor.assumeIsolated {
             session.replaceDocument(document)
+            // After going back to an older version, nothing counts as a change anymore.
+            savedUnfinishedText = nil
+            unfinishedChanges = 0
         }
     }
 }
