@@ -220,8 +220,7 @@ public struct RichDocument: Hashable, Sendable {
     /// Replaces text in many places in one pass, each time with the look of what was there. The places
     /// are in order, and do not overlap. `selection` stays at the same place in the text.
     mutating func replace(_ replacements: [TextReplacement], keeping selection: inout Range<Int>) {
-        let all = paragraphs
-        var index = all.count - 1
+        var all = paragraphs, index = all.count - 1
         // From the end, so that what is before each range stays where it was.
         for replacement in replacements.reversed() {
             let range = replacement.range, text = replacement.text, growth: Int
@@ -236,6 +235,9 @@ public struct RichDocument: Hashable, Sendable {
                 let lines = Self.paragraphs(from: text, format: item.paragraph.format, textFormat: textFormat(at: range.lowerBound))
                 replace(range, with: text.isEmpty ? [] : lines.map { .paragraph($0) })
                 growth = length - before
+                // A table that began here can be gone, so that text before it is in another place now.
+                all = paragraphs
+                index = min(index, all.count - 1)
             }
             func move(_ position: Int) -> Int {
                 position >= range.upperBound ? position + growth : position > range.lowerBound ? range.upperBound + growth : position

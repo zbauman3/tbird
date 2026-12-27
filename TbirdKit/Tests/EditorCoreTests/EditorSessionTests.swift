@@ -680,6 +680,12 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "one two\n\n")
     }
 
+    @Test func replacingInSeveralPlacesCanRemoveATable() {
+        let s = EditorSession(document: RichDocument([.table(Table(cells: [[Cell([Paragraph("a")]), Cell([Paragraph("b")])]])), .paragraph(Paragraph("end"))]), undoManager: UndoManager())
+        s.perform(.replaceText([TextReplacement(0..<0, with: "x"), TextReplacement(0..<4, with: "")]))
+        #expect(s.document == RichDocument(text: "xend"))
+    }
+
     @Test func tableCommandsNeedATable() {
         let s = session("text")
         #expect(!s.canPerform(.insertTableRow(.after)))
