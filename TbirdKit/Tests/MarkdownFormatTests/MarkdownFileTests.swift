@@ -43,6 +43,52 @@ import Testing
         #expect(MarkdownWriter.text(for: imported.document) == sample)
     }
 
+    /// The system's reader leaves these out.
+    @Test func emptyListItemsAndTableRowsStay() {
+        let markdown = """
+        - first
+          - 
+        - [ ] 
+        1. 
+        2. second
+
+        | Day | Done |
+        | --- | --- |
+        | Monday |  |
+        |  |  |
+        |  |  |
+
+        |  |
+        | --- |
+
+        """
+        let document = MarkdownFile.document(from: markdown).document
+        #expect(document.paragraphs.prefix(5).map(\.paragraph.text) == ["first", "", "", "", "second"])
+        #expect(document.table(at: 5)?.rows.count == 4)
+        #expect(MarkdownWriter.text(for: document) == markdown)
+    }
+
+    @Test func dashesCanStillMakeAHeading() {
+        #expect(MarkdownFile.document(from: "Plan\n-\n\n```\n-\n|  |\n```").document.paragraphs.map(\.paragraph.text) == ["Plan", "-", "|  |"])
+        #expect(MarkdownFile.document(from: "Plan\n-").document.paragraphs[0].paragraph.format.style == .heading2)
+    }
+
+    @Test func listItemsCanBeHeadingsOrStartOnTheNextLine() {
+        let markdown = "1. ## Plan\n2. \\# 1\n"
+        #expect(MarkdownWriter.text(for: MarkdownFile.document(from: markdown).document) == markdown)
+        let item = MarkdownFile.document(from: "- [x]\n  done").document.paragraphs[0].paragraph
+        #expect(item.text == "done")
+        #expect(item.format.list == ListItem(.checklist, isChecked: true))
+    }
+
+    /// Links to headings are not written, so this is like any other address.
+    @Test func addressesInOtherLinksStayAsTheyAre() {
+        var link = TextFormat()
+        link.link = "#plan"
+        let document = RichDocument([.paragraph(Paragraph([Run("see http://example.com/a_b", link)]))])
+        #expect(MarkdownFile.document(from: MarkdownWriter.text(for: document)).document.text == document.text)
+    }
+
     @Test func listsWhatItCannotKeep() {
         let imported = MarkdownFile.document(from: """
         > quote

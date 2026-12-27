@@ -17,6 +17,12 @@ enum MarkdownWriter {
                 next += 1
                 // White space at the start would turn a paragraph into code.
                 piece = String(text(paragraph.runs, isBold: paragraph.format.style.textFormat.bold == true).drop(while: \.isWhitespace))
+                let isEmpty = piece.isEmpty
+                if !isEmpty, let level = paragraph.format.style == .title ? 1 : paragraph.format.style.headingLevel {
+                    piece = String(repeating: "#", count: level) + " " + escapedEnd(piece)
+                } else {
+                    piece = escapedStart(piece)
+                }
                 if let marker {
                     isInList = true
                     if !wasInList { widths = [:] }
@@ -29,15 +35,11 @@ enum MarkdownWriter {
                     widths = widths.filter { $0.key < level }
                     let indent = widths.values.reduce(0, +)
                     if case .number = marker { widths[level] = symbol.count } else { widths[level] = 2 }
-                    piece = String(repeating: " ", count: indent) + symbol + escapedStart(piece)
-                } else if piece.isEmpty {
+                    piece = String(repeating: " ", count: indent) + symbol + piece
+                } else if isEmpty {
                     // Markdown has no empty paragraphs.
                     wasInList = false
                     continue
-                } else if let level = paragraph.format.style == .title ? 1 : paragraph.format.style.headingLevel {
-                    piece = String(repeating: "#", count: level) + " " + escapedEnd(piece)
-                } else {
-                    piece = escapedStart(piece)
                 }
             case .table(let table):
                 next += table.rows.joined().reduce(0) { $0 + $1.paragraphs.count }
@@ -115,7 +117,7 @@ enum MarkdownWriter {
         guard let look = looks.first else {
             let text = runs.map(\.text).joined()
             // In the text of a link, an address is nothing special.
-            return runs.first?.format.link == nil ? escapedAroundAddresses(text) : escaped(text)
+            return runs.first.flatMap { Look.link.marks(for: $0.format) } == nil ? escapedAroundAddresses(text) : escaped(text)
         }
         let others = Array(looks.dropFirst())
         var result = "", start = runs.startIndex
