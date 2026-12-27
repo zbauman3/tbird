@@ -83,7 +83,12 @@ public final class AppleTranscriber: Transcriber {
         // Loading a recognizer takes a moment, so there is always a new one ready for each style. Otherwise
         // the first words would pile up, and separate commands would run together.
         @Sendable func prepare(_ style: Style) -> Task<Recognizer, any Error> {
-            Task { try await Recognizer(style: style, settings: settings, phrases: phrases) }
+            Task {
+                try await Recognizer(style: style, settings: settings, phrases: phrases) { [self] in
+                    // Another one takes over with the next bit of sound. Until then, text must not arrive as a command.
+                    self.style == style
+                }
+            }
         }
         var ready = [Style.text: prepare(.text), .commands: prepare(.commands)]
         var recognizer: Recognizer?

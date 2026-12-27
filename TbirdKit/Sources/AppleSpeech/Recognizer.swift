@@ -13,7 +13,11 @@ final class Recognizer: @unchecked Sendable {
     private let results: Task<Void, any Error>
     private let progress: Progress
 
-    init(style: AppleTranscriber.Style, settings: AppleTranscriber.Settings, phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation) async throws {
+    /// It stops delivering as soon as `isWanted` says so.
+    init(
+        style: AppleTranscriber.Style, settings: AppleTranscriber.Settings, phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation,
+        isWanted: @escaping @Sendable () -> Bool
+    ) async throws {
         self.style = style
         guard let locale = await Self.locale(DictationTranscriber.supportedLocale) else { throw AppleTranscriber.Problem.languageNotSupported }
         let transcriber = DictationTranscriber(
@@ -35,7 +39,7 @@ final class Recognizer: @unchecked Sendable {
         self.progress = progress
         results = Task {
             do {
-                try await Self.deliver(heard, to: phrases, in: style, settings, analyzer, progress)
+                try await Self.deliver(heard, in: style, settings, analyzer, progress) { if isWanted() { phrases.yield($0) } }
             } catch {
                 if !Task.isCancelled { phrases.finish(throwing: error) }
                 throw error
@@ -142,8 +146,8 @@ final class Recognizer: @unchecked Sendable {
     }
 
     private static func deliver(
-        _ heard: AsyncThrowingStream<Heard, any Error>, to phrases: AsyncThrowingStream<SpokenWords, any Error>.Continuation,
-        in style: AppleTranscriber.Style, _ settings: AppleTranscriber.Settings, _ analyzer: SpeechAnalyzer, _ progress: Progress
+        _ heard: AsyncThrowingStream<Heard, any Error>, in style: AppleTranscriber.Style, _ settings: AppleTranscriber.Settings,
+        _ analyzer: SpeechAnalyzer, _ progress: Progress, to receive: (SpokenWords) -> Void
     ) async throws {
         let quickPhrases = QuickPhrases(settings.quickPhrases)
         let handovers = QuickPhrases(settings.handovers[style] ?? [], notAfter: style == .text ? settings.wordsBeforeNames : [])
@@ -205,11 +209,11 @@ final class Recognizer: @unchecked Sendable {
                 guard !Task.isCancelled else { continue }
                 if isExtra {
                     let ending = clean(item.text)
-                    if !ending.isEmpty { phrases.yield(.ending(ending)) }
+                    if !ending.isEmpty { receive(.ending(ending)) }
                 } else if found.isEmpty {
-                    phrases.yield(.unfinished(""))
+                    receive(.unfinished(""))
                 }
-                for phrase in found { phrases.yield(.phrase(phrase)) }
+                for phrase in found { receive(.phrase(phrase)) }
                 // Last, because another recognizer can take over right after this.
                 progress.state.withLock { state in
                     state.lastWordEnd = isCut ? phraseEnd ?? item.lastWordEnd : item.lastWordEnd
@@ -219,7 +223,7 @@ final class Recognizer: @unchecked Sendable {
                 if isCut { return }
             } else if item.text != latest {
                 latest = item.text
-                if !Task.isCancelled { phrases.yield(.unfinished(clean(item.text))) }
+                if !Task.isCancelled { receive(.unfinished(clean(item.text))) }
                 ending?.cancel()
                 progress.state.withLock { $0.unfinished = item }
                 if handovers.isIn(item.text) {
