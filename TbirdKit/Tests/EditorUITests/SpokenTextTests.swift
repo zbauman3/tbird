@@ -140,6 +140,25 @@ struct SpokenTextTests {
         #expect(view.string == "Dear Sa!")
     }
 
+    /// Other apps and the find bar change what they see, with the spoken words in it.
+    @Test func changesFromElsewhereAreKept() {
+        func change(_ range: Range<Int>, to text: String) { _ = view.shouldChangeText(inRanges: [NSValue(range: NSRange(range))], replacementStrings: [text]) }
+        controller.showSpeech(" how are")
+        change(16..<16, to: "!")
+        #expect(view.string == "Dear Sam!" && session.document.text == "Dear Sam!")
+        session.perform(.select(4..<4))
+        controller.showSpeech(" old")
+        change(9..<12, to: "Ann")
+        #expect(session.document.text == "Dear Ann!", "After the words")
+        controller.showSpeech(" old")
+        change(0..<4, to: "Hi")
+        #expect(session.document.text == "Hi Ann!", "Before the words")
+        session.perform(.select(3..<6))
+        controller.showSpeech("Annabel")
+        _ = view.shouldChangeText(inRanges: [NSValue(range: NSRange(0..<2)), NSValue(range: NSRange(4..<6))], replacementStrings: ["Hello", "x"])
+        #expect(session.document.text == "Hello Ann!" && view.string == "Hello Ann!", "Not in the words")
+    }
+
     @Test func anAccentIsNotInterrupted() {
         view.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
         controller.showSpeech(" how are")

@@ -147,6 +147,22 @@ extension EditorTextView {
         if deadline == .command || composition.isSuggestion { unmarkText() }
     }
 
+    /// Where some changes to the text on screen belong once the unfinished text is finished or gone. What only
+    /// changes words that go away is left out.
+    func withoutUnfinishedText(_ replacements: [TextReplacement]) -> [TextReplacement] {
+        guard let composition, composition.isSuggestion else { return replacements }
+        let shown = markedRange()
+        let left = composition.isSpeech ? composition.range.count : (composition.text as NSString).length
+        func position(_ onScreen: Int) -> Int {
+            if onScreen <= shown.location { return onScreen }
+            return onScreen >= NSMaxRange(shown) ? onScreen - shown.length + left : shown.location + left
+        }
+        return replacements.compactMap {
+            let range = position($0.range.lowerBound)..<position($0.range.upperBound)
+            return range.isEmpty && !$0.range.isEmpty ? nil : TextReplacement(range, with: $0.text)
+        }
+    }
+
     func finishComposing(with text: String) {
         let range = composition?.range ?? session.selection
         // The system inserts the unfinished text from inside this call. Let it, so that it stops

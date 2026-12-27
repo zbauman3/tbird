@@ -110,13 +110,12 @@ final class EditorTextView: NSTextView {
     override func shouldChangeText(inRanges affectedRanges: [NSValue], replacementStrings: [String]?) -> Bool {
         if isMarking || isUnmarking { return true }
         guard !isApplyingChange, let replacementStrings else { return false }
+        var replacements = zip(affectedRanges.map(\.rangeValue), replacementStrings).map { TextReplacement($0.location..<NSMaxRange($0), with: $1) }
         if isComposing {
-            // From a menu. If the unfinished text goes away, the places mean nothing.
-            let goesAway = composition?.isSuggestion == true
+            // From a menu or another app, which only know what is on screen.
+            replacements = withoutUnfinishedText(replacements)
             finishInput(for: .command)
-            guard !goesAway else { return false }
         }
-        let replacements = zip(affectedRanges.map(\.rangeValue), replacementStrings).map { TextReplacement($0.location..<NSMaxRange($0), with: $1) }
         // The find bar replaces every match at once.
         guard let only = replacements.first, replacements.count == 1, only.range == session.selection else {
             session.perform(.replaceText(replacements))
