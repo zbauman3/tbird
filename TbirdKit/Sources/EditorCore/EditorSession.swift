@@ -313,17 +313,17 @@ public final class EditorSession {
 
     private func insertParagraph() {
         let item = firstParagraph
-        if selection == 0..<0, item.location.isInTable {
-            // Nobody can put the cursor above a table that starts the document, so this makes room there.
-            commit(named: "Typing") { document, _ in document.insertParagraph(atBlock: 0) }
-            return
-        }
         var format = item.paragraph.format
         // Return on an empty list item leaves the list, one level at a time.
         if selection.isEmpty, item.length == 0, format.list != nil {
             formatParagraphs(named: "Typing") {
                 if $0.indent > 0 { $0.indent -= 1 } else { $0.list = nil }
             }
+            return
+        }
+        if selection == 0..<0, item.location.isInTable {
+            // Nobody can put the cursor above a table that starts the document, so this makes room there.
+            commit(named: "Typing") { document, _ in document.insertParagraph(atBlock: 0) }
             return
         }
         var next = format

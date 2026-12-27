@@ -598,6 +598,16 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.document.text == "befer")
     }
 
+    @Test func returnLeavesAListAlsoAtTheStartOfTheFirstTable() {
+        let s = session("")
+        s.perform(.insertTable(rows: 1, columns: 1))
+        s.perform(.toggleList(.bulleted))
+        let blocks = s.document.blocks.count
+        s.perform(.insertParagraph)
+        #expect(s.document.blocks.count == blocks)
+        #expect(s.document.paragraphs[0].paragraph.format.list == nil)
+    }
+
     @Test func aTableThatStartsTheDocumentIsLikeAnyOther() {
         let s = session("")
         s.perform(.insertTable(rows: 2, columns: 2))
