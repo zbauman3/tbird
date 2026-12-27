@@ -103,8 +103,14 @@ final class EditorTextView: NSTextView {
     // MARK: Editing
 
     override func shouldChangeText(inRanges affectedRanges: [NSValue], replacementStrings: [String]?) -> Bool {
-        if isComposing { return true }
+        if isMarking || isUnmarking { return true }
         guard !isApplyingChange, let replacementStrings else { return false }
+        if isComposing {
+            // From a menu. If the unfinished text goes away, the places mean nothing.
+            let goesAway = composition?.isSuggestion == true
+            finishInput(for: .command)
+            guard !goesAway else { return false }
+        }
         let replacements = zip(affectedRanges.map(\.rangeValue), replacementStrings).map { TextReplacement($0.location..<NSMaxRange($0), with: $1) }
         // The find bar replaces every match at once.
         guard let only = replacements.first, replacements.count == 1, only.range == session.selection else {
@@ -216,7 +222,8 @@ final class EditorTextView: NSTextView {
     var composition: Composition?
     /// How the system draws unfinished text, kept while speech has its own look.
     var usualMarkedTextAttributes: [NSAttributedString.Key: Any]??
-    var isUnmarking = false
+    /// The system is changing the unfinished text itself.
+    var isMarking = false, isUnmarking = false
     /// EditorTextView+Spelling
     var isTypingText = false
     var spellingCheck: Task<Void, Never>?

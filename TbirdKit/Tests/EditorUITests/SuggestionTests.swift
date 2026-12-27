@@ -135,3 +135,25 @@ private final class Typist {
     #expect(typist.text == "")
     #expect(typist.view.string == "")
 }
+
+/// A key can arrive before the system ends unfinished text by itself.
+@MainActor
+@Test(arguments: [("deleteWordBackward:", "Thank you very "), ("deleteToBeginningOfLine:", ""), ("transpose:", "Thank you very um"), ("moveLeft:", "Thank you very mu")])
+func keysWorkOnWhatWasTypedDuringASuggestion(key: String, text: String) throws {
+    let typist = try Typist("Thank you very m")
+    typist.show("much", typed: 2, from: 15)
+    typist.view.doCommand(by: Selector(key))
+    #expect(typist.text == text)
+    #expect(typist.view.string == text)
+    #expect(!typist.view.isComposing)
+    #expect(typist.view.selectedRange() == NSRange(typist.session.selection))
+}
+
+@MainActor
+@Test func aMenuCommandDuringASuggestionLeavesTheTextAsItIsInTheDocument() throws {
+    let typist = try Typist("Thank you very m")
+    typist.show("much", typed: 2, from: 15)
+    typist.view.uppercaseWord(nil)
+    #expect(typist.view.string == typist.text)
+    #expect(!typist.view.isComposing)
+}

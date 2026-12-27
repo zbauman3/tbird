@@ -50,8 +50,7 @@ extension EditorTextView {
             }
         }
         composition = current
-        isComposing = true
-        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        mark(string, selectedRange, replacing: replacementRange)
         if hasMarkedText() {
             keepLook(current.look.filter { [.font, .baselineOffset].contains($0.key) })
         } else {
@@ -72,15 +71,21 @@ extension EditorTextView {
         guard composition == nil || composition?.isSpeech == true else { return }
         let look = composition?.look ?? typingAttributes
         composition = Composition(range: composition?.range ?? session.selection, isSuggestion: true, look: look, isSpeech: true)
-        isComposing = true
         // The system adds a yellow background while the window is not in front. Speech goes on there too.
         if usualMarkedTextAttributes == nil { usualMarkedTextAttributes = .some(markedTextAttributes) }
         markedTextAttributes = [.foregroundColor: NSColor.secondaryLabelColor]
-        super.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
+        mark(text, NSRange(location: (text as NSString).length, length: 0), replacing: NSRange(location: NSNotFound, length: 0))
         // The system uses the color and the underline of normal composing, whatever the text has.
         textStorage?.setAttributes(look.merging([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0]) { $1 }, range: markedRange())
         keepLook([:])
         scrollRangeToVisible(selectedRange())
+    }
+
+    private func mark(_ text: Any, _ selected: NSRange, replacing range: NSRange) {
+        isComposing = true
+        isMarking = true
+        defer { isMarking = false }
+        super.setMarkedText(text, selectedRange: selected, replacementRange: range)
     }
 
     /// The system can give unfinished text the look of the previous unfinished text, from anywhere in the
@@ -99,9 +104,10 @@ extension EditorTextView {
         storage.endEditing()
     }
 
-    /// Keys such as the arrows act on the document, and not on words that are not in it.
+    /// Keys such as the arrows act on the document. So letters that were typed go into it first, and words
+    /// that nobody typed go away.
     override func doCommand(by selector: Selector) {
-        showSpeech(nil)
+        finishInput(for: .command)
         super.doCommand(by: selector)
     }
 
