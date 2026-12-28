@@ -107,6 +107,31 @@ import Testing
         #expect(topLine() == line)
     }
 
+    /// Such as when the edge of the window was dragged, or it went into full screen.
+    @Test(arguments: [0, 900] as [CGFloat])
+    func theEndOfResizingDoesNotScroll(distance: CGFloat) {
+        let text = (0..<200).map { "Paragraph \($0). Some words that go on for a while." }.joined(separator: "\n")
+        let content = DocumentViewController(session: EditorSession(document: RichDocument(text: text)))
+        let window = NSWindow(contentViewController: content), scrollView = content.editor.view as! NSScrollView, view = content.editor.textView
+        window.isReleasedWhenClosed = false
+        window.styleMask.insert(.fullSizeContentView)
+        window.setContentSize(NSSize(width: 1120, height: 600))
+        window.orderBack(nil)
+        defer { window.close() }
+        window.layoutIfNeeded()
+        let clip = scrollView.contentView
+        let start = distance - clip.contentInsets.top
+        clip.scroll(to: NSPoint(x: 0, y: start))
+        #expect(clip.bounds.minY == start)
+        for size in [NSSize(width: 1600, height: 900), NSSize(width: 1120, height: 600)] {
+            view.viewWillStartLiveResize()
+            window.setContentSize(size)
+            window.layoutIfNeeded()
+            view.viewDidEndLiveResize()
+            #expect(abs(clip.bounds.minY - start) < 1)
+        }
+    }
+
     /// The system can guess the height of text that was never on screen. Scrolling then stops at a bottom that is not there.
     @Test func theWholeHeightIsKnownFromTheStart() throws {
         let text = (0..<300).map { String(repeating: "Some words that wrap around the line. ", count: $0 % 7) }.joined(separator: "\n")

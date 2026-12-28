@@ -73,6 +73,17 @@ final class EditorTextView: NSTextView {
         if let place { keep(place) }
     }
 
+    /// The system scrolls once more when a resize ends, to about where the text was. `setFrameSize` already kept it in
+    /// place, and at the start of a document that would take away the space above the first line.
+    override func viewDidEndLiveResize() {
+        guard let clip = enclosingScrollView?.contentView else { return super.viewDidEndLiveResize() }
+        let place = clip.bounds.origin
+        super.viewDidEndLiveResize()
+        guard clip.bounds.origin != place else { return }
+        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: place, size: clip.bounds.size)).origin)
+        enclosingScrollView?.reflectScrolledClipView(clip)
+    }
+
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         if NSGraphicsContext.currentContextDrawingToScreen() { WritingArea.drawSurroundings(in: rect, width: bounds.width) }
