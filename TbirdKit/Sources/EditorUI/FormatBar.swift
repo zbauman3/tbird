@@ -1,3 +1,4 @@
+import BarControls
 import EditorCore
 import SwiftUI
 
@@ -10,7 +11,7 @@ enum BarControl {
     case button(String, symbol: String, EditorCommand)
     case menu(CommandList, symbol: String)
 
-    /// The controls that belong together, and the space between them.
+    /// The controls that belong together, and the space between them at the smallest size.
     struct Group {
         var spacing: CGFloat = 1
         let controls: [BarControl]
@@ -81,14 +82,15 @@ struct FormatBar<Leading: View>: View {
     /// Controls for features that the editor does not know. They come first.
     @ViewBuilder let leading: Leading
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.barScale) private var scale
 
     var body: some View {
         // In a narrow window, groups go on in another row, so that every control stays in reach.
-        WrappingRow(spacing: 8, rowSpacing: 4) {
+        WrappingRow(spacing: scale(8), rowSpacing: scale(4)) {
             leading
             ForEach(BarControl.groups.indices, id: \.self) { index in
                 let group = BarControl.groups[index]
-                HStack(spacing: group.spacing) {
+                HStack(spacing: scale(group.spacing)) {
                     ForEach(group.controls.indices, id: \.self) { BarControlView(model: model, control: group.controls[$0]) }
                 }
             }
@@ -106,12 +108,13 @@ struct FormatBar<Leading: View>: View {
 
 private struct BarControlView: View {
     let model: FormatBarModel, control: BarControl
+    @Environment(\.barScale) private var scale
 
     var body: some View {
         switch control {
-        case .paragraphStyle: StylePicker(model: model).frame(width: 118)
-        case .font: FontField(model: model).frame(width: 140)
-        case .fontSize: FontSizeField(model: model).frame(width: 58)
+        case .paragraphStyle: StylePicker(model: model).frame(width: scale(118))
+        case .font: FontField(model: model).frame(width: scale(140))
+        case .fontSize: FontSizeField(model: model).frame(width: scale(58))
         case .toggle(let title, let symbol, let toggle): CommandToggle(model: model, title: title, symbol: symbol, command: .toggle(toggle))
         case .button(let title, let symbol, let command): CommandButton(model: model, title: title, symbol: symbol, command: command)
         case .menu(let list, let symbol): CommandMenu(model: model, list: list, symbol: symbol)
@@ -170,14 +173,13 @@ private struct CommandButton: View {
 
 private struct CommandMenu: View {
     let model: FormatBarModel, list: CommandList, symbol: String
+    @Environment(\.barScale) private var scale
 
     var body: some View {
         Menu { CommandListItems(model: model, list: list) } label: {
-            HStack(spacing: 3) {
+            HStack(spacing: scale(3)) {
                 Image(systemName: symbol)
-                Image(systemName: "chevron.down").imageScale(.small).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
-                    // Otherwise, VoiceOver finds the button twice, once for each picture.
-                    .accessibilityHidden(true)
+                BarMenuArrow().imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true)
             }
         }
         .menuStyle(.button)
@@ -193,10 +195,10 @@ private struct StylePicker: View {
     let model: FormatBarModel
 
     var body: some View {
-        Picker("Paragraph style", selection: Binding { model.paragraphStyle } set: { model.run(.formatParagraphs(.style($0))) }) {
-            ForEach(NamedStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-        }
-        .labelsHidden()
+        BarPicker(
+            "Paragraph style", selection: Binding { model.paragraphStyle } set: { model.run(.formatParagraphs(.style($0))) },
+            choices: NamedStyle.allCases, title: \.title
+        )
         .help("Paragraph Style")
     }
 }

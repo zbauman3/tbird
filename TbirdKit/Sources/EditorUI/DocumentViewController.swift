@@ -16,6 +16,17 @@ public final class DocumentViewController: NSSplitViewController {
         addSplitViewItem(content)
     }
 
+    /// Controls above the text can take several rows. The window keeps room for some text below them, and grows if it
+    /// has to. In full screen it cannot, and then the controls win.
+    static let minimumTextHeight: CGFloat = 120
+
+    public override func viewDidLoad() {
+        super.viewDidLoad()
+        let room = editor.view.safeAreaLayoutGuide.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumTextHeight)
+        room.priority = .required - 1
+        room.isActive = true
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")

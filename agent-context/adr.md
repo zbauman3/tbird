@@ -17,6 +17,21 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0041: The buttons of the strip come in five sizes
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** The controls of the strip had one fixed size. Some people need bigger ones.
+
+**Decision:** View > Button Size offers Small (24 points high, as before and still the standard), Medium (28), Large (32), Extra Large (38), and Huge (44). It applies to every open window at once and is remembered.
+
+- The module `BarControls` holds the controls and their look. Everything in it follows one value, `barScale`, which `FormatBarController` sets for the whole strip. `VoiceUI` uses the same controls, so the voice buttons grow, too.
+- `FormatBarSize` has the sizes, and `FormatBarSizeSetting` keeps the choice.
+- The system's pop-up button and segmented control only come in a few fixed heights, so `BarPicker` and `BarSegments` are our own. To VoiceOver, the segments are still the system's.
+
+**Consequences:** Bigger buttons need more rows, and the strip may be as high as it needs. A window always keeps at least 120 points of text below it, and grows if it has to. New controls in the strip have to come from `BarControls` or ask `barScale` for every length, and tests check that all sizes fit into the narrowest window.
+
 ## ADR-0040: One SwiftUI strip for all controls of the window
 
 - **Date:** 2026-12-28
@@ -26,7 +41,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Decision:** The window keeps the system's title bar, with its buttons, title, and dragging, and has no toolbar. All controls are in one SwiftUI strip below it, a title bar accessory. Its parts:
 
-- `FormatBar.swift`: which controls there are, and how they are grouped, as data (`BarControl.groups`). The model and the tests use the same list. `FormatBarStyle.swift`: how they look.
+- `FormatBar.swift`: which controls there are, and how they are grouped, as data (`BarControl.groups`). The model and the tests use the same list. `BarControls`: how they look.
 - `FormatBarModel`: what they show and do, without knowing how they look.
 - `CommandMenus`: what the menus hold, as data (`CommandList`). The menu bar and the strip are both made from it.
 - `FormatBarController`: puts the strip into a window. The app passes in the voice controls, which the editor does not know.

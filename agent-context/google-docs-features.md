@@ -310,7 +310,7 @@ A 2026 mobile feature for paid plans. The user talks freely, and Google's AI pla
 
 | Feature | Details | tbird |
 |---|---|---|
-| Toolbar | Common formatting. One strip below the title bar. Always there, and cannot be customized (ADR-0040) | Core |
+| Toolbar | Common formatting. One strip below the title bar. Always there, and cannot be customized (ADR-0040), except for the size of its buttons in View > Button Size (ADR-0041) | Core |
 | Search the menus | Type what you want to do | Core |
 | Full screen or hidden menus | | Core |
 | Ruler | Drag to set margins and indents | Later |

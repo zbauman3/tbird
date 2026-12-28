@@ -30,12 +30,17 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
     let session: EditorSession
     let editor: EditorViewController
     let bar: FormatBarController
+    /// Its own, so that tests neither change each other nor the user's choice.
+    let size: FormatBarSizeSetting
     var model: FormatBarModel { bar.model }
 
-    init() {
+    init() throws {
+        let store = try #require(UserDefaults(suiteName: "FormatBarTests"))
+        store.removePersistentDomain(forName: "FormatBarTests")
+        size = FormatBarSizeSetting(store: store)
         session = EditorSession(document: RichDocument(text: "one two"))
         editor = EditorViewController(session: session)
-        bar = FormatBarController(editor: editor)
+        bar = FormatBarController(editor: editor, size: size) { EmptyView() }
     }
 
     private func window(width: CGFloat) -> NSWindow {
@@ -277,5 +282,59 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         window.setContentSize(NSSize(width: 1120, height: 500))
         window.layoutIfNeeded()
         #expect(bar.view.frame.height == one)
+    }
+
+    /// Every size in an open window, wide and as narrow as possible: the bar makes room, and no control is cut off.
+    @Test func everySizeFitsEveryWindow() async throws {
+        let content = DocumentViewController(session: session)
+        let bar = FormatBarController(editor: content.editor, size: size) { EmptyView() }
+        let window = NSWindow(contentViewController: content)
+        window.isReleasedWhenClosed = false
+        window.styleMask.insert(.fullSizeContentView)
+        window.addTitlebarAccessoryViewController(bar)
+        defer { window.close() }
+        for width in [1120, FormatBarController.minimumWidth] {
+            var heights: [CGFloat] = []
+            for choice in FormatBarSize.allCases {
+                size.size = choice
+                // As short as the window allows.
+                window.setContentSize(NSSize(width: width, height: 50))
+                try await Task.sleep(for: .milliseconds(200))
+                window.setContentSize(NSSize(width: width, height: 50))
+                window.layoutIfNeeded()
+                heights.append(bar.view.frame.height)
+                #expect(window.frame.width == width)
+                #expect(bar.fullScreenMinHeight == bar.view.frame.height)
+                #expect(content.editor.view.safeAreaLayoutGuide.frame.height >= DocumentViewController.minimumTextHeight, "\(choice) at \(width)")
+                let boxes = descendants(NSTextField.self, of: bar.view).filter(\.isEditable)
+                #expect(boxes.count == 2)
+                for view in descendants(NSView.self, of: bar.view) where view !== bar.view && view.subviews.isEmpty && view.frame.width > 0 {
+                    let frame = view.convert(view.bounds, to: bar.view)
+                    #expect(bar.view.bounds.insetBy(dx: -1, dy: -1).contains(frame), "\(type(of: view)) \(frame) in \(choice) at \(width)")
+                }
+            }
+            #expect(heights == heights.sorted() && Set(heights).count == heights.count, "\(heights)")
+            // And back.
+            size.size = .small
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(bar.view.frame.height == heights[0])
+        }
+    }
+
+    @Test func theSizeIsRemembered() throws {
+        let store = try #require(UserDefaults(suiteName: "FormatBarSizeTests"))
+        store.removePersistentDomain(forName: "FormatBarSizeTests")
+        defer { store.removePersistentDomain(forName: "FormatBarSizeTests") }
+        let setting = FormatBarSizeSetting(store: store), menu = FormatBarSizeMenu(setting: setting)
+        func checked() -> [String] { menu.items().filter { menu.validateMenuItem($0) && $0.state == .on }.map(\.title) }
+        #expect(checked() == ["Small"])
+        let large = try #require(menu.items().first { $0.title == "Large" })
+        menu.choose(large)
+        #expect(checked() == ["Large"])
+        #expect(FormatBarSizeSetting(store: store).size == .large)
+        // Such as from a later version.
+        store.set("gigantic", forKey: "FormatBarSize")
+        #expect(setting.size == .small)
+        #expect(FormatBarSize.small.scale.height == 24)
     }
 }

@@ -52,6 +52,7 @@ If a user would expect a feature or action to work, it should work, and it shoul
 A thin app target sits on top of a local Swift package. Each module has its own test target.
 
 - `EditorCore`: document model and editing commands, with no UI. All changes go through `EditorSession.perform(_:)`
+- `BarControls`: SwiftUI buttons, menus, and fields for a bar of controls that all have one size, which can change. Knows nothing about tbird
 - `EditorUI`: text view, menus, and the format bar, a SwiftUI strip below the title bar (ADR-0040). `EditorSettings` keeps the user's choices
 - `WordFormat`, `MarkdownFormat`, and `HTMLFormat`: import and export for one outside format each. Only `App/Sources/Formats.swift` knows which formats exist
 - `SpeechInput`: the protocol for anything that delivers spoken phrases, so engines can be swapped, and a stand-in for typed phrases

@@ -1,3 +1,4 @@
+import BarControls
 import SwiftUI
 import VoiceCommands
 
@@ -50,10 +51,12 @@ public struct VoiceBar: View {
     }
 }
 
-/// Turns the microphone on and off, and switches between dictation and commands.
+/// Turns the microphone on and off, and switches between dictation and commands. For a bar of controls, and as big
+/// as the others there.
 public struct VoiceControls: View {
-    let voice: VoiceSession
+    @Bindable var voice: VoiceSession
     let toggleMicrophone: () -> Void
+    @Environment(\.barScale) private var scale
 
     public init(voice: VoiceSession, toggleMicrophone: @escaping () -> Void) {
         self.voice = voice
@@ -61,15 +64,15 @@ public struct VoiceControls: View {
     }
 
     public var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: scale(6)) {
             Button(action: toggleMicrophone) {
                 Image(systemName: voice.isMicrophoneOn ? "mic.fill" : "mic")
                     .foregroundStyle(voice.isMicrophoneOn ? AnyShapeStyle(voice.isPaused ? .orange : .red) : AnyShapeStyle(.primary))
-                    .frame(width: 18)
             }
+            .buttonStyle(BarButtonStyle(minWidth: 42, isFilled: true))
             .help(voice.isMicrophoneOn ? "Stop listening" : "Start listening")
             .accessibilityLabel(voice.isMicrophoneOn ? "Stop Listening" : "Start Listening")
-            VoiceModePicker(voice: voice)
+            BarSegments("Voice mode", selection: $voice.mode, choices: VoiceMode.allCases.map { .init($0, title: $0.title, symbol: $0.symbol) })
         }
         .fixedSize()
     }

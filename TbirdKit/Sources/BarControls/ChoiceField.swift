@@ -3,7 +3,7 @@ import SwiftUI
 /// A text field with a button that opens a menu of choices. Both look like one control.
 ///
 /// Return uses what was typed. Escape, or going elsewhere, brings the old value back.
-struct ChoiceField: View {
+public struct ChoiceField: View {
     let label: String
     let value: String
     let choices: [String]
@@ -16,12 +16,25 @@ struct ChoiceField: View {
 
     @State private var text = ""
     @FocusState private var isFocused: Bool
+    @Environment(\.barScale) private var scale
 
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+    public init(
+        label: String, value: String, choices: [String], isChosen: @escaping (String) -> Bool,
+        choose: @escaping (String) -> String, cancel: @escaping () -> Void
+    ) {
+        self.label = label
+        self.value = value
+        self.choices = choices
+        self.isChosen = isChosen
+        self.choose = choose
+        self.cancel = cancel
+    }
+
+    public var body: some View {
         HStack(spacing: 0) {
             TextField(label, text: $text)
                 .textFieldStyle(.plain)
+                .font(.system(size: scale(13)))
                 // In a title bar, the system dims the text otherwise. It also does that to `labelColor` while the
                 // window is not active, on top of what `FormatBar` does.
                 .foregroundStyle(.primary)
@@ -36,16 +49,16 @@ struct ChoiceField: View {
                     }
                     return .handled
                 }
-                .padding(.leading, 7)
+                .padding(.leading, scale(7))
                 .help(label)
                 .accessibilityLabel(label)
             ChoiceMenu(label: label, choices: choices, isChosen: isChosen) { text = choose($0) }
                 .equatable()
         }
-        .frame(height: 24)
-        .background(.primary.opacity(0.06), in: shape)
+        .frame(height: scale.height)
+        .background(.primary.opacity(0.06), in: scale.shape)
         .overlay {
-            shape.strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.12)), lineWidth: isFocused ? 2 : 1)
+            scale.shape.strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.12)), lineWidth: isFocused ? 2 : 1)
                 .allowsHitTesting(false)
         }
         .onChange(of: value, initial: true) { if !isFocused { text = value } }
@@ -69,7 +82,7 @@ private struct ChoiceMenu: View, @MainActor Equatable {
                 ChoiceItem(title: choice, isChosen: isChosen, choose: choose)
             }
         } label: {
-            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            BarMenuArrow()
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
@@ -87,50 +100,5 @@ private struct ChoiceItem: View {
 
     var body: some View {
         Toggle(title, isOn: Binding { isChosen(title) } set: { _ in choose(title) })
-    }
-}
-
-/// Puts views in a row, and goes on in another row when there is no more room.
-struct WrappingRow: Layout {
-    var spacing: CGFloat
-    var rowSpacing: CGFloat
-
-    private struct Row {
-        var items: [(index: Int, size: CGSize)] = []
-        var width: CGFloat = 0, height: CGFloat = 0
-    }
-
-    private func rows(_ subviews: Subviews, width: CGFloat) -> [Row] {
-        var rows = [Row()]
-        for (index, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(.unspecified)
-            if !rows[rows.count - 1].items.isEmpty, rows[rows.count - 1].width + spacing + size.width > width { rows.append(Row()) }
-            var row = rows.removeLast()
-            row.width += (row.items.isEmpty ? 0 : spacing) + size.width
-            row.height = max(row.height, size.height)
-            row.items.append((index, size))
-            rows.append(row)
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(subviews, width: proposal.width ?? .infinity)
-        return CGSize(
-            width: rows.map(\.width).max() ?? 0,
-            height: rows.map(\.height).reduce(0, +) + rowSpacing * CGFloat(rows.count - 1)
-        )
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(subviews, width: bounds.width) {
-            var x = bounds.minX
-            for (index, size) in row.items {
-                subviews[index].place(at: CGPoint(x: x, y: y + row.height / 2), anchor: .leading, proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += row.height + rowSpacing
-        }
     }
 }

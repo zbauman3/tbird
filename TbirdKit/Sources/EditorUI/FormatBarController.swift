@@ -1,4 +1,5 @@
 import AppKit
+import BarControls
 import SwiftUI
 
 /// Puts the format bar into a window, right below the title bar. Add it with `addTitlebarAccessoryViewController`.
@@ -12,12 +13,17 @@ public final class FormatBarController: NSTitlebarAccessoryViewController {
     private var measuredWidth: CGFloat = 0
 
     /// `leading` holds controls for features that the editor does not know. They come first.
-    public init(editor: EditorViewController, @ViewBuilder leading: () -> some View) {
+    /// They should follow `barScale`, as everything in `BarControls` does.
+    public convenience init(editor: EditorViewController, @ViewBuilder leading: () -> some View) {
+        self.init(editor: editor, size: .shared, leading: leading)
+    }
+
+    init(editor: EditorViewController, size: FormatBarSizeSetting, @ViewBuilder leading: () -> some View) {
         self.editor = editor
         model = FormatBarModel(editor: editor)
         bar = NSHostingController(rootView: AnyView(EmptyView()))
         super.init(nibName: nil, bundle: nil)
-        let content = FormatBar(model: model, leading: leading)
+        let content = SizedBar(setting: size) { FormatBar(model: model, leading: leading) }
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak self] in self?.setHeight($0) }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -102,4 +108,12 @@ public final class FormatBarController: NSTitlebarAccessoryViewController {
         guard let editor else { return super.supplementalTarget(forAction: action, sender: sender) }
         return editor.responds(to: action) ? editor : super.supplementalTarget(forAction: action, sender: sender)
     }
+}
+
+/// Gives the bar the size that the user chose, also while its window is open.
+private struct SizedBar<Bar: View>: View {
+    let setting: FormatBarSizeSetting
+    @ViewBuilder let bar: Bar
+
+    var body: some View { bar.environment(\.barScale, setting.size.scale) }
 }

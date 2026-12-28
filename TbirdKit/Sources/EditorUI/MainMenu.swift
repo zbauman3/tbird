@@ -5,6 +5,7 @@ import AppKit
 public enum MainMenu {
     private static let recentDocuments = RecentDocumentsMenu()
     private static let appearance = AppearanceMenu()
+    private static let buttonSize = FormatBarSizeMenu()
 
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     ///
@@ -103,6 +104,7 @@ public enum MainMenu {
             item("Zoom Out", #selector(EditorViewController.zoomOut(_:)), "<"),
             .separator(),
             NSMenuItem(submenu: NSMenu("Appearance", appearance.items())),
+            NSMenuItem(submenu: NSMenu("Button Size", buttonSize.items())),
             .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
