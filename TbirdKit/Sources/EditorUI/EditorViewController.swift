@@ -8,6 +8,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     private let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 820, height: 620))
     private let renderer = DocumentRenderer()
     private var shown: DrawnDocument?
+    var linkPopover: LinkPopover?
 
     /// `clipboardFormats` are outside formats to paste and copy, besides rich and plain text.
     public init(session: EditorSession, clipboardFormats: [DocumentConverter] = []) {
@@ -24,6 +25,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
             case .contentChanged: self?.showDocument()
             case .selectionChanged: self?.showSelection()
             }
+            self?.closeLinkPopover()
         }
     }
 

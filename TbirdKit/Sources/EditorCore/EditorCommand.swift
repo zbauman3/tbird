@@ -72,8 +72,9 @@ public enum EditorCommand: Hashable, Sendable {
     case setLink(String?)
     /// Links a range without moving the cursor.
     case addLink(String, to: Range<Int>)
-    /// Links to the heading at a position, and keeps working if that heading is renamed.
-    case linkToHeading(at: Int)
+    /// Puts linked text in place of the selection, or at the cursor, and the cursor after it. Without a text, what is
+    /// selected stays, or the text says where the link goes. Without a target, the text is not a link.
+    case writeLink(String?, to: LinkTarget?)
     /// Remembers the look of the selection, to use on other text with `pasteStyles`.
     case copyStyles
     case pasteStyles
@@ -109,8 +110,8 @@ extension EditorCommand {
         case .moveSelection: "Move Text"
         case .find: "Find"
         case .replaceAll: "Replace All"
-        case .setLink(nil): "Remove Link"
-        case .setLink, .addLink, .linkToHeading: "Link"
+        case .setLink(nil), .writeLink(_, to: nil): "Remove Link"
+        case .setLink, .addLink, .writeLink: "Link"
         case .changeCase: "Change Case"
         case .undo: "Undo"
         case .redo: "Redo"
@@ -141,6 +142,13 @@ extension EditorCommand {
         case .formatCells: "Cell Styles"
         }
     }
+}
+
+public enum LinkTarget: Hashable, Sendable {
+    /// As someone would type it. See `LinkAddress`.
+    case address(String)
+    /// The heading at a position. The link keeps working if that heading is renamed.
+    case heading(at: Int)
 }
 
 /// A change to the look of a place: its text, the paragraphs it touches, or the table cells it touches.

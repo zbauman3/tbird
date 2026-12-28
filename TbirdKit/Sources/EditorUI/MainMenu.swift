@@ -97,6 +97,7 @@ public enum MainMenu {
             item("Word Count", #selector(EditorViewController.showWordCount(_:)), "w", [.command, .control]),
             .separator(),
             item("Link…", #selector(EditorViewController.editLink(_:)), "k"),
+            CommandList.Item(title: "Remove Link", job: .command(.setLink(nil))).menuItem(),
         ])
         let viewMenu = NSMenu("View", [
             item("Actual Size", #selector(EditorViewController.zoomToActualSize(_:)), "0"),

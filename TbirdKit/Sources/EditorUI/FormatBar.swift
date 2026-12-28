@@ -9,6 +9,8 @@ enum BarControl {
     /// Stays on while the text looks that way.
     case toggle(String, symbol: String, TextToggle)
     case button(String, symbol: String, EditorCommand)
+    /// Something that asks for more first, such as an address.
+    case action(String, symbol: String, Selector)
     case menu(CommandList, symbol: String)
     /// Menus whose pictures show the color that the text has.
     case textColor, highlight
@@ -41,7 +43,10 @@ enum BarControl {
             .menu(CommandMenus.spacing(), symbol: "arrow.up.and.down.text.horizontal"),
             .menu(CommandMenus.lists(), symbol: "list.bullet"),
         ]),
-        Group(controls: [.menu(CommandMenus.table(), symbol: "tablecells")]),
+        Group(controls: [
+            .action("Link", symbol: "link", #selector(EditorViewController.editLink(_:))),
+            .menu(CommandMenus.table(), symbol: "tablecells"),
+        ]),
         Group(controls: [
             .toggle("Superscript", symbol: "textformat.superscript", .superscript),
             .toggle("Subscript", symbol: "textformat.subscript", .subscript),
@@ -57,7 +62,7 @@ enum BarControl {
         switch self {
         case .toggle(_, _, let toggle): .toggle(toggle)
         case .button(_, _, let command): command
-        case .paragraphStyle, .font, .fontSize, .menu, .textColor, .highlight: nil
+        case .paragraphStyle, .font, .fontSize, .menu, .action, .textColor, .highlight: nil
         }
     }
 
@@ -66,20 +71,20 @@ enum BarControl {
         case .menu(let list, _): list
         case .textColor: CommandMenus.textColor()
         case .highlight: CommandMenus.highlight()
-        case .paragraphStyle, .font, .fontSize, .toggle, .button: nil
+        case .paragraphStyle, .font, .fontSize, .toggle, .button, .action: nil
         }
     }
 
     private var hasBackground: Bool {
         switch self {
         case .paragraphStyle, .font, .fontSize: true
-        case .toggle, .button, .menu, .textColor, .highlight: false
+        case .toggle, .button, .action, .menu, .textColor, .highlight: false
         }
     }
 
     var symbol: String? {
         switch self {
-        case .toggle(_, let symbol, _), .button(_, let symbol, _), .menu(_, let symbol): symbol
+        case .toggle(_, let symbol, _), .button(_, let symbol, _), .action(_, let symbol, _), .menu(_, let symbol): symbol
         case .paragraphStyle, .font, .fontSize, .textColor, .highlight: nil
         }
     }
@@ -129,6 +134,7 @@ private struct BarControlView: View {
         case .fontSize: FontSizeField(model: model).frame(width: scale(58))
         case .toggle(let title, let symbol, let toggle): CommandToggle(model: model, title: title, symbol: symbol, command: .toggle(toggle))
         case .button(let title, let symbol, let command): CommandButton(model: model, title: title, symbol: symbol, command: command)
+        case .action(let title, let symbol, let action): ActionButton(model: model, title: title, symbol: symbol, action: action)
         case .menu(let list, let symbol): CommandMenu(model: model, list: list) { Image(systemName: symbol) }
         case .textColor: TextColorMenu(model: model)
         case .highlight: HighlightMenu(model: model)
@@ -180,6 +186,17 @@ private struct CommandButton: View {
         Button { model.run(command) } label: { Image(systemName: symbol) }
             .buttonStyle(BarButtonStyle())
             .disabled(model.unavailable.contains(command))
+            .help(title)
+            .accessibilityLabel(title)
+    }
+}
+
+private struct ActionButton: View {
+    let model: FormatBarModel, title: String, symbol: String, action: Selector
+
+    var body: some View {
+        Button { model.run(action) } label: { Image(systemName: symbol) }
+            .buttonStyle(BarButtonStyle())
             .help(title)
             .accessibilityLabel(title)
     }

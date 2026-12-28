@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0045: Links are written in a popover at the text
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** Links had a dialog over the window, which could not change the text of a link, and no button.
+
+**Decision:** The Link button and ⌘K open a popover at the cursor or the selection, with the text, the URL, Cancel, and Accept. On a link, all of it is selected first, and cancelling puts the cursor back. Headings are in a menu beside the URL. On a link, there is a third button, Remove Link, which keeps the text. Edit > Remove Link does the same. The popover closes when the document or the selection changes, because it is about what was selected. `EditorCommand.writeLink` does the change in one step.
+
+**Consequences:** Voice and AI apps can use `writeLink`, too. Voice still has no wording to add a link.
+
 ## ADR-0044: One switch for the voice mode, and a button to pause
 
 - **Date:** 2026-12-28

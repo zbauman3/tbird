@@ -24,29 +24,6 @@ extension EditorViewController {
         ) { .formatParagraphs(.spaceAfter($0)) }
     }
 
-    @objc func editLink(_ sender: Any?) {
-        guard let window = view.window else { return }
-        let session = session
-        let current = session.selectedLink, fields = LinkFields(session)
-        let alert = NSAlert()
-        alert.messageText = current == nil ? "Add Link" : "Edit Link"
-        alert.informativeText = "Link to a web page, an email address, or a heading in this document."
-        alert.accessoryView = fields.view
-        alert.addButton(withTitle: "Apply")
-        alert.addButton(withTitle: "Cancel")
-        if current != nil { alert.addButton(withTitle: "Remove Link") }
-        alert.window.initialFirstResponder = fields.address
-        alert.beginSheetModal(for: window) { response in
-            switch response {
-            case .alertFirstButtonReturn:
-                let isDone = fields.command.map { session.perform($0) } ?? false
-                if !isDone { NSSound.beep() }
-            case .alertThirdButtonReturn: session.perform(.setLink(nil))
-            default: break
-            }
-        }
-    }
-
     @objc func showWordCount(_ sender: Any?) {
         guard let window = view.window else { return }
         session.endTyping()

@@ -164,7 +164,7 @@ private struct RandomContent {
         case 37: return any([.formatText(.clear), .formatText(.fontSize(30)), .formatTyping(textFormat())])
         case 38: return .formatPlaces([range], [.text(.bold(one(in: 2))), .paragraph(.style(.heading2))])
         case 39: return any([.setLink(nil), .setLink("example.com"), .addLink("example.com", to: range)])
-        case 40: return .linkToHeading(at: document.outline.randomElement(using: &generator)?.position ?? 0)
+        case 40: return .writeLink(any([nil, "", "new text", "two\nlines"]), to: any([nil, .address("example.com"), .heading(at: document.outline.randomElement(using: &generator)?.position ?? 0)]))
         case 41: return any([.copyStyles, .pasteStyles])
         case 42: return .formatParagraphs(any([.style(.heading1), .style(.normal), .indent(by: 1), .indent(by: -1), .alignment(.right)]))
         case 43: return any([.toggleChecked, .toggleList(any(ListKind.allCases))])

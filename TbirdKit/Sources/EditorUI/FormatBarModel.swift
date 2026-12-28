@@ -134,10 +134,13 @@ final class FormatBarModel {
     func run(_ item: CommandList.Item) {
         switch item.job {
         case .command(let command): run(command)
-        case .action(let action):
-            editor?.focusText()
-            NSApp.sendAction(action, to: target(for: action), from: nil)
+        case .action(let action): run(action)
         }
+    }
+
+    func run(_ action: Selector) {
+        editor?.focusText()
+        NSApp.sendAction(action, to: target(for: action), from: nil)
     }
 
     // These return what the box should show then, which is the old value if the new one makes no sense.

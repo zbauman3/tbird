@@ -468,11 +468,59 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(!s.canPerform(.setLink(nil)))
     }
 
+    @Test func writesLinks() {
+        // At the cursor, with and without a text of its own.
+        let s = session("see  now", 4..<4)
+        #expect(s.perform(.writeLink("site", to: .address("example.com"))))
+        #expect(s.document.text == "see site now" && s.document.linkRange(at: 5) == 4..<8 && s.selection == 8..<8)
+        s.perform(.undo)
+        s.perform(.writeLink(nil, to: .address("me@example.com")))
+        #expect(s.document.text == "see me@example.com now")
+        s.perform(.undo)
+        #expect(s.document.text == "see  now")
+        #expect(!s.canPerform(.writeLink("site", to: .address("not an address"))) && !s.canPerform(.writeLink("x", to: nil)))
+
+        // Selected text keeps its looks if it stays the same.
+        let t = session("one two three", 0..<3)
+        t.perform(.toggle(.bold))
+        t.perform(.select(0..<7))
+        t.perform(.writeLink(nil, to: .address("example.com")))
+        #expect(t.document.linkRange(at: 5) == 0..<7 && t.document.textFormat(at: 1).bold == true && t.document.textFormat(at: 5).bold != true)
+
+        // A link that changes its text and its address is one step.
+        t.perform(.select(2..<2))
+        #expect(t.linkAroundSelection == 0..<7)
+        t.perform(.select(0..<7))
+        t.perform(.writeLink("first", to: .address("example.org")))
+        #expect(t.document.text == "first three" && t.document.textFormat(at: 1).link == "https://example.org")
+        t.perform(.undo)
+        #expect(t.document.text == "one two three" && t.document.linkRange(at: 5) == 0..<7)
+        t.perform(.select(0..<7))
+        t.perform(.writeLink(nil, to: nil))
+        #expect(t.document.text == "one two three" && t.document.linkRange(at: 5) == nil)
+    }
+
+    @Test func findsTheLinkAroundASelection() {
+        let s = session("see site now", 4..<8)
+        s.perform(.setLink("example.com"))
+        for (selection, link) in [(5..<6, 4..<8), (4..<8, 4..<8), (4..<4, 4..<8), (8..<8, 4..<8)] {
+            s.perform(.select(selection))
+            #expect(s.linkAroundSelection == link && s.selectedLink != nil, "\(selection)")
+        }
+        // Text beside it is not part of it.
+        for selection in [8..<12, 0..<4, 0..<8, 1..<1] {
+            s.perform(.select(selection))
+            #expect(s.linkAroundSelection == nil && s.selectedLink == nil, "\(selection)")
+        }
+        s.perform(.select(6..<12))
+        #expect(s.linkAroundSelection == nil && s.selectedLink == "https://example.com")
+    }
+
     @Test func headingLinksSurviveRenaming() {
         let s = session("Plan\ntext", 0..<4)
         s.perform(.formatParagraphs(.style(.heading1)))
         s.perform(.select(9..<9))
-        s.perform(.linkToHeading(at: 0))
+        s.perform(.writeLink(nil, to: .heading(at: 0)))
         #expect(s.document.text == "Plan\ntextPlan")
         s.perform(.replaceText([TextReplacement(0..<4, with: "New name")]))
         s.perform(.select(s.document.length..<s.document.length))

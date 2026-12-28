@@ -95,7 +95,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
             case .paragraphStyle: ["Paragraph style"]
             case .font: ["Font", "Font Choices"]
             case .fontSize: ["Font Size", "Font Size Choices"]
-            case .toggle(let title, _, _), .button(let title, _, _): [title]
+            case .toggle(let title, _, _), .button(let title, _, _), .action(let title, _, _): [title]
             case .menu(let list, _): [list.title]
             case .textColor: ["Text Color"]
             case .highlight: ["Highlight"]

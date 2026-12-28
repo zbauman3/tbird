@@ -103,7 +103,9 @@ public final class EditorSession {
         case .setLink(let address):
             return address.map { LinkAddress.completed($0) != nil } ?? (selectedLink != nil)
         case .addLink(let address, _): return LinkAddress.completed(address) != nil
-        case .linkToHeading(let position): return document.outline.contains { $0.position == position }
+        case .writeLink(_, to: .heading(let position)): return document.outline.contains { $0.position == position }
+        case .writeLink(_, to: .address(let address)): return LinkAddress.completed(address) != nil
+        case .writeLink(_, to: nil): return selectedLink != nil
         case .pasteStyles: return Self.copiedFormat != nil
         case .delete(let direction, let unit, _):
             // Going backward into a table only moves the cursor there.
@@ -271,7 +273,7 @@ public final class EditorSession {
             commit(named: command.title, atSelection: false) { document, _ in document.transformRuns(in: range) { run, _ in run.format.link = link } }
         case .formatPlaces(let places, let changes):
             commit(named: command.title, atSelection: false) { document, _ in document.format(places.map(document.clamped), changes) }
-        case .linkToHeading(let position): link(toHeadingAt: position)
+        case .writeLink(let text, let target): writeLink(text, to: target)
         case .changeCase(let letterCase):
             commit(named: command.title) { document, cursor in
                 let before = document.length

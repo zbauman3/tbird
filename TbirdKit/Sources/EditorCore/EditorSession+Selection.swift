@@ -57,9 +57,18 @@ extension EditorSession {
 
     /// The address of the link the selection starts in.
     public var selectedLink: String? {
-        if !selection.isEmpty, let link = directFormat.link { return link }
+        // Text right after a link is not part of it.
+        guard selection.isEmpty else { return directFormat.link }
         guard let range = document.linkRange(at: selection.lowerBound) else { return nil }
         return document.textFormat(at: range.lowerBound).link
+    }
+
+    /// The whole link that the cursor or all of the selection is in.
+    public var linkAroundSelection: Range<Int>? {
+        guard !selection.isEmpty else { return document.linkRange(at: selection.lowerBound) }
+        // Between two links, this is the second one.
+        guard let link = document.linkRange(at: selection.lowerBound + 1) else { return nil }
+        return link.lowerBound <= selection.lowerBound && link.upperBound >= selection.upperBound ? link : nil
     }
 
     /// The table cells the selection touches, or `nil` when it is not inside one table.
