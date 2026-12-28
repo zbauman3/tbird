@@ -10,6 +10,7 @@ final class FormatBarModel {
     static let systemFontName = "System Font"
     static let sizes = [9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72].map { $0.formatted() }
 
+    let fonts = [systemFontName] + NSFontManager.shared.availableFontFamilies
     private(set) var fontName = systemFontName
     private(set) var fontSize = ""
     private(set) var paragraphStyle = NamedStyle.normal
@@ -51,13 +52,15 @@ final class FormatBarModel {
         func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<FormatBarModel, Value>, _ value: Value) {
             if self[keyPath: path] != value { self[keyPath: path] = value }
         }
-        let format = session.visibleFormat
-        set(\.fontName, format.fontName ?? Self.systemFontName)
-        set(\.fontSize, (format.fontSize ?? 14).formatted())
+        set(\.fontName, currentFont)
+        set(\.fontSize, currentSize)
         set(\.paragraphStyle, session.firstParagraph.paragraph.format.style)
         set(\.active, Set(Self.buttons.filter(session.isActive)))
         set(\.unavailable, Set(Self.buttons.filter { !session.canPerform($0) }))
     }
+
+    private var currentFont: String { session.visibleFormat.fontName ?? Self.systemFontName }
+    private var currentSize: String { (session.visibleFormat.fontSize ?? 14).formatted() }
 
     /// Makes menus look at the document again. SwiftUI keeps the items of a menu that was open before, and updates
     /// them whenever something they show changes, even while it is closed. Following the document that way made each
@@ -65,6 +68,16 @@ final class FormatBarModel {
     func menuWillOpen() { openings += 1 }
 
     // These are for the items of menus.
+
+    func isCurrentFont(_ name: String) -> Bool {
+        _ = openings
+        return name == currentFont
+    }
+
+    func isCurrentSize(_ size: String) -> Bool {
+        _ = openings
+        return size == currentSize
+    }
 
     func isActive(_ item: CommandList.Item) -> Bool {
         _ = openings
@@ -89,6 +102,8 @@ final class FormatBarModel {
 
     // The cursor goes back to the text first. That also finishes what was being typed into the bar.
 
+    func focusText() { editor?.focusText() }
+
     func run(_ command: EditorCommand) {
         editor?.focusText()
         session.perform(command)
@@ -107,15 +122,12 @@ final class FormatBarModel {
 
     // These return what the box should show then, which is the old value if the new one makes no sense.
 
+    /// The start of a name is enough: "geor" is Georgia. The first one in the list wins.
     func chooseFont(_ name: String) -> String {
-        let family = NSFontManager.shared.availableFontFamilies.first { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
-        if let family {
-            change(.fontName(family))
-        } else if name.localizedCaseInsensitiveCompare(Self.systemFontName) == .orderedSame {
-            change(.fontName(nil))
-        } else {
-            NSSound.beep()
-        }
+        let name = name.trimmingCharacters(in: .whitespaces)
+        let match = fonts.first { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            ?? (name.isEmpty ? nil : fonts.first { $0.range(of: name, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil })
+        if let match { change(.fontName(match == Self.systemFontName ? nil : match)) } else { NSSound.beep() }
         editor?.focusText()
         return fontName
     }

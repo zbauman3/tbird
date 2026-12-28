@@ -16,13 +16,16 @@ struct FormatBar<Leading: View>: View {
             leading
             StylePicker(model: model).frame(width: 118)
             HStack(spacing: 6) {
-                ComboBox(
-                    label: "Font", value: model.fontName, choices: [FormatBarModel.systemFontName] + NSFontManager.shared.availableFontFamilies,
-                    choose: model.chooseFont
+                ChoiceField(
+                    label: "Font", value: model.fontName, choices: model.fonts,
+                    isChosen: model.isCurrentFont, choose: model.chooseFont, cancel: model.focusText
                 )
                 .frame(width: 140)
-                ComboBox(label: "Font size", value: model.fontSize, choices: FormatBarModel.sizes, choose: model.chooseSize)
-                    .frame(width: 58)
+                ChoiceField(
+                    label: "Font Size", value: model.fontSize, choices: FormatBarModel.sizes,
+                    isChosen: model.isCurrentSize, choose: model.chooseSize, cancel: model.focusText
+                )
+                .frame(width: 58)
             }
             group {
                 toggle("Bold", "bold", .bold)

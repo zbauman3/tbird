@@ -146,20 +146,47 @@ private let menus = [
         #expect(session.document.paragraphs[0].paragraph.runs == [Run("one two")])
     }
 
-    @Test func boxesInTheWindowWork() throws {
+    @Test func theStartOfAFontNameIsEnough() {
+        session.perform(.selectAll)
+        #expect(model.chooseFont("geor") == "Georgia")
+        #expect(model.chooseFont("  ") == "Georgia")
+        #expect(model.chooseFont("system") == FormatBarModel.systemFontName)
+        #expect(session.visibleFormat.fontName == nil)
+    }
+
+    /// Typing into the field, as people do.
+    @Test func fieldsInTheWindowWork() async throws {
         let window = window(width: 1120)
         defer { window.close() }
-        let boxes = descendants(NSComboBox.self, of: bar.view)
-        #expect(boxes.map { $0.accessibilityLabel() } == ["Font", "Font size"])
+        try await Task.sleep(for: .milliseconds(200))
+        let fields = descendants(NSTextField.self, of: bar.view).filter(\.isEditable)
+        #expect(fields.map(\.stringValue) == [FormatBarModel.systemFontName, "14"])
         session.perform(.selectAll)
-        let size = try #require(boxes.last)
-        size.stringValue = "32"
-        size.sendAction(size.action, to: size.target)
+        let size = try #require(fields.last)
+        func type(_ text: String, then key: String, _ code: UInt16) async throws {
+            window.makeFirstResponder(size)
+            let typing = try #require(size.currentEditor() as? NSTextView)
+            typing.selectAll(nil)
+            typing.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            let event = try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code
+            ))
+            window.sendEvent(event)
+            // SwiftUI takes a moment, and longer while other tests run.
+            for _ in 0..<200 where window.firstResponder !== editor.textView || size.stringValue != "32" {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        try await type("32", then: "\r", 36)
         #expect(session.visibleFormat.fontSize == 32)
-        size.stringValue = "nonsense"
-        size.sendAction(size.action, to: size.target)
-        #expect(size.stringValue == "32")
         #expect(window.firstResponder === editor.textView)
+        for (text, key, code) in [("nonsense", "\r", UInt16(36)), ("50", "\u{1B}", 53)] {
+            try await type(text, then: key, code)
+            #expect(session.visibleFormat.fontSize == 32)
+            #expect(size.stringValue == "32")
+            #expect(window.firstResponder === editor.textView)
+        }
     }
 
     /// In a narrow window, the bar has more rows instead of hiding controls, and the title bar makes room for them.
@@ -176,7 +203,7 @@ private let menus = [
         #expect(bar.view.frame.height > one + 20)
         #expect(bar.view.frame.width == FormatBarController.minimumWidth)
         let content = bar.view.convert(bar.view.bounds, to: nil)
-        for box in descendants(NSComboBox.self, of: bar.view) { #expect(content.contains(box.convert(box.bounds, to: nil))) }
+        for box in descendants(NSTextField.self, of: bar.view) { #expect(content.contains(box.convert(box.bounds, to: nil))) }
         window.setContentSize(NSSize(width: 1120, height: 500))
         window.layoutIfNeeded()
         #expect(bar.view.frame.height == one)

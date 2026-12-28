@@ -1,47 +1,93 @@
 import SwiftUI
 
-/// A text field with a list of choices. SwiftUI has none that completes what is typed, so this is the one of AppKit.
-struct ComboBox: NSViewRepresentable {
+/// A text field with a button that opens a menu of choices. Both look like one control.
+///
+/// Return uses what was typed. Escape, or going elsewhere, brings the old value back.
+struct ChoiceField: View {
     let label: String
     let value: String
     let choices: [String]
-    /// Called with what was typed or picked. Returns what the box should show afterwards.
+    /// Which choice gets a checkmark. The menu asks when it opens.
+    let isChosen: (String) -> Bool
+    /// Called with what was typed or picked. Returns what the field should show afterwards.
     let choose: (String) -> String
+    /// Leaves the field without a change.
+    let cancel: () -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+    @Environment(\.appearsActive) private var appearsActive
 
-    func makeNSView(context: Context) -> NSComboBox {
-        let box = NSComboBox()
-        box.completes = true
-        box.numberOfVisibleItems = 16
-        box.addItems(withObjectValues: choices)
-        box.stringValue = value
-        box.setAccessibilityLabel(label)
-        box.toolTip = label
-        box.target = context.coordinator
-        box.action = #selector(Coordinator.choose(_:))
-        return box
-    }
-
-    func updateNSView(_ box: NSComboBox, context: Context) {
-        context.coordinator.parent = self
-        // Not while someone is typing into it.
-        if box.currentEditor() == nil, box.stringValue != value { box.stringValue = value }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView box: NSComboBox, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? box.intrinsicContentSize.width, height: box.intrinsicContentSize.height)
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var parent: ComboBox?
-
-        @objc func choose(_ box: NSComboBox) {
-            // SwiftUI only updates the box if the value changed, which it does not after a mistake.
-            guard let shown = parent?.choose(box.stringValue), box.currentEditor() == nil else { return }
-            box.stringValue = shown
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        HStack(spacing: 0) {
+            TextField(label, text: $text)
+                .textFieldStyle(.plain)
+                // In a title bar, the system dims the text otherwise.
+                .foregroundStyle(Color(nsColor: .labelColor))
+                .labelsHidden()
+                .focused($isFocused)
+                // The field writes what was typed into `text` once more when it ends, so that has to happen first.
+                .onSubmit { Task { text = choose(text) } }
+                .onKeyPress(.escape) {
+                    Task {
+                        cancel()
+                        text = value
+                    }
+                    return .handled
+                }
+                .padding(.leading, 7)
+                .help(label)
+                .accessibilityLabel(label)
+            ChoiceMenu(label: label, choices: choices, isChosen: isChosen) { text = choose($0) }
+                .equatable()
         }
+        .frame(height: 24)
+        .background(.primary.opacity(0.06), in: shape)
+        .overlay {
+            shape.strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.12)), lineWidth: isFocused ? 2 : 1)
+                .allowsHitTesting(false)
+        }
+        .opacity(appearsActive ? 1 : 0.6)
+        .onChange(of: value, initial: true) { if !isFocused { text = value } }
+        .onChange(of: isFocused) { if !isFocused { text = value } }
+    }
+}
+
+/// The closures always do the same, so only the list matters for whether this changed. Otherwise SwiftUI
+/// would go through all fonts each time the cursor gets to text in another one.
+private struct ChoiceMenu: View, @MainActor Equatable {
+    let label: String
+    let choices: [String]
+    let isChosen: (String) -> Bool
+    let choose: (String) -> Void
+
+    static func == (one: Self, other: Self) -> Bool { one.label == other.label && one.choices == other.choices }
+
+    var body: some View {
+        Menu {
+            ForEach(choices, id: \.self) { choice in
+                ChoiceItem(title: choice, isChosen: isChosen, choose: choose)
+            }
+        } label: {
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(BarButtonStyle(minWidth: 22))
+        .fixedSize()
+        .help("\(label) Choices")
+        .accessibilityLabel("\(label) Choices")
+    }
+}
+
+private struct ChoiceItem: View {
+    let title: String
+    let isChosen: (String) -> Bool
+    let choose: (String) -> Void
+
+    var body: some View {
+        Toggle(title, isOn: Binding { isChosen(title) } set: { _ in choose(title) })
     }
 }
 

@@ -53,7 +53,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 - `CommandMenus`: what the menus hold, as data (`CommandList`). The menu bar and the strip are both made from it.
 - `FormatBarController`: puts the strip into a window. The app passes in the voice controls, which the editor does not know.
 
-The font and size boxes are still `NSComboBox`, because SwiftUI has no field with a list that completes what is typed.
+SwiftUI has no combo box, so the font and size boxes are a text field with a menu button (`ChoiceField`). Return uses what was typed, and the start of a font name is enough. Escape or clicking elsewhere brings the old value back.
 
 **Consequences:** Everything the system toolbar did has to be done here. In narrow windows, the strip goes on in another row instead of hiding controls in a menu. In full screen it stays visible. Its menus no longer show keyboard shortcuts, but the menu bar does. SwiftUI keeps updating the items of closed menus, which made typing slow, so items only look at the document when a menu opens.
 

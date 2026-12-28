@@ -3,8 +3,10 @@ import SwiftUI
 // How the buttons, toggles, and menus of the format bar look. Change it here for all of them at once.
 
 struct BarButtonStyle: ButtonStyle {
+    var minWidth: CGFloat = 28
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(BarControlLook(isOn: false, isPressed: configuration.isPressed))
+        configuration.label.modifier(BarControlLook(isOn: false, isPressed: configuration.isPressed, minWidth: minWidth))
     }
 }
 
@@ -27,6 +29,7 @@ struct BarToggleStyle: ToggleStyle {
 
 private struct BarControlLook: ViewModifier {
     let isOn: Bool, isPressed: Bool
+    var minWidth: CGFloat = 28
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.appearsActive) private var appearsActive
@@ -42,7 +45,7 @@ private struct BarControlLook: ViewModifier {
         content
             .font(.system(size: 14))
             .padding(.horizontal, 5)
-            .frame(minWidth: 28, minHeight: 24)
+            .frame(minWidth: minWidth, minHeight: 24)
             .background(.primary.opacity(fill), in: shape)
             .overlay { if isOn, contrast == .increased { shape.strokeBorder(.primary) } }
             .opacity(!isEnabled ? 0.35 : appearsActive ? 1 : 0.6)
