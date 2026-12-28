@@ -9,13 +9,13 @@ public enum MainMenu {
 
     /// Creates the menu bar and registers the Services, Window, and Help menus with the app.
     ///
-    /// `appItems` go below the About item.
+    /// `updateItem` goes right below the About item, and `appItems` in a group of their own after it.
     /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
     /// File, and `clipboardItems` go below Paste. `helpItems` go in Help, and `developerItems` in
     /// Help > Developer Tools.
     /// `about` replaces the action of the About item.
     public static func install(
-        in app: NSApplication, appName: String, about: AboutPanel? = nil, appItems: [NSMenuItem] = [],
+        in app: NSApplication, appName: String, about: AboutPanel? = nil, updateItem: NSMenuItem? = nil, appItems: [NSMenuItem] = [],
         exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
         voiceItems: [NSMenuItem] = [], helpItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
@@ -24,10 +24,7 @@ public enum MainMenu {
         aboutItem.target = about
         // A menu item does not keep its target.
         aboutItem.representedObject = about
-        let appMenu = NSMenu(appName, [
-            aboutItem,
-            .separator(),
-        ] + (appItems.isEmpty ? [] : appItems + [.separator()]) + [
+        let appMenu = NSMenu(appName, [aboutItem] + [updateItem].compactMap(\.self) + [.separator()] + (appItems.isEmpty ? [] : appItems + [.separator()]) + [
             NSMenuItem(submenu: services),
             .separator(),
             item("Hide \(appName)", #selector(NSApplication.hide(_:)), "h"),

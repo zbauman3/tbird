@@ -21,8 +21,13 @@ let package = Package(
         .library(name: "VoiceUI", targets: ["VoiceUI"]),
         .library(name: "MCPServer", targets: ["MCPServer"]),
         .library(name: "DocumentTools", targets: ["DocumentTools"]),
+        .library(name: "SoftwareUpdate", targets: ["SoftwareUpdate"]),
         .executable(name: "voice-model", targets: ["VoiceModelTool"]),
         .executable(name: "benchmark", targets: ["Benchmark"]),
+    ],
+    dependencies: [
+        // Exact, because the release tools have to match what is in the app.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
     ],
     targets: [
         .target(name: "EditorCore"),
@@ -41,6 +46,7 @@ let package = Package(
         .target(name: "VoiceUI", dependencies: ["BarControls", "DiagnosticLog", "SpeechInput", "VoiceCommands"]),
         .target(name: "MCPServer"),
         .target(name: "DocumentTools", dependencies: ["EditorCore", "MCPServer"]),
+        .target(name: "SoftwareUpdate", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
         .executableTarget(name: "Benchmark", dependencies: [
             "EditorCore", "EditorUI", "WordFormat", "MarkdownFormat", "HTMLFormat", "DocumentTools", "MCPServer", "SpeechInput", "SpokenText", "VoiceCommands",
@@ -61,6 +67,7 @@ let package = Package(
         .testTarget(name: "LayaModelTests", dependencies: ["LayaModel", "Decisions"]),
         .testTarget(name: "MCPServerTests", dependencies: ["MCPServer"]),
         .testTarget(name: "DocumentToolsTests", dependencies: ["DocumentTools", "MCPServer", "EditorCore", "MarkdownFormat"]),
+        .testTarget(name: "SoftwareUpdateTests", dependencies: ["SoftwareUpdate"]),
         .testTarget(name: "VoiceUITests", dependencies: ["VoiceUI", "VoiceCommands", "DiagnosticLog", "Decisions", "EditorCore", "SpeechInput"]),
     ],
     swiftLanguageModes: [.v6]

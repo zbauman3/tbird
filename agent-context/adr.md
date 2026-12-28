@@ -17,6 +17,25 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0046: Update with Sparkle, from GitHub releases
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** tbird was handed over by building it. The project owner wants to publish versions on GitHub, and wants tbird to find and install them itself.
+
+**Decision:**
+
+- **Sparkle** finds, checks, and installs updates. Replacing a running app safely is hard, and it is what most Mac apps outside the App Store use. It is in its own module, `SoftwareUpdate`.
+- **tbird gets no access to the network.** A separate process of Sparkle downloads. So it stays true that nothing leaves the Mac, and that tbird could not send anything if it tried.
+- **`appcast.xml` on `main` says which version is newest,** not GitHub's list of releases, because voice models are releases, too (ADR-0027). It lists only the newest version, and changes last, when everything else is done.
+- **Small updates:** 808 of 816 MB are the voice model. Copies of the last three versions only download what changed.
+- **Only published versions look for updates.** The release command builds in the address. A build for development would otherwise be replaced.
+- **Sparkle asks once** whether to look for updates by itself, the second time tbird opens. Until then, only the menu item does.
+- **Signed with an Apple Development certificate, and not checked by Apple.** That needs a paid membership, and tbird is for one person now. macOS warns once, at the first installation.
+
+**Consequences:** Releasing is one command (AGENTS.md). The key for updates needs a backup, and the repository has to stay public with its name. The certificate has to be renewed every December. To hand tbird to more people, get a Developer ID certificate, sign with it, and send each version to Apple for notarization. The key for updates stays the same, so installed copies can still update.
+
 ## ADR-0045: Links are written in a popover at the text
 
 - **Date:** 2026-12-28

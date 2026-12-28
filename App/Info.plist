@@ -138,6 +138,17 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>tbird turns what you say into text and commands. Your speech stays on this Mac.</string>
+	<key>SUFeedURL</key>
+	<string>$(UPDATE_FEED)</string>
+	<key>SUPublicEDKey</key>
+	<string>iuG9zF0CVBAZg/hRIgF7bnMpaIPgXTuKwuv3ZPO4XoE=</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<!-- Separate processes download and install updates, so that tbird itself needs no access to the network. -->
+	<key>SUEnableDownloaderService</key>
+	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

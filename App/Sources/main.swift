@@ -1,5 +1,7 @@
 import AppKit
+import DiagnosticLog
 import EditorUI
+import SoftwareUpdate
 
 // AI apps start tbird this way. Then it is only a helper without windows, and never gets past this line.
 if CommandLine.arguments.contains(AssistantHelper.argument) { AssistantHelper.run() }
@@ -11,8 +13,12 @@ _ = DocumentController()
 let about = AboutPanel(build: Diagnostics.build) {
     ["Voice model: \(VoiceModels.shared.chosen.title)"]
 }
+// Only published versions have one. It has to stay for as long as the menu.
+let updater = SoftwareUpdater { error in
+    Diagnostics.shared.log.add(AppEvent(title: "Update failed", message: error.localizedDescription, isError: true))
+}
 MainMenu.install(
-    in: app, appName: "tbird", about: about, appItems: [AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
+    in: app, appName: "tbird", about: about, updateItem: updater?.menuItem(), appItems: [AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
     clipboardItems: Formats.clipboardItems(), voiceItems: VoiceMenu.items(),
     helpItems: [Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )

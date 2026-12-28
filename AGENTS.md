@@ -46,6 +46,7 @@ If a user would expect a feature or action to work, it should work, and it shoul
 - **Language:** Swift 6
 - **UI:** AppKit for document windows and the text editor (`NSDocument`, TextKit 1), SwiftUI for the format bar, panels, and settings
 - **Project:** a standard Xcode project with a local Swift package, and no third-party project tools
+- **Updates:** [Sparkle](https://sparkle-project.org), the only outside library in the app
 
 ## Project structure
 
@@ -65,6 +66,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `MCPServer`: offers tools to AI apps with the Model Context Protocol, and carries calls from a helper process to the running app. Knows nothing about tbird
 - `DocumentTools`: the tools that let AI apps read and change open documents, and `FormatMerge`, which keeps what Markdown cannot show
 - `VoiceUI`: the microphone and pause buttons, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
+- `SoftwareUpdate`: finds and installs new versions with Sparkle. Knows nothing about tbird
 
 - `Benchmark`: a command line program that measures the speed of everything above
 
@@ -72,7 +74,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 
 Large types are split by topic into files such as `EditorTextView+Clipboard.swift`. What several outside formats need, such as reading numbers and colors, is in `EditorCore/FormatValues.swift`.
 
-`tools/claude-extension/` is what tbird > AI Access > Add to Claude Desktop… installs. The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voice-model/` trains the models for voice commands. Only `App/Sources/VoiceModels.swift` knows which models exist.
+`tools/claude-extension/` is what tbird > AI Access > Add to Claude Desktop… installs. The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voice-model/` trains the models for voice commands, and `tools/release/` publishes versions. Only `App/Sources/VoiceModels.swift` knows which models exist.
 
 `App/AppIcon.icon` is the app icon. Open it in Icon Composer to change it, then run `tools/export-logo.sh` for the README and the extension (ADR-0032).
 
@@ -129,15 +131,51 @@ CODE_SIGN_IDENTITY = Apple Development
 DEVELOPMENT_TEAM = <your team ID>
 ```
 
-`App/App.xcconfig` includes it. Never commit the team ID.
+`App/App.xcconfig` includes it. Never commit the team ID. Published versions are signed with this certificate, too, but not checked by Apple (ADR-0046), so anyone who inspects a download can see who signed it.
 
-## Versions
+## Releases
 
-`App/Version.xcconfig` is the only place that sets the version. Every build also records its commit, and tbird > About tbird shows the version, the commit, and the voice model.
+People install tbird from [GitHub releases](https://github.com/zbauman3/tbird/releases), and tbird > Check for Updates… gets every later version from there (ADR-0046). One command does everything, from testing to publishing:
 
-- While the version starts with 0, raise the middle number for new features and the last one for fixes: 0.1.0, 0.1.1, 0.2.0.
-- Raise it when a build goes to the person who uses it, not with every commit. Commit the change by itself, and tag that commit: `git tag v0.2.0`, then `git push origin v0.2.0`.
-- "With changes" after the commit means that the build has edits that were never committed. Do not hand out such a build.
+```bash
+tools/release/release.sh 0.2.0
+```
+
+**Before you run it**
+
+1. Ask the project owner. Publishing is public, and the person who uses tbird gets it.
+2. Choose the version. While it starts with 0, raise the middle number for new features and the last one for fixes: 0.1.0, 0.1.1, 0.2.0. Do not change `App/Version.xcconfig` or add a tag yourself: the command does both.
+3. Write `tools/release/notes/0.2.0.md`, a few lines of Markdown about what is new. tbird shows them in the update window, so write for the person who uses it, not for developers.
+4. Commit and push everything. It only works from a clean `main`.
+
+**What it does:** It checks all of the above, runs all tests, sets the version, builds, signs, and packs tbird. It then makes a small update for each of the last three versions, and checks that installed copies will accept the files. Then it tags the commit, uploads to a draft, compares the uploaded files with the ones here, and publishes. Last of all it commits `appcast.xml`. That file is what installed copies read, so nobody hears about a version before it is complete.
+
+- It uploads about 800 MB, because of the voice model, so run it in the background.
+- macOS may ask whether `generate_appcast` can use the key for updates. Only the owner can answer. "Always Allow" stops it from asking again, until Sparkle is updated.
+- `--prepare` before the version stops before anything is published. The files are in `build/releases/`.
+
+**When something goes wrong**
+
+- *It stopped partway:* fix what it says, commit, and run the same command again. It goes on from there. If the tag is on GitHub already and the fix needed a commit, use the next version instead.
+- *A published version is bad:* publish a higher one with the fix. Installed copies never go back. To stop offering the bad one in the meantime, revert the commit "Offer version …" and push.
+- *Someone cannot update:* ask for Help > Export Debug Log…, which has the reason under "Update failed". tbird has to be in the Applications folder. Replacing it by hand with the newest download always works, and keeps documents and settings.
+
+**Never change these.** Copies that are installed already depend on them, and would be cut off from updates:
+
+- The address of `appcast.xml`. That rules out renaming the repository, its `main` branch, or that file, and making the repository private.
+- `SUPublicEDKey` in `App/Info.plist`, and the bundle identifier.
+
+**The key for updates:** Installed copies only accept updates that are signed with one private key. It is in the login Keychain of the owner's Mac, under the account `tbird`, and nowhere in the repository. Without it, nobody can be updated anymore, so it needs a backup. This writes it to a file, whose content belongs in a password manager. Delete the file right after:
+
+```bash
+TbirdKit/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account tbird -x ~/Desktop/tbird-update-key
+```
+
+On a new Mac, `-f` in place of `-x` puts it back. Never print the key, and never commit it.
+
+**Builds for development** have no Check for Updates…, so that a published version never replaces them. "With changes" after the commit in tbird > About tbird means that a build has edits that were never committed. Do not hand out such a build.
+
+`App/Version.xcconfig` is the only place that sets the version. Every build also records its commit, and the About window shows both.
 
 ## Workflow
 
