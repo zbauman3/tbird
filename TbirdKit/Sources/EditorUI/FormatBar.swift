@@ -15,6 +15,8 @@ enum BarControl {
     struct Group {
         var spacing: CGFloat = 1
         let controls: [BarControl]
+        /// Only buttons get a common background. The boxes for the style, font, and size have their own.
+        var isShaded: Bool { controls.allSatisfy { $0.symbol != nil } }
     }
 
     /// This is the place to add, move, and group controls.
@@ -90,7 +92,7 @@ struct FormatBar<Leading: View>: View {
             leading
             ForEach(BarControl.groups.indices, id: \.self) { index in
                 let group = BarControl.groups[index]
-                HStack(spacing: scale(group.spacing)) {
+                BarGroup(spacing: group.spacing, isShaded: group.isShaded) {
                     ForEach(group.controls.indices, id: \.self) { BarControlView(model: model, control: group.controls[$0]) }
                 }
             }
