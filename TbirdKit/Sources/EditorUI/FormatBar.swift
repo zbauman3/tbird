@@ -45,7 +45,7 @@ enum BarControl {
             .toggle("Subscript", symbol: "textformat.subscript", .subscript),
             .menu(CommandMenus.capitalization(), symbol: "characters.uppercase"),
         ]),
-        Group(controls: [.button("Clear Formatting", symbol: "eraser", .formatText(.clear))]),
+        Group(controls: [.button("Clear Styles", symbol: "eraser", .formatText(.clear))]),
     ]
 
     @MainActor static var all: [BarControl] { groups.flatMap(\.controls) }

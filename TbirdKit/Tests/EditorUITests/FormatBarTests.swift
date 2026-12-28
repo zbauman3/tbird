@@ -115,8 +115,8 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         let clipboard = made(from: CommandMenus.clipboard()), alignment = made(from: CommandMenus.alignment())
         for menu in [clipboard, alignment] { NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu) }
         #expect(clipboard.items.filter { !$0.isSeparatorItem && !$0.isSectionHeader }.map { $0.accessibilityLabel() } == [
-            "Copy With Format", "Copy Without Format", "Copy Styles Only",
-            "Paste With Format", "Paste Without Format", "Paste With Destination Format", "Paste Styles Only",
+            "Copy With Styles", "Copy Without Styles", "Copy Styles Only",
+            "Paste With Styles", "Paste Without Styles", "Paste With Destination Styles", "Paste Styles Only",
         ])
         #expect(alignment.items.first?.accessibilityLabel() == "Align Left")
     }

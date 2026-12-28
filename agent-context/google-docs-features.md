@@ -46,12 +46,12 @@ Features marked † come from general knowledge and were not confirmed in the so
 | Font size | Set a number | Core |
 | Text color | | Core |
 | Highlight color | | Core |
-| Clear formatting | Back to the plain style | Core |
+| Clear styles | Back to the plain style | Core |
 | Superscript and subscript | | Core |
 | Capitalization | Lowercase, uppercase, title case | Core |
 | Small caps | Only kept in documents that have it (ADR-0034) | Skip |
 | Letter spacing | Only kept in documents that have it (ADR-0034) | Skip |
-| Copy formatting | Copy the look of some text and apply it elsewhere | Core |
+| Copy styles | Copy the look of some text and apply it elsewhere | Core |
 | Add more fonts | From Google's font library | Skip |
 
 ## 2. Paragraphs and styles
@@ -91,7 +91,7 @@ Features marked † come from general knowledge and were not confirmed in the so
 |---|---|---|
 | Undo and redo | | Core |
 | Cut, copy, paste | | Core |
-| Copy or paste without formatting | Pasted text can also match the text around it | Core |
+| Copy or paste without styles | Pasted text can also match the text around it | Core |
 | Select by character, word, line, or paragraph | | Core |
 | Select all | | Core |
 | Drag and drop text † | | Core |

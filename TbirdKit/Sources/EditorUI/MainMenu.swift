@@ -61,9 +61,9 @@ public enum MainMenu {
             .separator(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
-            item("Copy Without Formatting", #selector(EditorTextView.copyWithoutFormatting(_:))),
+            item("Copy Without Styles", #selector(EditorTextView.copyWithoutStyles(_:))),
             item("Paste", #selector(NSText.paste(_:)), "v"),
-            item("Paste Without Formatting", #selector(EditorTextView.pasteWithoutFormatting(_:))),
+            item("Paste Without Styles", #selector(EditorTextView.pasteWithoutStyles(_:))),
             item("Paste and Match Style", #selector(NSTextView.pasteAsPlainText(_:)), "v", [.command, .option, .shift]),
         ] + clipboardItems + [
             item("Delete", #selector(NSText.delete(_:))),

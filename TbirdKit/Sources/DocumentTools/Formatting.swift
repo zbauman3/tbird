@@ -46,7 +46,7 @@ extension DocumentTools {
 
     private func changes(_ arguments: [String: JSON]) throws -> (text: [TextFormatChange], paragraph: [ParagraphChange]) {
         var text: [TextFormatChange] = [], paragraph: [ParagraphChange] = []
-        if try value("clear_formatting", arguments, \.bool) == true { text.append(.clear) }
+        if try value("clear_styles", arguments, \.bool) == true { text.append(.clear) }
         if let isOn = try value("bold", arguments, \.bool) { text.append(.bold(isOn)) }
         if let isOn = try value("italic", arguments, \.bool) { text.append(.italic(isOn)) }
         if let isOn = try value("underline", arguments, \.bool) { text.append(.underline(isOn)) }
@@ -110,7 +110,7 @@ extension DocumentTools {
         guard let text = try value(name, arguments, \.string) else { return nil }
         if text == "none" { return (nil, ()) }
         if let named = names.first(where: { $0.name.lowercased() == text.lowercased() }) { return (named.color, ()) }
-        // `read_formatting` gives every color as a number.
+        // `read_styles` gives every color as a number.
         guard text.hasPrefix("#"), let color = DocumentColor(hex: text.dropFirst()), allowsOthers || names.contains(where: { $0.color.hex == color.hex }) else {
             throw Problem(message: "\(name) can be \(allowsOthers ? "like #1E8E3E, " : "")none, or \(names.map { $0.name.lowercased() }.joined(separator: ", ")), but not \(text).")
         }
@@ -130,7 +130,7 @@ extension DocumentTools {
         "font_size": ["type": "number", "minimum": 1, "maximum": 400, "description": "In points. Normal text has 14."],
         "color": ["type": "string", "description": "The text color: a name such as blue, a value such as #1E8E3E, or none for the usual one. Names look good in light and dark mode."],
         "highlight": ["type": "string", "description": "The color behind the text: \(names(NamedColor.highlight)), or none."],
-        "clear_formatting": ["type": "boolean", "description": "First remove everything that was set on the text itself, except links."],
+        "clear_styles": ["type": "boolean", "description": "First remove everything that was set on the text itself, except links."],
         "style": .object(["type": "string", "enum": options(NamedStyle.self), "description": "The kind of paragraph. Like all paragraph properties, it applies to the whole paragraph around a text."]),
         "alignment": .object(["type": "string", "enum": options(Alignment.self)]),
         "line_spacing": ["type": "number", "minimum": 0.5, "maximum": 10, "description": "A multiple of the normal line height. The usual value is 1.15."],

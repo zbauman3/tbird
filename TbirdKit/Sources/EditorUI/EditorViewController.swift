@@ -49,10 +49,10 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         textView.cutSelection(to: .general, byWord: true)
     }
 
-    public func paste(withFormatting: Bool) -> Bool {
-        let types = withFormatting ? textView.readablePasteboardTypes : [.string]
+    public func paste(withStyles: Bool) -> Bool {
+        let types = withStyles ? textView.readablePasteboardTypes : [.string]
         guard NSPasteboard.general.availableType(from: types) != nil else { return false }
-        if withFormatting { textView.paste(nil) } else { textView.pasteWithoutFormatting(nil) }
+        if withStyles { textView.paste(nil) } else { textView.pasteWithoutStyles(nil) }
         return true
     }
 

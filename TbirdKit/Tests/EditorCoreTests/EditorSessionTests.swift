@@ -355,9 +355,9 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
     @Test func copiesStyleToOtherText() {
         let s = session("one two\nthree", 0..<3)
         s.perform(.toggle(.bold))
-        s.perform(.copyFormat)
+        s.perform(.copyStyles)
         s.perform(.select(8..<13))
-        s.perform(.pasteFormat)
+        s.perform(.pasteStyles)
         #expect(s.isOn(.bold))
         #expect(s.document.text == "one two\nthree")
     }
@@ -790,7 +790,7 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
     @Test func aMomentLastsUntilSomethingHappens() {
         let s = session("one two", 0..<3)
         let moment = s.moment
-        _ = (s.isOn(.bold), s.canPerform(.copyFormat), s.directFormat)
+        _ = (s.isOn(.bold), s.canPerform(.copyStyles), s.directFormat)
         s.perform(.select(0..<3))
         #expect(s.moment == moment, "The same selection again is nothing new")
         s.perform(.toggle(.bold))
@@ -806,7 +806,7 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
     @Test func copyingALookReachesOtherWindows() {
         let s = session("one", 0..<3), other = session("two", 0..<3)
         let moment = other.moment
-        s.perform(.copyFormat)
+        s.perform(.copyStyles)
         #expect(other.moment != moment, "Now it can be applied there")
     }
 }

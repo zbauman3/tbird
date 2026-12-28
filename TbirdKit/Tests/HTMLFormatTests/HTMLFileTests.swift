@@ -193,7 +193,7 @@ import Testing
         #expect(imported.document.text == "quote\ncode\nTitle\na\nb\n\n\nc\nin\nd\n")
         #expect(imported.document.paragraphs.first { $0.paragraph.text == "a" }?.paragraph.runs[0].format.bold == true)
         #expect(Set(imported.leftOut.map(\.name)) == [
-            "Block quotes", "Images", "Horizontal lines", "Code formatting", "Videos and other embedded content", "Merged cells", "Tables inside tables",
+            "Block quotes", "Images", "Horizontal lines", "Code styles", "Videos and other embedded content", "Merged cells", "Tables inside tables",
         ])
     }
 }

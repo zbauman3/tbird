@@ -113,6 +113,7 @@ cut that => change.clipboard.cut
 copy the last sentence => change.clipboard.copy | sentence last
 paste => change.clipboard.paste
 paste without formatting => change.clipboard.plain
+paste without styles => change.clipboard.plain
 copy this paragraph => change.clipboard.copy | paragraph current
 
 # Change: looks
@@ -165,10 +166,17 @@ highlight it in green => change.highlight.green
 make the highlight pink => change.highlight.pink
 remove the highlight => change.highlight.none
 clear formatting => change.clear
+clear styles => change.clear
+remove all styles => change.clear
+remove the styles from the last word => change.clear | word last
 remove all formatting => change.clear
 make it plain => change.clear
 copy the style => change.copy-style.copy
 paste style => change.copy-style.paste
+copy styles => change.copy-style.copy
+copy the styles only => change.copy-style.copy
+paste styles => change.copy-style.paste
+paste styles only => change.copy-style.paste
 make that uppercase => change.case.upper
 all caps => change.case.upper
 capitalize the last word => change.case.title | word last

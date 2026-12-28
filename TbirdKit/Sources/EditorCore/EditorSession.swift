@@ -98,13 +98,13 @@ public final class EditorSession {
         case .insertText, .insertParagraph, .insertContent, .replaceText, .replaceBlocks, .formatPlaces: return true
         case .insertPlainText(let text, _, _): return !text.isEmpty
         case .formatParagraphs(.checked): return canPerform(.toggleChecked)
-        case .toggle, .formatText, .copyFormat, .formatParagraphs, .toggleList: return true
+        case .toggle, .formatText, .copyStyles, .formatParagraphs, .toggleList: return true
         case .find(let query, _), .replaceAll(let query, _): return document.match(for: query, .forward, of: 0..<0) != nil
         case .setLink(let address):
             return address.map { LinkAddress.completed($0) != nil } ?? (selectedLink != nil)
         case .addLink(let address, _): return LinkAddress.completed(address) != nil
         case .linkToHeading(let position): return document.outline.contains { $0.position == position }
-        case .pasteFormat: return Self.copiedFormat != nil
+        case .pasteStyles: return Self.copiedFormat != nil
         case .delete(let direction, let unit, _):
             // Going backward into a table only moves the cursor there.
             return deletingRemovesFormat(direction, unit) || !rangeToDelete(direction, unit).isEmpty
@@ -149,8 +149,8 @@ public final class EditorSession {
         case .formatText(let change): format(change, named: command.title)
         case .formatTyping(let format): type(in: format)
         case .find(let query, let direction): find(query, direction)
-        case .copyFormat: copyFormat()
-        case .pasteFormat: pasteFormat()
+        case .copyStyles: copyStyles()
+        case .pasteStyles: pasteStyles()
         default: edit(command)
         }
         return true

@@ -43,8 +43,8 @@ final class Document: NSDocument {
             return switch action {
             case .cut: editor.cutSelection()
             case .copy: editor.copySelection()
-            case .paste: editor.paste(withFormatting: true)
-            case .pastePlain: editor.paste(withFormatting: false)
+            case .paste: editor.paste(withStyles: true)
+            case .pastePlain: editor.paste(withStyles: false)
             }
         }
         voice.moveLine = { [weak editor = content.editor] in editor?.moveLine($0) ?? false }

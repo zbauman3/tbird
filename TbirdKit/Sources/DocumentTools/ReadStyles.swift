@@ -2,14 +2,14 @@ import EditorCore
 import Foundation
 import MCPServer
 
-/// `read_formatting`: describes looks with the same names and values that `format_document` takes.
+/// `read_styles`: describes looks with the same names and values that `format_document` takes.
 extension DocumentTools {
     /// More would fill the model's memory with looks that are mostly the same.
     static let paragraphLimit = 100
 
-    func readFormatting(_ arguments: [String: JSON]) throws -> ToolResult {
+    func readStyles(_ arguments: [String: JSON]) throws -> ToolResult {
         let document = try document(arguments, isRequired: false), content = document.session.document
-        try refuseUnknown(arguments, besides: Self.readFormattingProperties)
+        try refuseUnknown(arguments, besides: Self.readStylesProperties)
         let places = try places(arguments, in: document.session) ?? content.paragraphs.map(\.range)
         let all = content.paragraphs(touching: places)
         let skipped = try max(value("skip", arguments, \.int) ?? 0, 0)
@@ -18,7 +18,7 @@ extension DocumentTools {
         let lines = part.map { item, place in String(decoding: describe(item, in: place, of: content, tables: tables).data, as: UTF8.self) }
         let last = skipped + part.count
         let rest = last < all.count ? " Paragraphs \(skipped + 1) to \(last) of \(all.count). For more, set skip to \(last)." : ""
-        return ToolResult("Formatting in \(Self.label(document)), one paragraph per line. What is missing has its usual value.\(rest)", lines.joined(separator: "\n"))
+        return ToolResult("Styles in \(Self.label(document)), one paragraph per line. What is missing has its usual value.\(rest)", lines.joined(separator: "\n"))
     }
 
     private func describe(_ item: LocatedParagraph, in place: Range<Int>, of document: RichDocument, tables: [Int]) -> JSON {
@@ -66,7 +66,7 @@ extension DocumentTools {
 
     private static func hex(_ color: DocumentColor) -> JSON { .string("#" + color.hex) }
 
-    nonisolated static let readFormattingProperties: [String: JSON] = placeProperties.merging([
+    nonisolated static let readStylesProperties: [String: JSON] = placeProperties.merging([
         "document": ["type": "string", "description": "The id from list_documents. Without it, the document in front."],
         "skip": ["type": "integer", "minimum": 0, "description": "How many paragraphs to leave out at the start. An answer has at most 100."],
     ]) { $1 }

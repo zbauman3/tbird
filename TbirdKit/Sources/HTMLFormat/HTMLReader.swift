@@ -187,7 +187,7 @@ struct HTMLReader {
         case "p" where node.classes.contains("title"): setStyle(.title, &new)
         case "p" where node.classes.contains("subtitle"): setStyle(.subtitle, &new)
         case "code", "kbd", "samp", "tt", "pre":
-            if !new.isInCode { leftOut.add("Code formatting", note: "The text was kept.") }
+            if !new.isInCode { leftOut.add("Code styles", note: "The text was kept.") }
             new.isInCode = true
             if node.name == "pre" { new.keepsSpaces = true }
         case "ul", "ol":

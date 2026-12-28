@@ -54,7 +54,7 @@ public final class DocumentTools {
             case "read_selection": return try await readSelection(call.arguments)
             case "edit_document": return try await edit(call.arguments)
             case "rewrite_document": return try await rewrite(call.arguments)
-            case "read_formatting": return try readFormatting(call.arguments)
+            case "read_styles": return try readStyles(call.arguments)
             case "format_document": return try format(call.arguments)
             case "create_document": return try await create(call.arguments)
             default: return .error("tbird has no tool named \(call.name).")

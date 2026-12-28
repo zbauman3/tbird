@@ -17,6 +17,34 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0043: The look of text is called "styles"
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** The copy and paste menu said "With Format" and "Styles Only" next to each other. Elsewhere, the same thing was "Formatting" or "Style".
+
+**Decision:** Wherever people or AI apps read a name for the look of text, it is "styles".
+
+| Where | Names |
+|---|---|
+| Copy and paste menu of the strip | With Styles, Without Styles, With Destination Styles, Styles Only |
+| Edit menu | Copy Without Styles, Paste Without Styles |
+| Format menu and strip | Copy Styles, Paste Styles, Clear Styles |
+| Undo | Text Styles, Paragraph Styles, Cell Styles |
+| Voice | "Copy styles", "paste styles", "clear styles", "paste without styles" |
+| Tools for AI apps | `read_styles`, and `clear_styles` in `format_document` |
+
+These stay as they are:
+
+- The Format menu, "Paste and Match Style", and "Paragraph Style" are standard names on the Mac.
+- "Format" as a verb, as in `format_document`, and for kinds of files, such as Markdown.
+- Voice still understands "style" and "formatting", because people will say them.
+- The `meaning` of voice commands. The trained model reads it, so it only changes together with a new model.
+- Types in the code, such as `TextFormat`.
+
+**Consequences:** New commands use "styles". AI apps that had permission to use `read_formatting` may ask again for `read_styles`.
+
 ## ADR-0042: The title stays visible in full screen
 
 - **Date:** 2026-12-28

@@ -27,9 +27,9 @@ enum CommandMenus {
             .divider,
             .submenu(capitalization()),
             .divider,
-            .command("Copy Style", .copyFormat, "c", [.command, .option]),
-            .command("Paste Style", .pasteFormat, "v", [.command, .option]),
-            .command("Clear Formatting", .formatText(.clear), "\\"),
+            .command("Copy Styles", .copyStyles, "c", [.command, .option]),
+            .command("Paste Styles", .pasteStyles, "v", [.command, .option]),
+            .command("Clear Styles", .formatText(.clear), "\\"),
         ])
     }
 
@@ -45,15 +45,15 @@ enum CommandMenus {
     static func clipboard() -> CommandList {
         CommandList("Copy and Paste", [
             .section(CommandList("Copy", [
-                .action("With Format", #selector(NSText.copy(_:)), spoken: "Copy With Format"),
-                .action("Without Format", #selector(EditorTextView.copyWithoutFormatting(_:)), spoken: "Copy Without Format"),
-                .command("Styles Only", .copyFormat, spoken: "Copy Styles Only"),
+                .action("With Styles", #selector(NSText.copy(_:)), spoken: "Copy With Styles"),
+                .action("Without Styles", #selector(EditorTextView.copyWithoutStyles(_:)), spoken: "Copy Without Styles"),
+                .command("Styles Only", .copyStyles, spoken: "Copy Styles Only"),
             ])),
             .section(CommandList("Paste", [
-                .action("With Format", #selector(NSText.paste(_:)), spoken: "Paste With Format"),
-                .action("Without Format", #selector(EditorTextView.pasteWithoutFormatting(_:)), spoken: "Paste Without Format"),
-                .action("With Destination Format", #selector(NSTextView.pasteAsPlainText(_:)), spoken: "Paste With Destination Format"),
-                .command("Styles Only", .pasteFormat, spoken: "Paste Styles Only"),
+                .action("With Styles", #selector(NSText.paste(_:)), spoken: "Paste With Styles"),
+                .action("Without Styles", #selector(EditorTextView.pasteWithoutStyles(_:)), spoken: "Paste Without Styles"),
+                .action("With Destination Styles", #selector(NSTextView.pasteAsPlainText(_:)), spoken: "Paste With Destination Styles"),
+                .command("Styles Only", .pasteStyles, spoken: "Paste Styles Only"),
             ])),
         ])
     }

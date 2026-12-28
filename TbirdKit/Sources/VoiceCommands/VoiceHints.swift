@@ -9,7 +9,7 @@ public enum VoiceHints {
         "superscript", "subscript", "uppercase", "lowercase", "title case", "unhighlight", "highlight in pink",
         "scratch that", "undo", "undo that", "redo", "redo that", "deselect", "select last word", "select previous word", "select next sentence", "select all",
         "delete that", "bold that", "heading one", "heading two", "subheading", "subtitle", "bulleted list", "numbered list", "checklist",
-        "uncheck", "indent", "unindent", "outdent", "justify", "double space", "unlink", "paste without formatting",
+        "uncheck", "indent", "unindent", "outdent", "justify", "double space", "unlink", "paste without styles",
         "go to the end", "go to the start", "go left", "dictation mode", "align right", "align left", "pause listening", "resume listening", "what can I say", "never mind",
     ]
 

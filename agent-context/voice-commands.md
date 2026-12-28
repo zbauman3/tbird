@@ -123,7 +123,7 @@ Turning something on or off is always explicit, never a toggle. "Bold" makes tex
 | Text style | "bold", "unbold", "not italic", "underline that", "superscript" | Applies to the text entered next |
 | Font, size | "change the font to Georgia", "size 18". Not "bigger" or "lighter" (ADR-0037) | Applies to the text entered next |
 | Color and highlight | "make it red", "highlight that" | Applies to the text entered next |
-| Clear or copy style | "clear formatting", "copy style", "paste style" | As in the menus |
+| Clear, copy, or paste styles | "clear styles", "copy styles", "paste styles". "Style" and "formatting" work, too (ADR-0043) | As in the menus |
 | Capitalization | "make that uppercase" | **Feedback:** nothing is selected |
 | Paragraph style | "make this a heading", "title" | The paragraph with the cursor |
 | Alignment, spacing, indent | "center this", "double space", "indent" | The paragraph with the cursor |

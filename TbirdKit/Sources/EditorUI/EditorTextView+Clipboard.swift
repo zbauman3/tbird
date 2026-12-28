@@ -88,7 +88,7 @@ extension EditorTextView {
         return session.perform(.insertPlainText(text, matchingDestination: matchingDestination, addingSpaces: needsSpaces(pasteboard)))
     }
 
-    @objc func copyWithoutFormatting(_ sender: Any?) {
+    @objc func copyWithoutStyles(_ sender: Any?) {
         if !copyPlainText(to: .general) { NSSound.beep() }
     }
 
@@ -97,7 +97,7 @@ extension EditorTextView {
         if !pastePlainText(from: .general, matchingDestination: true) { NSSound.beep() }
     }
 
-    @objc func pasteWithoutFormatting(_ sender: Any?) {
+    @objc func pasteWithoutStyles(_ sender: Any?) {
         if !pastePlainText(from: .general, matchingDestination: false) { NSSound.beep() }
     }
 
@@ -109,8 +109,8 @@ extension EditorTextView {
         case #selector(redo(_:)):
             (item as? NSMenuItem)?.title = session.undoManager.redoMenuItemTitle
             return session.canPerform(.redo)
-        case #selector(copyWithoutFormatting(_:)): return !session.selection.isEmpty
-        case #selector(pasteWithoutFormatting(_:)), #selector(pasteAsPlainText(_:)):
+        case #selector(copyWithoutStyles(_:)): return !session.selection.isEmpty
+        case #selector(pasteWithoutStyles(_:)), #selector(pasteAsPlainText(_:)):
             return NSPasteboard.general.availableType(from: [.string]) != nil
         default: return super.validateUserInterfaceItem(item)
         }

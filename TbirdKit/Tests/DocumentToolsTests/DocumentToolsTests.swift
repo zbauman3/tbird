@@ -186,7 +186,7 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(await !format(["paragraphs": "all", "list": "checklist"]).isError)
         #expect(session.document.paragraphs.allSatisfy { $0.paragraph.format.list?.kind == .checklist })
         session.perform(.select(1..<3))
-        #expect(await !format(["paragraphs": "selection", "clear_formatting": true, "italic": true]).isError)
+        #expect(await !format(["paragraphs": "selection", "clear_styles": true, "italic": true]).isError)
         #expect(session.document.paragraphs[0].paragraph.runs == [Run("M", red), Run("il", text { $0.italic = true }), Run("k", red)])
         #expect(await !format(["text": "Eggs", "style": "heading1", "list": "none"]).isError)
         #expect(session.document.paragraphs[1].paragraph.format == ParagraphFormat(style: .heading1))
@@ -205,8 +205,8 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(session.document.paragraphs[0].paragraph.runs.count == 3)
     }
 
-    private func readFormatting(_ properties: [String: JSON] = [:]) async throws -> [JSON] {
-        let result = await tools.call(ToolCall("read_formatting", properties))
+    private func readStyles(_ properties: [String: JSON] = [:]) async throws -> [JSON] {
+        let result = await tools.call(ToolCall("read_styles", properties))
         #expect(!result.isError, "\(result.texts)")
         return try result.texts.last!.split(separator: "\n").map { try JSONDecoder().decode(JSON.self, from: Data($0.utf8)) }
     }
@@ -222,38 +222,38 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
             paragraph(Run("Plan", red), style: .heading1) { $0.alignment = .center },
             paragraph(Run("One "), Run("two", text { $0.bold = true; $0.highlight = DocumentColor(hex: "FFEE80") })),
             paragraph(Run("Milk"), change: { $0.list = ListItem(.bulleted, markerColor: DocumentColor(hex: "00FF00")); $0.indent = 1 }))
-        let all = try await readFormatting()
+        let all = try await readStyles()
         #expect(all == [
             ["style": "heading1", "alignment": "center", "parts": [["text": "Plan", "bold": true, "font": "Georgia", "font_size": 24, "color": "#FF0000"]]],
             ["style": "normal", "parts": [["text": "One ", "font_size": 14], ["text": "two", "bold": true, "font_size": 14, "highlight": "#FFEE80"]]],
             ["style": "normal", "list": "bulleted", "indent": 1, "marker_color": "#00FF00", "parts": [["text": "Milk", "font_size": 14]]],
         ])
-        #expect(try await readFormatting(["paragraphs": "lists"]) == [all[2]])
-        #expect(try await readFormatting(["text": "wo"]) == [["style": "normal", "parts": [["text": "wo", "bold": true, "font_size": 14, "highlight": "#FFEE80"]]]])
-        #expect(try await readFormatting(["skip": 2]) == [all[2]])
-        #expect(await tools.call(ToolCall("read_formatting", ["skip": 3])).isError)
-        #expect(await tools.call(ToolCall("read_formatting", ["size": 3])).isError)
+        #expect(try await readStyles(["paragraphs": "lists"]) == [all[2]])
+        #expect(try await readStyles(["text": "wo"]) == [["style": "normal", "parts": [["text": "wo", "bold": true, "font_size": 14, "highlight": "#FFEE80"]]]])
+        #expect(try await readStyles(["skip": 2]) == [all[2]])
+        #expect(await tools.call(ToolCall("read_styles", ["skip": 3])).isError)
+        #expect(await tools.call(ToolCall("read_styles", ["size": 3])).isError)
         #expect(!session.undoManager.canUndo, "Reading changes nothing")
         session.perform(.select(5..<7))
-        #expect(try await readFormatting(["paragraphs": "selection"]) == [["style": "normal", "parts": [["text": "On", "font_size": 14]]]])
+        #expect(try await readStyles(["paragraphs": "selection"]) == [["style": "normal", "parts": [["text": "On", "font_size": 14]]]])
     }
 
     @Test func longDocumentsAreReadInParts() async throws {
         library.documents = []
         _ = library.create(named: "Long", RichDocument(text: (1...130).map { "Line \($0)" }.joined(separator: "\n")))
-        #expect(try await readFormatting().count == 100)
-        #expect(await tools.call(ToolCall("read_formatting")).texts[0].contains("set skip to 100"))
-        #expect(try await readFormatting(["skip": 100]).count == 30)
+        #expect(try await readStyles().count == 100)
+        #expect(await tools.call(ToolCall("read_styles")).texts[0].contains("set skip to 100"))
+        #expect(try await readStyles(["skip": 100]).count == 30)
     }
 
     @Test func whatIsReadCanBeGivenToOtherText() async throws {
         let session = open(paragraph(Run("Plan", red), style: .heading1) { $0.alignment = .right; $0.spaceAfter = 9; $0.indent = 2 }, paragraph(Run("Next")))
-        guard case .object(var look) = try await readFormatting(["text": "Plan"])[0], case .array(let parts)? = look.removeValue(forKey: "parts"),
+        guard case .object(var look) = try await readStyles(["text": "Plan"])[0], case .array(let parts)? = look.removeValue(forKey: "parts"),
               case .object(var part) = parts[0] else { Issue.record("No look"); return }
         part["text"] = "Next"
         #expect(await !format(look.merging(part) { $1 }).isError)
         #expect(session.document.paragraphs[1].paragraph.format == session.document.paragraphs[0].paragraph.format)
-        let found = try await readFormatting()
+        let found = try await readStyles()
         #expect(found[0]["parts"] == .array(parts))
         #expect(found[1]["parts"] == [.object(part)])
     }
@@ -268,7 +268,7 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         let last = table.rows[1][1].format
         #expect(last.borderColor == NamedColor.text[4].color && last.borderWidth == 2 && last.padding == 12 && last.verticalAlignment == .middle)
         #expect(session.selection == 0..<0)
-        #expect(try await readFormatting(["row": 2, "column": 2]) == [[
+        #expect(try await readStyles(["row": 2, "column": 2]) == [[
             "style": "normal", "table": 1, "row": 2, "column": 2, "border_color": "#00898F", "border_width": 2, "cell_padding": 12, "vertical_alignment": "middle",
             "parts": [["text": "3", "font_size": 14]],
         ]])

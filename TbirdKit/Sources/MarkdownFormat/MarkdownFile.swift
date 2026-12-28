@@ -100,7 +100,7 @@ struct MarkdownReader {
         if intent.contains(.stronglyEmphasized) { format.bold = true }
         if intent.contains(.emphasized) { format.italic = true }
         if intent.contains(.strikethrough) { format.strikethrough = true }
-        if intent.contains(.code) { leftOut.add("Code formatting", note: "The text was kept.") }
+        if intent.contains(.code) { leftOut.add("Code styles", note: "The text was kept.") }
         if let link = run.link {
             // Without a scheme, a link points to another file or part of a website.
             format.link = link.scheme == nil ? nil : LinkAddress.completed(link.absoluteString)
@@ -119,7 +119,7 @@ struct MarkdownReader {
             case .orderedList: lists.append(true)
             case .unorderedList: lists.append(false)
             case .listItem: item = item ?? part.identity
-            case .codeBlock: leftOut.add("Code formatting", note: "The text was kept.")
+            case .codeBlock: leftOut.add("Code styles", note: "The text was kept.")
             case .blockQuote: leftOut.add("Block quotes", note: "The text was kept.")
             case .thematicBreak: return leftOut.add("Horizontal lines")
             case .tableCell(let column): cell = (cell?.row ?? 0, column)

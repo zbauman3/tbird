@@ -17,7 +17,7 @@ enum Refusals {
         case .find(let query, _), .replaceAll(let query, _): "“\(query.text)” is not in the document."
         case .delete: "There is nothing to delete here."
         case .changeCase: nothingSelected
-        case .pasteFormat: "No style has been copied yet. Try “copy style” first."
+        case .pasteStyles: "No styles have been copied yet. Try “copy styles” first."
         case .setLink(nil): "There is no link here."
         case .toggleChecked, .formatParagraphs(.checked): "The cursor is not in a checklist. Try “make this a checklist”."
         case .insertTableRow, .insertTableColumn, .deleteTableRows, .deleteTableColumns, .deleteTable, .formatCells, .moveToCell,

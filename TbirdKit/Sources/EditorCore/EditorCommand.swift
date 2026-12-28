@@ -74,9 +74,9 @@ public enum EditorCommand: Hashable, Sendable {
     case addLink(String, to: Range<Int>)
     /// Links to the heading at a position, and keeps working if that heading is renamed.
     case linkToHeading(at: Int)
-    /// Remembers the look of the selection, to use on other text with `pasteFormat`.
-    case copyFormat
-    case pasteFormat
+    /// Remembers the look of the selection, to use on other text with `pasteStyles`.
+    case copyStyles
+    case pasteStyles
     case formatParagraphs(ParagraphChange)
     /// Puts the paragraphs in a list, or takes them out if they are all in it already.
     case toggleList(ListKind)
@@ -123,12 +123,12 @@ extension EditorCommand {
             case .superscript: "Superscript"
             case .subscript: "Subscript"
             }
-        case .formatText(.clear): "Clear Formatting"
+        case .formatText(.clear): "Clear Styles"
         case .formatText(.link): "Link"
-        case .formatText, .formatTyping, .formatPlaces: "Text Formatting"
-        case .copyFormat: "Copy Style"
-        case .pasteFormat: "Paste Style"
-        case .formatParagraphs: "Paragraph Formatting"
+        case .formatText, .formatTyping, .formatPlaces: "Text Styles"
+        case .copyStyles: "Copy Styles"
+        case .pasteStyles: "Paste Styles"
+        case .formatParagraphs: "Paragraph Styles"
         case .toggleList: "List"
         case .toggleChecked: "Check Item"
         case .insertTable: "Insert Table"
@@ -138,7 +138,7 @@ extension EditorCommand {
         case .deleteTableColumns: "Delete Column"
         case .deleteTable: "Delete Table"
         case .setTableColumnWidths, .setTableRowHeight: "Resize Table"
-        case .formatCells: "Cell Formatting"
+        case .formatCells: "Cell Styles"
         }
     }
 }

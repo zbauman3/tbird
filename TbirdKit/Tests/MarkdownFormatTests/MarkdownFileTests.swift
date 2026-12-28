@@ -103,7 +103,7 @@ import Testing
         ```
         """)
         #expect(imported.document.text == "quote\n code other\nlet a = 1\nlet b = 2")
-        #expect(Set(imported.leftOut.map(\.name)) == ["Block quotes", "Images", "Code formatting", "Links to other files or headings", "Horizontal lines"])
+        #expect(Set(imported.leftOut.map(\.name)) == ["Block quotes", "Images", "Code styles", "Links to other files or headings", "Horizontal lines"])
     }
 
     /// Whatever is typed must come back as the same words, not as formatting.

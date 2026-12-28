@@ -12,18 +12,18 @@ extension EditorSession {
         }
     }
 
-    func copyFormat() {
+    func copyStyles() {
         var text = directFormat
         text.link = nil
         Self.copiedFormat = (text, firstParagraph.paragraph.format)
     }
 
     /// With text selected, only the text changes, unless whole paragraphs are selected.
-    func pasteFormat() {
+    func pasteStyles() {
         guard let copied = Self.copiedFormat else { return }
         let items = selectedParagraphs
         let coversParagraphs = selection.isEmpty || selection.lowerBound <= items[0].start && selection.upperBound >= items.last!.end
-        commit(named: "Paste Style") { document, _ in
+        commit(named: "Paste Styles") { document, _ in
             let range = selection.isEmpty ? items[0].range : selection
             document.transformRuns(in: range) { run, _ in
                 let link = run.format.link

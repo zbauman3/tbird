@@ -201,7 +201,7 @@ func measureTools() async {
     func undo() { test.perform(.undo) }
     await watch.measure("tools: list documents", times: 5, showsBlocking: true) { _ = await call("list_documents") }
     await watch.measure("tools: read", times: 5, showsBlocking: true) { _ = await call("read_document") }
-    await watch.measure("tools: read formatting", times: 5) { _ = await call("read_formatting") }
+    await watch.measure("tools: read styles", times: 5) { _ = await call("read_styles") }
     let line = await call("read_document").texts[1].split(separator: "\n").first { $0.count > 200 }!
     await watch.measure("tools: edit one place", times: 3, showsBlocking: true) { _ = await call("edit_document", ["old_text": .string(String(line)), "new_text": .string("New. " + line)]) } reset: { undo() }
     await watch.measure("tools: edit everywhere", times: 2, showsBlocking: true) { _ = await call("edit_document", ["old_text": "river", "new_text": "stream", "replace_all": true]) } reset: { undo() }
