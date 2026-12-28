@@ -115,7 +115,8 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         let clipboard = made(from: CommandMenus.clipboard()), alignment = made(from: CommandMenus.alignment())
         for menu in [clipboard, alignment] { NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu) }
         #expect(clipboard.items.filter { !$0.isSeparatorItem && !$0.isSectionHeader }.map { $0.accessibilityLabel() } == [
-            "Copy With Format", "Copy Without Format", "Paste With Format", "Paste Without Format", "Paste With Destination Format",
+            "Copy With Format", "Copy Without Format", "Copy Styles Only",
+            "Paste With Format", "Paste Without Format", "Paste With Destination Format", "Paste Styles Only",
         ])
         #expect(alignment.items.first?.accessibilityLabel() == "Align Left")
     }
@@ -151,7 +152,8 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
     }
 
     @Test func menusFollowTheSelection() throws {
-        let items = CommandMenus.clipboard().items
+        // The styles do not go through the clipboard. See `stylesAreCopiedFromTheMenu`.
+        let items = CommandMenus.clipboard().items.filter { if case .action = $0.job { true } else { false } }
         let copies = items.filter { $0.spoken?.hasPrefix("Copy") == true }, pastes = items.filter { $0.spoken?.hasPrefix("Paste") == true }
         #expect(copies.count == 2 && pastes.count == 3)
         #expect(copies.allSatisfy { !model.canRun($0) })
@@ -169,6 +171,21 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         #expect(!model.canRun(height))
         session.perform(.insertTable(rows: 1, columns: 1))
         #expect(model.canRun(height))
+    }
+
+    @Test func stylesAreCopiedFromTheMenu() throws {
+        let items = CommandMenus.clipboard().items
+        let copy = try #require(items.first { $0.spoken == "Copy Styles Only" }), paste = try #require(items.first { $0.spoken == "Paste Styles Only" })
+        session.perform(.select(0..<3))
+        session.perform(.toggle(.bold))
+        #expect(model.canRun(copy))
+        model.run(copy)
+        #expect(model.canRun(paste))
+        session.perform(.select(4..<7))
+        #expect(!session.isOn(.bold))
+        model.run(paste)
+        #expect(session.isOn(.bold))
+        #expect(session.document.paragraphs[0].paragraph.text == "one two")
     }
 
     /// Items of a menu that was open before stay alive. They look again when a menu opens, and not with every letter.

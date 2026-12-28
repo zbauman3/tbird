@@ -21,6 +21,7 @@ enum BarControl {
 
     /// This is the place to add, move, and group controls.
     @MainActor static let groups = [
+        Group(controls: [.menu(CommandMenus.clipboard(), symbol: "doc.on.clipboard")]),
         Group(controls: [.paragraphStyle]),
         Group(spacing: 6, controls: [.font, .fontSize]),
         Group(controls: [
@@ -44,12 +45,7 @@ enum BarControl {
             .toggle("Subscript", symbol: "textformat.subscript", .subscript),
             .menu(CommandMenus.capitalization(), symbol: "characters.uppercase"),
         ]),
-        Group(controls: [
-            .menu(CommandMenus.clipboard(), symbol: "doc.on.clipboard"),
-            .button("Copy Style", symbol: "eyedropper", .copyFormat),
-            .button("Paste Style", symbol: "paintbrush", .pasteFormat),
-            .button("Clear Formatting", symbol: "eraser", .formatText(.clear)),
-        ]),
+        Group(controls: [.button("Clear Formatting", symbol: "eraser", .formatText(.clear))]),
     ]
 
     @MainActor static var all: [BarControl] { groups.flatMap(\.controls) }

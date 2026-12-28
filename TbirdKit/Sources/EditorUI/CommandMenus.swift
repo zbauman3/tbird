@@ -47,11 +47,13 @@ enum CommandMenus {
             .section(CommandList("Copy", [
                 .action("With Format", #selector(NSText.copy(_:)), spoken: "Copy With Format"),
                 .action("Without Format", #selector(EditorTextView.copyWithoutFormatting(_:)), spoken: "Copy Without Format"),
+                .command("Styles Only", .copyFormat, spoken: "Copy Styles Only"),
             ])),
             .section(CommandList("Paste", [
                 .action("With Format", #selector(NSText.paste(_:)), spoken: "Paste With Format"),
                 .action("Without Format", #selector(EditorTextView.pasteWithoutFormatting(_:)), spoken: "Paste Without Format"),
                 .action("With Destination Format", #selector(NSTextView.pasteAsPlainText(_:)), spoken: "Paste With Destination Format"),
+                .command("Styles Only", .pasteFormat, spoken: "Paste Styles Only"),
             ])),
         ])
     }

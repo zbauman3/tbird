@@ -66,9 +66,9 @@ struct CommandList {
 extension CommandList.Entry {
     static func command(
         _ title: String, _ command: EditorCommand, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command,
-        symbol: String? = nil, color: DocumentColor? = nil
+        symbol: String? = nil, color: DocumentColor? = nil, spoken: String? = nil
     ) -> Self {
-        .item(.init(title: title, job: .command(command), key: key, modifiers: modifiers, symbol: symbol, color: color))
+        .item(.init(title: title, job: .command(command), key: key, modifiers: modifiers, symbol: symbol, color: color, spoken: spoken))
     }
 
     static func action(_ title: String, _ action: Selector, _ key: String = "", spoken: String? = nil) -> Self {
