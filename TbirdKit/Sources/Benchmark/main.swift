@@ -42,7 +42,7 @@ final class TestWindow {
         let content = DocumentViewController(session: session, clipboardFormats: [HTMLFile.converter])
         window = NSWindow(contentViewController: content)
         window.styleMask.insert(.fullSizeContentView)
-        window.addTitlebarAccessoryViewController(FormatBarController(editor: content.editor))
+        FormatBarController(editor: content.editor).add(to: window)
         window.isReleasedWhenClosed = false
         window.setFrame(NSRect(x: -20_000, y: -20_000, width: 1120, height: 720), display: false)
         window.orderBack(nil)

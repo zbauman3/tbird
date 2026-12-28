@@ -17,6 +17,19 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0042: The title stays visible in full screen
+
+- **Date:** 2026-12-28
+- **Status:** Accepted. Changes ADR-0040, which left out the toolbar
+
+**Context:** In full screen, the system hides the title bar until the pointer is at the top of the screen. The project owner wants to see the document title and the window buttons all the time.
+
+**Decision:** Every document window has an empty toolbar, which `FormatBarController.add(to:)` puts there. The system keeps toolbars visible in full screen, and the title is part of them. The toolbar is there outside of full screen, too, so that nothing has to change when a window goes in or out, or opens as a tab.
+
+The window buttons still hide. The system makes them invisible in full screen, and there is no setting for it in a window. Making them visible anyway did nothing, and copies of them covered the title.
+
+**Consequences:** The title bar is 8 points higher than without a toolbar.
+
 ## ADR-0041: The buttons of the strip come in five sizes
 
 - **Date:** 2026-12-28
@@ -39,7 +52,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Context:** The controls were in two bars, a system toolbar and a second row below it, both in AppKit. The project owner wants to redesign them freely, but keep the title bar as it is.
 
-**Decision:** The window keeps the system's title bar, with its buttons, title, and dragging, and has no toolbar. All controls are in one SwiftUI strip below it, a title bar accessory. Its parts:
+**Decision:** The window keeps the system's title bar, with its buttons, title, and dragging, and has no toolbar with controls. All controls are in one SwiftUI strip below it, a title bar accessory. Its parts:
 
 - `FormatBar.swift`: which controls there are, and how they are grouped, as data (`BarControl.groups`). The model and the tests use the same list. `BarControls`: how they look.
 - `FormatBarModel`: what they show and do, without knowing how they look.

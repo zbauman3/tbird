@@ -58,9 +58,10 @@ final class Document: NSDocument {
         voice.prepareReader = { try await VoiceModels.shared.reader() }
         let window = NSWindow(contentViewController: content)
         window.styleMask.insert(.fullSizeContentView)
-        window.addTitlebarAccessoryViewController(FormatBarController(editor: content.editor) { [weak self, voice] in
+        let bar = FormatBarController(editor: content.editor) { [weak self, voice] in
             VoiceControls(voice: voice) { self?.toggleListening(nil) }
-        })
+        }
+        bar.add(to: window)
         window.setContentSize(NSSize(width: 1120, height: 720))
         window.center()
         // A new window goes below and beside the one in front, so that it does not hide it.

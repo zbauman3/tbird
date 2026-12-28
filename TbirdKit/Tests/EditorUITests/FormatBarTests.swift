@@ -47,7 +47,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         let window = NSWindow(contentViewController: editor)
         window.isReleasedWhenClosed = false
         window.styleMask.insert(.fullSizeContentView)
-        window.addTitlebarAccessoryViewController(bar)
+        bar.add(to: window)
         window.setContentSize(NSSize(width: width, height: 500))
         window.layoutIfNeeded()
         return window
@@ -291,7 +291,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         let window = NSWindow(contentViewController: content)
         window.isReleasedWhenClosed = false
         window.styleMask.insert(.fullSizeContentView)
-        window.addTitlebarAccessoryViewController(bar)
+        bar.add(to: window)
         defer { window.close() }
         for width in [1120, FormatBarController.minimumWidth] {
             var heights: [CGFloat] = []

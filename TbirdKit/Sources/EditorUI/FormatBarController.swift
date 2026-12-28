@@ -2,7 +2,7 @@ import AppKit
 import BarControls
 import SwiftUI
 
-/// Puts the format bar into a window, right below the title bar. Add it with `addTitlebarAccessoryViewController`.
+/// Puts the format bar into a window, right below the title bar. Add it with `add(to:)`.
 public final class FormatBarController: NSTitlebarAccessoryViewController {
     /// Room for the widest controls. In a window this narrow, the bar has several rows.
     static let minimumWidth: CGFloat = 420
@@ -38,6 +38,17 @@ public final class FormatBarController: NSTitlebarAccessoryViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    /// Also gives the window an empty toolbar. In full screen, the system hides the title of a window that has none.
+    /// With one, the title is part of the toolbar, which stays.
+    public func add(to window: NSWindow) {
+        let toolbar = NSToolbar(identifier: "Title")
+        toolbar.allowsUserCustomization = false
+        toolbar.allowsDisplayModeCustomization = false
+        window.toolbar = toolbar
+        window.toolbarStyle = .unifiedCompact
+        window.addTitlebarAccessoryViewController(self)
     }
 
     public override func loadView() {
