@@ -19,6 +19,9 @@ public struct CommandNode: Sendable {
     public private(set) var children: [CommandNode] = []
     /// The child to use when none of them fits.
     private(set) var otherwise: String?
+    /// A phrase that starts with one of these words always means this node, so no model is asked. Only for words that
+    /// cannot start anything else, because the words after them can be any text from the document.
+    private(set) var firstWords: Set<String> = []
     /// Whether the children's phrases also lead to this node.
     private(set) var includesChildPhrases = true
 
@@ -43,11 +46,12 @@ public struct CommandNode: Sendable {
     /// A question with several answers.
     static func group(
         _ id: String, _ title: String, _ meaning: String, _ phrases: [String],
-        includesChildPhrases: Bool = true, otherwise: String? = nil, _ children: [CommandNode]
+        includesChildPhrases: Bool = true, otherwise: String? = nil, firstWords: Set<String> = [], _ children: [CommandNode]
     ) -> CommandNode {
         var node = CommandNode(id: id, title: title, meaning: meaning, phrases: phrases)
         node.children = children
         node.otherwise = otherwise
+        node.firstWords = firstWords
         node.includesChildPhrases = includesChildPhrases
         return node
     }

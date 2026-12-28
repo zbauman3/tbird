@@ -180,8 +180,13 @@ public struct CommandReader: Sendable {
         var reading = Reading(phrase: phrase)
         var parent = tree.root, node = tree.root
         var known: Set<String> = [], isDirect = true
+        // "Please select"
+        let words = Words(phrase), firstWord = words.texts.first { !tuning.fillers.contains($0) }
         while !node.children.isEmpty {
-            let answer = try await ask(node.question(path: reading.path, includingUntrained: tuning.knowsOnlyListedWords), about: phrase, &reading)
+            let certain = node.children.first { child in firstWord.map(child.firstWords.contains) == true }?.id ?? textToFind(in: words, node)
+            let answer = if let certain { certain } else {
+                try await ask(node.question(path: reading.path, includingUntrained: tuning.knowsOnlyListedWords), about: phrase, &reading)
+            }
             guard let next = node.child(answer) ?? node.child(node.otherwise) else { return reading }
             if answer == nil { isDirect = false }
             parent = node
@@ -189,7 +194,6 @@ public struct CommandReader: Sendable {
             known.formUnion(node.vocabulary)
             reading.path.append(node.id)
         }
-        let words = Words(phrase)
         // The unknown words of "select the word banana" are what to look for.
         if tuning.knowsOnlyListedWords, let sibling = parent.child(node.searchSibling), !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
             node = sibling
@@ -222,6 +226,15 @@ public struct CommandReader: Sendable {
         let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || Words.number($0) != nil }
         reading.isListed = isDirect && reading.isUnderstood && !reading.isRefused && reading.confidence == 1 && hasOnlyKnownWords
         return reading
+    }
+
+    /// The child for words to look for, if a phrase has nothing else after the first word of a node. A model could take
+    /// "gold statue" for a style, and "small table" for a table.
+    private func textToFind(in words: Words, _ node: CommandNode) -> String? {
+        let words = words.texts.filter { !tuning.fillers.contains($0) }, rest = words.dropFirst()
+        guard !tuning.knowsOnlyListedWords, let first = words.first, node.firstWords.contains(first) else { return nil }
+        let known = Set(node.allPhrases.flatMap { WordPattern.prepared($0).words }).union(TargetQuestions.vocabulary)
+        return rest.isEmpty || rest.contains { known.contains($0) || Words.number($0) != nil } ? nil : node.otherwise
     }
 
     private func ask(_ question: Question, about text: String, _ reading: inout Reading) async throws -> String? {

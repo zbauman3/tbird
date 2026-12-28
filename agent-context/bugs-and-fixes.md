@@ -1,7 +1,6 @@
 # Bugs & Fixes
 
 - **A recovered import can lose its name:** import a file, do not save it, let tbird crash, and then start tbird by opening another file. The text comes back, but the document is called "Untitled". Started by itself, tbird keeps the name. It is in the state of the window (`Document.encodeRestorableState`), which macOS probably skips in that case.
-- In the sentence "I was walking through a forest that was dark and winding when I came upon a gold statue with a large, fat man on top of it." When you're in command mode and say "select gold statue" it does not work.
 
 ## Maybe not bugs
 

@@ -88,6 +88,7 @@ Navigate, Select, and Change all use this to say which text is meant.
 - **Asking for more than there are** takes all there are. If there are none, the user gets feedback.
 
 - **Lines** are refused with a suggestion, because they depend on the width of the window.
+- **After "select", plain code finds searched text.** If no word after it is about commands, as in "select gold statue", all of them are words to look for. The model is not asked.
 - **Searched text** works for navigate, select, and replace. "Delete banana" is refused: say "select banana", then "delete".
 
 ## Navigate

@@ -48,6 +48,7 @@ Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/v
 - [ ] Retrain with phrases from real use. More training on made-up phrases is not worth much now (see "Better descriptions, and model 4" in [explorations.md](explorations.md))
   - Copy without styles (`change.clipboard.copy-plain`, ADR-0043). It works in its listed wordings, such as "copy without styles", but the model is not offered it, so looser ones, such as "copy just the words", do something else. With a new model, remove `isUntrained` from the node
   - Change the `meaning` of Clear Styles in `Change.swift` from "formatting" to "styles" with the new model
+  - Teach it that a description is not a command. Model 4.1 takes "select gold statue" for a style (italic, 42%), and "select small table" for deleting the table (89%), although nobody says "gold statue" for "make the statue gold". Train with searched text that has colors, sizes, and names of things in the editor in it, after every wording that takes searched text ("select", "find", "go to", "pick", "grab"), and with bare descriptions, such as "gold statue", that mean nothing. After "select", plain code already gets these right (`firstWords` in `CommandNode.swift`), so test the model without that
 
 #### 4. Speech to text
 

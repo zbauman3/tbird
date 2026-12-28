@@ -3,7 +3,7 @@ import EditorCore
 private let verbs = ["select", "grab", "pick", "choose"]
 
 extension CommandTree {
-    static let select = CommandNode.group("select", "Select", "Select text, so that something can be done with it", verbs, otherwise: "search", [
+    static let select = CommandNode.group("select", "Select", "Select text, so that something can be done with it", verbs, otherwise: "search", firstWords: ["select"], [
         .action(
             "unit", "Select", "Select words, sentences, paragraphs, or everything",
             verbs.flatMap { verb in TargetQuestions.unit.choices.flatMap(\.phrases).map { "\(verb) … \($0)" } } + ["select all"], usesTarget: true, phrasesNameTarget: true, searchSibling: "search"

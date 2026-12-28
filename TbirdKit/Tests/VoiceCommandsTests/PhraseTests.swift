@@ -87,6 +87,21 @@ private struct Stubborn: DecisionModel {
     func decide(_ question: Question, about text: String) -> Decision { Decision(answers[question.id], confidence: 1) }
 }
 
+/// Whatever a model says, "select" is about selecting, and words that mean nothing else are words to look for.
+@Test(arguments: ["gold statue", "small table", "large fat man", "red car"])
+func selectingNamedTextNeedsNoModel(text: String) async throws {
+    var tuning = VoiceTuning()
+    tuning.knowsOnlyListedWords = false
+    let model = Stubborn(answers: ["command": "change", "command.change": "table", "command.change.table": "delete-table", "command.select": "extend"])
+    for phrase in ["select \(text)", "Select \(text).", "please select \(text)"] {
+        let readings = try await CommandReader(model: model, tuning: tuning).read(phrase)
+        #expect(readings.map(\.code) == ["select.search | “\(text)”"])
+    }
+    // Here, the model has a say.
+    let others = try await CommandReader(model: model, tuning: tuning).read("small table")
+    #expect(others.first?.path.first == "change")
+}
+
 /// Models only know what exists, so they take a request for something else for the closest command.
 @Test(arguments: [
     ("make that 3 points bigger", "size", "points", "refused missing.size-step"),
@@ -123,9 +138,9 @@ private actor Clueless: DecisionModel {
 }
 
 @Test(arguments: [
-    ("delete the last word", true), ("please make it bold", true), ("find New York", true),
+    ("delete the last word", true), ("please make it bold", true), ("find New York", true), ("select banana", true),
     // These need a model: other words, text to look for that was not announced, and nothing listed.
-    ("I'd like the last word gone", false), ("delete banana", false), ("select banana", false), ("chuck it", false),
+    ("I'd like the last word gone", false), ("delete banana", false), ("grab banana", false), ("chuck it", false),
 ])
 func listedWordingsSkipTheModel(phrase: String, isListed: Bool) async throws {
     let model = Clueless()
