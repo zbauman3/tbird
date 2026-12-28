@@ -98,6 +98,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
             case .toggle(let title, _, _), .button(let title, _, _): [title]
             case .menu(let list, _): [list.title]
             case .textColor: ["Text Color"]
+            case .highlight: ["Highlight"]
             }
         }
         #expect(found.sorted() == expected.sorted())
@@ -188,6 +189,15 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         #expect(model.textColorName == "Red")
         session.perform(.undo)
         #expect(model.textColor == nil)
+    }
+
+    @Test func highlightFollowsTheSelection() {
+        #expect(model.highlight == nil && model.highlightName == "None")
+        session.perform(.select(0..<3))
+        session.perform(.formatText(.highlight(NamedColor.highlight[1].color)))
+        #expect(model.highlight == NamedColor.highlight[1].color && model.highlightName == "Green")
+        session.perform(.select(4..<7))
+        #expect(model.highlight == nil && model.textColor == nil)
     }
 
     @Test func stylesAreCopiedFromTheMenu() throws {

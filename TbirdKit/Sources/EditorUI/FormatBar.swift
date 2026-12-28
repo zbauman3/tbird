@@ -10,8 +10,8 @@ enum BarControl {
     case toggle(String, symbol: String, TextToggle)
     case button(String, symbol: String, EditorCommand)
     case menu(CommandList, symbol: String)
-    /// A menu whose picture shows the color of the text.
-    case textColor
+    /// Menus whose pictures show the color that the text has.
+    case textColor, highlight
 
     /// The controls that belong together, and the space between them at the smallest size.
     struct Group {
@@ -34,7 +34,7 @@ enum BarControl {
         ]),
         Group(controls: [
             .textColor,
-            .menu(CommandMenus.highlight(), symbol: "highlighter"),
+            .highlight,
         ]),
         Group(controls: [
             .menu(CommandMenus.alignment(), symbol: "text.alignleft"),
@@ -57,7 +57,7 @@ enum BarControl {
         switch self {
         case .toggle(_, _, let toggle): .toggle(toggle)
         case .button(_, _, let command): command
-        case .paragraphStyle, .font, .fontSize, .menu, .textColor: nil
+        case .paragraphStyle, .font, .fontSize, .menu, .textColor, .highlight: nil
         }
     }
 
@@ -65,6 +65,7 @@ enum BarControl {
         switch self {
         case .menu(let list, _): list
         case .textColor: CommandMenus.textColor()
+        case .highlight: CommandMenus.highlight()
         case .paragraphStyle, .font, .fontSize, .toggle, .button: nil
         }
     }
@@ -72,14 +73,14 @@ enum BarControl {
     private var hasBackground: Bool {
         switch self {
         case .paragraphStyle, .font, .fontSize: true
-        case .toggle, .button, .menu, .textColor: false
+        case .toggle, .button, .menu, .textColor, .highlight: false
         }
     }
 
     var symbol: String? {
         switch self {
         case .toggle(_, let symbol, _), .button(_, let symbol, _), .menu(_, let symbol): symbol
-        case .paragraphStyle, .font, .fontSize, .textColor: nil
+        case .paragraphStyle, .font, .fontSize, .textColor, .highlight: nil
         }
     }
 }
@@ -130,6 +131,7 @@ private struct BarControlView: View {
         case .button(let title, let symbol, let command): CommandButton(model: model, title: title, symbol: symbol, command: command)
         case .menu(let list, let symbol): CommandMenu(model: model, list: list) { Image(systemName: symbol) }
         case .textColor: TextColorMenu(model: model)
+        case .highlight: HighlightMenu(model: model)
         }
     }
 }
@@ -189,8 +191,19 @@ private struct TextColorMenu: View {
     var body: some View {
         // As on the page, dark colors are lighter in dark mode.
         let color = model.textColor.map { Color(nsColor: .legible($0)) } ?? .primary
-        CommandMenu(model: model, list: CommandMenus.textColor()) { BarColorLetter(color: color) }
+        CommandMenu(model: model, list: CommandMenus.textColor()) { BarColorPicture(.text, color: color) }
             .accessibilityValue(model.textColorName)
+    }
+}
+
+private struct HighlightMenu: View {
+    let model: FormatBarModel
+
+    var body: some View {
+        // On the page, highlights are the same in dark mode.
+        let color = model.highlight.map { Color(nsColor: NSColor($0)) }
+        CommandMenu(model: model, list: CommandMenus.highlight()) { BarColorPicture(.highlight, color: color) }
+            .accessibilityValue(model.highlightName)
     }
 }
 
