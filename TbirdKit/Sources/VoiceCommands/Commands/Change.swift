@@ -44,11 +44,14 @@ extension CommandTree {
     ])
     private static let replaceHint = VoiceStep.refuse("Say what to replace, and with what. Try “replace good with great”.")
 
+    /// What people call the look of text. tbird says "styles" (ADR-0043), and every one of these works.
+    private static let looks = ["styles", "style", "formatting", "format", "styling"]
+
     private static let clipboard = CommandNode.group("clipboard", "Clipboard", "Cut, copy, or paste", [
         .action("cut", "Cut", "Cut text to the clipboard", ["cut"], usesTarget: true) { $0.selectingTarget + [.requireSelection, .clipboard(.cut)] },
         .action("copy", "Copy", "Copy text to the clipboard", ["copy"], usesTarget: true) { $0.selectingTarget + [.requireSelection, .clipboard(.copy)] },
         .action("paste", "Paste", "Paste from the clipboard", ["paste"]) { _ in [.clipboard(.paste)] },
-        .action("plain", "Paste without styles", "Paste only the text", ["paste … without styles", "paste … without formatting", "paste … without style", "paste … plain", "paste … match style"]) { _ in
+        .action("plain", "Paste without styles", "Paste only the text", looks.map { "paste … without … \($0)" } + ["paste … plain", "paste … match style"]) { _ in
             [.clipboard(.pastePlain)]
         },
     ])
@@ -123,13 +126,13 @@ extension CommandTree {
     private static let clear = CommandNode.change(
         // The trained model reads the meaning, so its wording stays until there is a new one (ADR-0043).
         "clear", "Clear styles", "Remove all formatting from text",
-        ["styles", "formatting", "styling", "all styles", "all formatting", "all styling"].flatMap { ["clear … \($0)", "remove … \($0)", "reset … \($0)", "no \($0)"] } + ["plain", "plain text", "unformatted", "unformat"],
+        (looks + looks.map { "all \($0)" }).flatMap { ["clear … \($0)", "remove … \($0)", "reset … \($0)", "no \($0)"] } + ["plain", "plain text", "unformatted", "unformat"],
         .formatText(.clear)
     )
 
     private static let copyStyle = CommandNode.group("copy-style", "Copy styles", "Take the look of some text and use it on other text", [
-        .change("copy", "Copy styles", "Remember the look of this text", ["copy … styles", "copy … styles only", "copy … style", "copy … formatting", "copy … format"], .copyStyles),
-        .change("paste", "Paste styles", "Use the remembered look here", ["paste … styles", "paste … styles only", "paste … style", "paste … formatting", "paste … format"], .pasteStyles),
+        .change("copy", "Copy styles", "Remember the look of this text", looks.map { "copy … \($0)" } + ["copy … styles only"], .copyStyles),
+        .change("paste", "Paste styles", "Use the remembered look here", looks.map { "paste … \($0)" } + ["paste … styles only"], .pasteStyles),
     ])
 
     private static let letterCase = CommandNode.group("case", "Capitalization", "Change between capital and small letters", [

@@ -19,6 +19,22 @@ import Testing
     #expect(count > 100)
 }
 
+/// tbird says "styles", but people also say the others (ADR-0043).
+@Test(arguments: ["styles", "style", "formatting", "format"])
+func everyWordForStylesWorks(word: String) async throws {
+    for (phrase, code) in [
+        ("clear", "change.clear"), ("clear the", "change.clear"), ("remove all", "change.clear"),
+        ("copy", "change.copy-style.copy"), ("copy the", "change.copy-style.copy"),
+        ("paste", "change.copy-style.paste"), ("paste the", "change.copy-style.paste"),
+        ("paste without", "change.clipboard.plain"), ("paste without the", "change.clipboard.plain"),
+    ] {
+        let readings = try await CommandReader().read("\(phrase) \(word)")
+        #expect(readings.map(\.code) == [code], "\(phrase) \(word)")
+        // A trained model is not asked, so it cannot get these wrong.
+        #expect(readings.allSatisfy { $0.isListed }, "\(phrase) \(word)")
+    }
+}
+
 @Test func treeIsWellFormed() {
     let questions = CommandTree.standard.questions
     #expect(Set(questions.map(\.id)).count == questions.count)
