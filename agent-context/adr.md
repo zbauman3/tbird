@@ -26,7 +26,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Decision:** The window keeps the system's title bar, with its buttons, title, and dragging, and has no toolbar. All controls are in one SwiftUI strip below it, a title bar accessory. Its parts:
 
-- `FormatBar.swift`: which controls there are, and how they are grouped. `FormatBarStyle.swift`: how they look.
+- `FormatBar.swift`: which controls there are, and how they are grouped, as data (`BarControl.groups`). The model and the tests use the same list. `FormatBarStyle.swift`: how they look.
 - `FormatBarModel`: what they show and do, without knowing how they look.
 - `CommandMenus`: what the menus hold, as data (`CommandList`). The menu bar and the strip are both made from it.
 - `FormatBarController`: puts the strip into a window. The app passes in the voice controls, which the editor does not know.

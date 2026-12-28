@@ -20,10 +20,7 @@ final class FormatBarModel {
     private(set) var unavailable: Set<EditorCommand> = []
 
     /// Commands with a button of their own. Menus look when they open.
-    static let buttons: [EditorCommand] = [
-        .toggle(.bold), .toggle(.italic), .toggle(.underline), .toggle(.strikethrough), .toggle(.superscript), .toggle(.subscript),
-        .copyFormat, .pasteFormat, .formatText(.clear),
-    ]
+    static let buttons = BarControl.all.compactMap(\.command)
 
     @ObservationIgnored private weak var editor: EditorViewController?
     @ObservationIgnored private let session: EditorSession

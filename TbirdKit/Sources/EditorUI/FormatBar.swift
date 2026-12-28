@@ -1,10 +1,81 @@
 import EditorCore
 import SwiftUI
 
+/// One control of the format bar, as data. The bar is made from `groups`, and so are the list of buttons that
+/// `FormatBarModel` follows and the tests.
+enum BarControl {
+    case paragraphStyle, font, fontSize
+    /// Stays on while the text looks that way.
+    case toggle(String, symbol: String, TextToggle)
+    case button(String, symbol: String, EditorCommand)
+    case menu(CommandList, symbol: String)
+
+    /// The controls that belong together, and the space between them.
+    struct Group {
+        var spacing: CGFloat = 1
+        let controls: [BarControl]
+    }
+
+    /// This is the place to add, move, and group controls.
+    @MainActor static let groups = [
+        Group(controls: [.paragraphStyle]),
+        Group(spacing: 6, controls: [.font, .fontSize]),
+        Group(controls: [
+            .toggle("Bold", symbol: "bold", .bold),
+            .toggle("Italic", symbol: "italic", .italic),
+            .toggle("Underline", symbol: "underline", .underline),
+            .toggle("Strikethrough", symbol: "strikethrough", .strikethrough),
+        ]),
+        Group(controls: [
+            .menu(CommandMenus.textColor(), symbol: "character.textbox"),
+            .menu(CommandMenus.highlight(), symbol: "highlighter"),
+        ]),
+        Group(controls: [
+            .menu(CommandMenus.alignment(), symbol: "text.alignleft"),
+            .menu(CommandMenus.spacing(), symbol: "arrow.up.and.down.text.horizontal"),
+            .menu(CommandMenus.lists(), symbol: "list.bullet"),
+            .menu(CommandMenus.table(), symbol: "tablecells"),
+        ]),
+        Group(controls: [.menu(CommandMenus.clipboard(), symbol: "doc.on.clipboard")]),
+        Group(controls: [
+            .toggle("Superscript", symbol: "textformat.superscript", .superscript),
+            .toggle("Subscript", symbol: "textformat.subscript", .subscript),
+        ]),
+        Group(controls: [.menu(CommandMenus.capitalization(), symbol: "characters.uppercase")]),
+        Group(controls: [
+            .button("Copy Style", symbol: "eyedropper", .copyFormat),
+            .button("Paste Style", symbol: "paintbrush", .pasteFormat),
+            .button("Clear Formatting", symbol: "eraser", .formatText(.clear)),
+        ]),
+    ]
+
+    @MainActor static var all: [BarControl] { groups.flatMap(\.controls) }
+
+    /// The command of a control that is a button of its own.
+    var command: EditorCommand? {
+        switch self {
+        case .toggle(_, _, let toggle): .toggle(toggle)
+        case .button(_, _, let command): command
+        case .paragraphStyle, .font, .fontSize, .menu: nil
+        }
+    }
+
+    var menu: CommandList? {
+        if case .menu(let list, _) = self { list } else { nil }
+    }
+
+    var symbol: String? {
+        switch self {
+        case .toggle(_, let symbol, _), .button(_, let symbol, _), .menu(_, let symbol): symbol
+        case .paragraphStyle, .font, .fontSize: nil
+        }
+    }
+}
+
 /// The strip of controls below the title bar of a document window.
 ///
-/// `body` is the place to move, group, and restyle controls. What they show and do is in
-/// `FormatBarModel`, and what the menus hold is in `CommandMenus`.
+/// Which controls there are is in `BarControl`, what they show and do is in `FormatBarModel`, and what the menus
+/// hold is in `CommandMenus`.
 struct FormatBar<Leading: View>: View {
     let model: FormatBarModel
     /// Controls for features that the editor does not know. They come first.
@@ -14,72 +85,58 @@ struct FormatBar<Leading: View>: View {
         // In a narrow window, groups go on in another row, so that every control stays in reach.
         WrappingRow(spacing: 8, rowSpacing: 4) {
             leading
-            StylePicker(model: model).frame(width: 118)
-            HStack(spacing: 6) {
-                ChoiceField(
-                    label: "Font", value: model.fontName, choices: model.fonts,
-                    isChosen: model.isCurrentFont, choose: model.chooseFont, cancel: model.focusText
-                )
-                .frame(width: 140)
-                ChoiceField(
-                    label: "Font Size", value: model.fontSize, choices: FormatBarModel.sizes,
-                    isChosen: model.isCurrentSize, choose: model.chooseSize, cancel: model.focusText
-                )
-                .frame(width: 58)
-            }
-            group {
-                toggle("Bold", "bold", .bold)
-                toggle("Italic", "italic", .italic)
-                toggle("Underline", "underline", .underline)
-                toggle("Strikethrough", "strikethrough", .strikethrough)
-            }
-            group {
-                menu(CommandMenus.textColor(), "character.textbox")
-                menu(CommandMenus.highlight(), "highlighter")
-            }
-            group {
-                menu(CommandMenus.alignment(), "text.alignleft")
-                menu(CommandMenus.spacing(), "arrow.up.and.down.text.horizontal")
-                menu(CommandMenus.lists(), "list.bullet")
-                menu(CommandMenus.table(), "tablecells")
-            }
-            group { menu(CommandMenus.clipboard(), "doc.on.clipboard") }
-            group {
-                toggle("Superscript", "textformat.superscript", .superscript)
-                toggle("Subscript", "textformat.subscript", .subscript)
-            }
-            group { menu(CommandMenus.capitalization(), "characters.uppercase") }
-            group {
-                button("Copy Style", "eyedropper", .copyFormat)
-                button("Paste Style", "paintbrush", .pasteFormat)
-                button("Clear Formatting", "eraser", .formatText(.clear))
+            ForEach(BarControl.groups.indices, id: \.self) { index in
+                let group = BarControl.groups[index]
+                HStack(spacing: group.spacing) {
+                    ForEach(group.controls.indices, id: \.self) { BarControlView(model: model, control: group.controls[$0]) }
+                }
             }
         }
         .padding(.horizontal, 12)
         .padding(.top, 2)
         .padding(.bottom, 6)
     }
+}
 
-    // MARK: Controls
+// Each control is a view of its own, so that a change only redraws the ones that show it. `BarControlView` must not
+// read anything from the model itself.
 
-    private func group(@ViewBuilder _ controls: () -> some View) -> some View {
-        HStack(spacing: 1, content: controls)
-    }
+private struct BarControlView: View {
+    let model: FormatBarModel, control: BarControl
 
-    private func toggle(_ title: String, _ symbol: String, _ toggle: TextToggle) -> some View {
-        CommandToggle(model: model, title: title, symbol: symbol, command: .toggle(toggle))
-    }
-
-    private func button(_ title: String, _ symbol: String, _ command: EditorCommand) -> some View {
-        CommandButton(model: model, title: title, symbol: symbol, command: command)
-    }
-
-    private func menu(_ list: CommandList, _ symbol: String) -> some View {
-        CommandMenu(model: model, list: list, symbol: symbol)
+    var body: some View {
+        switch control {
+        case .paragraphStyle: StylePicker(model: model).frame(width: 118)
+        case .font: FontField(model: model).frame(width: 140)
+        case .fontSize: FontSizeField(model: model).frame(width: 58)
+        case .toggle(let title, let symbol, let toggle): CommandToggle(model: model, title: title, symbol: symbol, command: .toggle(toggle))
+        case .button(let title, let symbol, let command): CommandButton(model: model, title: title, symbol: symbol, command: command)
+        case .menu(let list, let symbol): CommandMenu(model: model, list: list, symbol: symbol)
+        }
     }
 }
 
-// Each control is a view of its own, so that a change only redraws the ones that show it.
+private struct FontField: View {
+    let model: FormatBarModel
+
+    var body: some View {
+        ChoiceField(
+            label: "Font", value: model.fontName, choices: model.fonts,
+            isChosen: model.isCurrentFont, choose: model.chooseFont, cancel: model.focusText
+        )
+    }
+}
+
+private struct FontSizeField: View {
+    let model: FormatBarModel
+
+    var body: some View {
+        ChoiceField(
+            label: "Font Size", value: model.fontSize, choices: FormatBarModel.sizes,
+            isChosen: model.isCurrentSize, choose: model.chooseSize, cancel: model.focusText
+        )
+    }
+}
 
 /// A button that stays on while its command is active.
 private struct CommandToggle: View {

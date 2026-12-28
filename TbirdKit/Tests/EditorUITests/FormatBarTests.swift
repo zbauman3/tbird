@@ -9,12 +9,7 @@ private func descendants<View: NSView>(_ type: View.Type, of view: NSView) -> [V
     ((view as? View).map { [$0] } ?? []) + view.subviews.flatMap { descendants(type, of: $0) }
 }
 
-/// The same menus as in the format bar.
-@MainActor
-private let menus = [
-    CommandMenus.textColor(), CommandMenus.highlight(), CommandMenus.paragraphStyles(), CommandMenus.alignment(), CommandMenus.spacing(),
-    CommandMenus.lists(), CommandMenus.table(), CommandMenus.capitalization(), CommandMenus.clipboard(),
-]
+@MainActor private let menus = BarControl.all.compactMap(\.menu)
 
 @MainActor
 @Suite struct FormatBarTests {
@@ -41,7 +36,10 @@ private let menus = [
 
     /// Everything in the Format menu can also be reached from the controls in the window.
     @Test func offersTheWholeFormatMenu() {
-        let offered = Set(FormatBarModel.buttons).union(menus.flatMap(\.items).compactMap { if case .command(let command) = $0.job { command } else { nil } })
+        var offered = Set(FormatBarModel.buttons).union(menus.flatMap(\.items).compactMap { if case .command(let command) = $0.job { command } else { nil } })
+        if BarControl.all.contains(where: { if case .paragraphStyle = $0 { true } else { false } }) {
+            offered.formUnion(NamedStyle.allCases.map { .formatParagraphs(.style($0)) })
+        }
         for item in CommandMenus.format().items {
             guard case .command(let command) = item.job else { continue }
             #expect(offered.contains(command), "\(item.title)")
@@ -50,6 +48,9 @@ private let menus = [
 
     /// A missing symbol name gives an item with no picture, which is easy to miss.
     @Test func picturesExist() {
+        for symbol in BarControl.all.compactMap(\.symbol) {
+            #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
+        }
         for item in menus.flatMap(\.items) where item.symbol != nil || item.color != nil { #expect(item.image != nil, "\(item.title)") }
     }
 
