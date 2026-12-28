@@ -17,6 +17,21 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0047: Draw windows again while the brightness of the display changes
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** The active window sometimes turned about 8% gray, from the title bar down, and only the parts that changed after that, such as around the text cursor, were white again. It seemed random, and came after switching windows or using the format bar.
+
+It is a fault of macOS 27.3. Displays with HDR can show some things brighter than white. macOS raises that limit (`NSScreen.maximumExtendedDynamicRangeColorComponentValue`) from 1 to 1.2 when a menu opens or an app such as the Finder comes to the front. About 15 seconds after that is over, it lowers it again within 2 seconds. Meanwhile, it darkens every window that has something in it that fades, and does not draw it again at the end. The text cursor always fades, so every window with one is affected. A test app with an empty `NSTextView`, or with one fading layer and nothing else, turns just as gray.
+
+**Decision:** `ShadingFix` in `EditorUI` listens for changes of the limit. While it changes, and once half a second later, it has macOS draw all of tbird's windows again: it changes a layer over each window that nobody can see, and then takes it away.
+
+These did not help: standard dynamic range or no tone mapping for the layers, another color space for the window, a window that is not opaque, and drawing the views or the shadow again. A text cursor without fading would help, but it would not look like the one in other Mac apps.
+
+**Consequences:** Windows stay white, also in full screen. It costs nothing except in those 2 seconds. New windows are covered without doing anything. If a later version of macOS fixes this, `ShadingFix` can go: remove `ShadingFix.shared.start()`, open and close a menu, click into the text, and wait 20 seconds. Pictures of a single window never show the gray, because macOS draws the window again for them. Use a recording of the screen.
+
 ## ADR-0046: Update with Sparkle, from GitHub releases
 
 - **Date:** 2026-12-28

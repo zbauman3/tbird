@@ -23,5 +23,6 @@ MainMenu.install(
     helpItems: [Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )
 AppAppearance.apply()
+ShadingFix.shared.start()
 AssistantAccess.shared.startIfAllowed()
 app.run()
