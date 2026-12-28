@@ -106,6 +106,19 @@ extension CommandList {
 }
 
 @MainActor
+extension CommandList {
+    /// SwiftUI ignores accessibility labels on the items of menus, so this adds them to a menu that SwiftUI made from
+    /// this list. Any other menu stays as it is.
+    func addSpokenNames(to menu: NSMenu) {
+        let made = menu.items.filter { !$0.isSeparatorItem && !$0.isSectionHeader }
+        guard made.map(\.title) == items.map(\.title) else { return }
+        for (menuItem, item) in zip(made, items) {
+            if let spoken = item.spoken { menuItem.setAccessibilityLabel(spoken) }
+        }
+    }
+}
+
+@MainActor
 extension CommandList.Item {
     /// The responder chain finds who runs it.
     func menuItem() -> NSMenuItem {

@@ -91,7 +91,11 @@ public final class FormatBarController: NSTitlebarAccessoryViewController {
 
     /// SwiftUI does not say which menu belongs to this bar, so this happens for any. A click can also open one in a
     /// window that is not the active one.
-    @objc private func menuDidOpen(_ notification: Notification) { model.menuWillOpen() }
+    @objc private func menuDidOpen(_ notification: Notification) {
+        model.menuWillOpen()
+        guard let menu = notification.object as? NSMenu else { return }
+        for list in BarControl.all.compactMap(\.menu) { list.addSpokenNames(to: menu) }
+    }
 
     /// Lets menus reach the editor while a control in the bar has the keyboard.
     public override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {

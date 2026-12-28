@@ -173,6 +173,8 @@ private struct CommandMenu: View {
             HStack(spacing: 3) {
                 Image(systemName: symbol)
                 Image(systemName: "chevron.down").imageScale(.small).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+                    // Otherwise, VoiceOver finds the button twice, once for each picture.
+                    .accessibilityHidden(true)
             }
         }
         .menuStyle(.button)
@@ -197,6 +199,7 @@ private struct StylePicker: View {
 }
 
 /// The entries of a list, for the inside of a SwiftUI menu. SwiftUI asks for them when the menu opens.
+/// `CommandList.addSpokenNames` adds what VoiceOver says, because SwiftUI leaves that out.
 struct CommandListItems: View {
     let model: FormatBarModel, list: CommandList
 
@@ -221,6 +224,5 @@ private struct CommandListItem: View {
             Label { Text(item.title) } icon: { if let image = item.image { Image(nsImage: image) } }
         }
         .disabled(!model.canRun(item))
-        .accessibilityLabel(item.spoken ?? item.title)
     }
 }

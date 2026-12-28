@@ -9,6 +9,20 @@ private func descendants<View: NSView>(_ type: View.Type, of view: NSView) -> [V
     ((view as? View).map { [$0] } ?? []) + view.subviews.flatMap { descendants(type, of: $0) }
 }
 
+/// The role and name of everything that VoiceOver finds in a view. SwiftUI's elements answer like any other, but do not
+/// declare `NSAccessibilityProtocol`, so this asks by name.
+@MainActor
+private func accessible(_ element: Any) -> [(role: String, name: String)] {
+    func answer(_ question: String) -> Any? {
+        guard let element = element as? NSObject, element.responds(to: NSSelectorFromString(question)) else { return nil }
+        return element.value(forKey: question)
+    }
+    // The title of a menu button has attributes.
+    let names = ["accessibilityLabel", "accessibilityTitle"].compactMap(answer).compactMap { $0 as? String ?? ($0 as? NSAttributedString)?.string }
+    return [(answer("accessibilityRole") as? String ?? "", names.first { !$0.isEmpty } ?? "")]
+        + (answer("accessibilityChildren") as? [Any] ?? []).flatMap(accessible)
+}
+
 @MainActor private let menus = BarControl.all.compactMap(\.menu)
 
 @MainActor
@@ -52,6 +66,53 @@ private func descendants<View: NSView>(_ type: View.Type, of view: NSView) -> [V
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol)")
         }
         for item in menus.flatMap(\.items) where item.symbol != nil || item.color != nil { #expect(item.image != nil, "\(item.title)") }
+    }
+
+    /// What is really in the window, and what VoiceOver finds there: every control, and each of them once.
+    @Test func showsEveryControlOnce() async throws {
+        let window = window(width: 1120)
+        defer { window.close() }
+        // SwiftUI only describes its views while something like VoiceOver is on. This says so, as VoiceOver does.
+        func setAssisted(_ isOn: Bool) {
+            NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: isOn as NSNumber, with: "AXEnhancedUserInterface")
+        }
+        setAssisted(true)
+        defer { setAssisted(false) }
+        let roles = [NSAccessibility.Role.button, .checkBox, .menuButton, .popUpButton, .textField].map(\.rawValue)
+        var found: [String] = []
+        // It takes a moment.
+        for _ in 0..<100 where !found.contains("Bold") {
+            try await Task.sleep(for: .milliseconds(20))
+            found = accessible(bar.view).filter { roles.contains($0.role) }.map(\.name)
+        }
+        let expected = BarControl.all.flatMap { control -> [String] in
+            switch control {
+            case .paragraphStyle: ["Paragraph style"]
+            case .font: ["Font", "Font Choices"]
+            case .fontSize: ["Font Size", "Font Size Choices"]
+            case .toggle(let title, _, _), .button(let title, _, _): [title]
+            case .menu(let list, _): [list.title]
+            }
+        }
+        #expect(found.sorted() == expected.sorted())
+    }
+
+    /// SwiftUI makes the items of its menus without what VoiceOver should say.
+    @Test func menusGetTheirSpokenNames() {
+        let window = window(width: 1120)
+        defer { window.close() }
+        func made(from list: CommandList) -> NSMenu {
+            let menu = list.menu()
+            for item in menu.items { item.setAccessibilityLabel(item.title) }
+            return menu
+        }
+        bar.viewDidAppear()
+        let clipboard = made(from: CommandMenus.clipboard()), alignment = made(from: CommandMenus.alignment())
+        for menu in [clipboard, alignment] { NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: menu) }
+        #expect(clipboard.items.filter { !$0.isSeparatorItem && !$0.isSectionHeader }.map { $0.accessibilityLabel() } == [
+            "Copy With Format", "Copy Without Format", "Paste With Format", "Paste Without Format", "Paste With Destination Format",
+        ])
+        #expect(alignment.items.first?.accessibilityLabel() == "Align Left")
     }
 
     @Test func buttonsRunCommandsAndShowState() {
