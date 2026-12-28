@@ -1,0 +1,24 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>tbird</title>
+        <item>
+            <title>0.2.0</title>
+            <pubDate>Mon, 28 Dec 2026 12:27:09 -0600</pubDate>
+            <link>https://github.com/zbauman3/tbird</link>
+            <sparkle:version>0.2.0</sparkle:version>
+            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.3</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[**tbird can now update itself.** Choose tbird > Check for Updates… to get the newest version.
+
+- All buttons are in one bar at the top, in groups. View > Button Size makes them bigger.
+- The text color and highlight buttons show the current color.
+- One button switches between dictation and commands, and a new one pauses listening.
+- Links have a button. It opens right at your text.
+- Type a dash and a space to start a bulleted list.
+- Many fixes for typing, scrolling, and lists.
+]]></description>
+            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.2.0/tbird-0.2.0.dmg" length="789257955" type="application/octet-stream" sparkle:edSignature="85TbZfqvnhi49V85iJed1N/gRB/E2bIjMWtDvsRSJerEYWH/4B/Pi2cZu2Yh0mPHyJvUElsU8CygAiOJMKLQDw=="/>
+        </item>
+    </channel>
+</rss>
