@@ -97,6 +97,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
             case .fontSize: ["Font Size", "Font Size Choices"]
             case .toggle(let title, _, _), .button(let title, _, _): [title]
             case .menu(let list, _): [list.title]
+            case .textColor: ["Text Color"]
             }
         }
         #expect(found.sorted() == expected.sorted())
@@ -171,6 +172,22 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         #expect(!model.canRun(height))
         session.perform(.insertTable(rows: 1, columns: 1))
         #expect(model.canRun(height))
+    }
+
+    @Test func textColorFollowsTheSelection() {
+        #expect(model.textColor == nil && model.textColorName == "Automatic")
+        let red = NamedColor.text[0].color
+        session.perform(.select(0..<3))
+        session.perform(.formatText(.color(red)))
+        #expect(model.textColor == red && model.textColorName == "Red")
+        session.perform(.select(4..<7))
+        #expect(model.textColor == nil)
+        session.perform(.formatText(.color(DocumentColor(red: 0, green: 0.2, blue: 1))))
+        #expect(model.textColorName == "#0033FF")
+        session.perform(.select(0..<3))
+        #expect(model.textColorName == "Red")
+        session.perform(.undo)
+        #expect(model.textColor == nil)
     }
 
     @Test func stylesAreCopiedFromTheMenu() throws {

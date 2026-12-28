@@ -10,13 +10,15 @@ enum BarControl {
     case toggle(String, symbol: String, TextToggle)
     case button(String, symbol: String, EditorCommand)
     case menu(CommandList, symbol: String)
+    /// A menu whose picture shows the color of the text.
+    case textColor
 
     /// The controls that belong together, and the space between them at the smallest size.
     struct Group {
         var spacing: CGFloat = 1
         let controls: [BarControl]
         /// Only buttons get a common background. The boxes for the style, font, and size have their own.
-        var isShaded: Bool { controls.allSatisfy { $0.symbol != nil } }
+        var isShaded: Bool { !controls.contains(where: \.hasBackground) }
     }
 
     /// This is the place to add, move, and group controls.
@@ -31,7 +33,7 @@ enum BarControl {
             .toggle("Strikethrough", symbol: "strikethrough", .strikethrough),
         ]),
         Group(controls: [
-            .menu(CommandMenus.textColor(), symbol: "character.textbox"),
+            .textColor,
             .menu(CommandMenus.highlight(), symbol: "highlighter"),
         ]),
         Group(controls: [
@@ -45,7 +47,7 @@ enum BarControl {
             .toggle("Subscript", symbol: "textformat.subscript", .subscript),
             .menu(CommandMenus.capitalization(), symbol: "characters.uppercase"),
         ]),
-        Group(controls: [.button("Clear Styles", symbol: "eraser", .formatText(.clear))]),
+        Group(controls: [.button("Clear Styles", symbol: "paintbrush.slash", .formatText(.clear))]),
     ]
 
     @MainActor static var all: [BarControl] { groups.flatMap(\.controls) }
@@ -55,18 +57,29 @@ enum BarControl {
         switch self {
         case .toggle(_, _, let toggle): .toggle(toggle)
         case .button(_, _, let command): command
-        case .paragraphStyle, .font, .fontSize, .menu: nil
+        case .paragraphStyle, .font, .fontSize, .menu, .textColor: nil
         }
     }
 
-    var menu: CommandList? {
-        if case .menu(let list, _) = self { list } else { nil }
+    @MainActor var menu: CommandList? {
+        switch self {
+        case .menu(let list, _): list
+        case .textColor: CommandMenus.textColor()
+        case .paragraphStyle, .font, .fontSize, .toggle, .button: nil
+        }
+    }
+
+    private var hasBackground: Bool {
+        switch self {
+        case .paragraphStyle, .font, .fontSize: true
+        case .toggle, .button, .menu, .textColor: false
+        }
     }
 
     var symbol: String? {
         switch self {
         case .toggle(_, let symbol, _), .button(_, let symbol, _), .menu(_, let symbol): symbol
-        case .paragraphStyle, .font, .fontSize: nil
+        case .paragraphStyle, .font, .fontSize, .textColor: nil
         }
     }
 }
@@ -115,7 +128,8 @@ private struct BarControlView: View {
         case .fontSize: FontSizeField(model: model).frame(width: scale(58))
         case .toggle(let title, let symbol, let toggle): CommandToggle(model: model, title: title, symbol: symbol, command: .toggle(toggle))
         case .button(let title, let symbol, let command): CommandButton(model: model, title: title, symbol: symbol, command: command)
-        case .menu(let list, let symbol): CommandMenu(model: model, list: list, symbol: symbol)
+        case .menu(let list, let symbol): CommandMenu(model: model, list: list) { Image(systemName: symbol) }
+        case .textColor: TextColorMenu(model: model)
         }
     }
 }
@@ -169,14 +183,26 @@ private struct CommandButton: View {
     }
 }
 
-private struct CommandMenu: View {
-    let model: FormatBarModel, list: CommandList, symbol: String
+private struct TextColorMenu: View {
+    let model: FormatBarModel
+
+    var body: some View {
+        // As on the page, dark colors are lighter in dark mode.
+        let color = model.textColor.map { Color(nsColor: .legible($0)) } ?? .primary
+        CommandMenu(model: model, list: CommandMenus.textColor()) { BarColorLetter(color: color) }
+            .accessibilityValue(model.textColorName)
+    }
+}
+
+private struct CommandMenu<Picture: View>: View {
+    let model: FormatBarModel, list: CommandList
+    @ViewBuilder let picture: Picture
     @Environment(\.barScale) private var scale
 
     var body: some View {
         Menu { CommandListItems(model: model, list: list) } label: {
             HStack(spacing: scale(3)) {
-                Image(systemName: symbol)
+                picture
                 BarMenuArrow().imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true)
             }
         }

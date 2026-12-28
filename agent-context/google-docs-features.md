@@ -44,7 +44,7 @@ Features marked † come from general knowledge and were not confirmed in the so
 | Strikethrough | | Core |
 | Font | Pick from a list, or search by name | Core |
 | Font size | Set a number | Core |
-| Text color | | Core |
+| Text color | The button shows the current color as a bar below an "A" | Core |
 | Highlight color | | Core |
 | Clear styles | Back to the plain style | Core |
 | Superscript and subscript | | Core |

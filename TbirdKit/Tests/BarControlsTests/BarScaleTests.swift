@@ -19,6 +19,7 @@ func controlsAreAsHighAsTheScale(height: CGFloat) {
         NSHostingController(rootView: view.environment(\.barScale, BarScale(height: height))).sizeThatFits(in: CGSize(width: 1000, height: 0)).height
     }
     #expect(measured(Button {} label: { Image(systemName: "bold") }.buttonStyle(BarButtonStyle())) == height)
+    #expect(measured(Button {} label: { BarColorLetter(color: .red) }.buttonStyle(BarButtonStyle())) == height)
     #expect(measured(BarGroup { Button {} label: { Image(systemName: "bold") }.buttonStyle(BarButtonStyle()) }) == height)
     #expect(measured(Toggle(isOn: .constant(true)) { Image(systemName: "character.textbox") }.toggleStyle(BarToggleStyle())) == height)
     #expect(measured(BarPicker("Choice", selection: .constant(1), choices: [1, 2]) { "Choice \($0)" }) == height)

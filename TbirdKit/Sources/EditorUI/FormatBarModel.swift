@@ -14,6 +14,8 @@ final class FormatBarModel {
     private(set) var fontName = systemFontName
     private(set) var fontSize = ""
     private(set) var paragraphStyle = NamedStyle.normal
+    /// `nil` is the usual color.
+    private(set) var textColor: DocumentColor?
     /// The buttons that are on.
     private(set) var active: Set<EditorCommand> = []
     /// The buttons that do not apply right now.
@@ -54,8 +56,14 @@ final class FormatBarModel {
         set(\.fontName, currentFont)
         set(\.fontSize, currentSize)
         set(\.paragraphStyle, session.firstParagraph.paragraph.format.style)
+        set(\.textColor, session.visibleFormat.color)
         set(\.active, Set(Self.buttons.filter(session.isActive)))
         set(\.unavailable, Set(Self.buttons.filter { !session.canPerform($0) }))
+    }
+
+    var textColorName: String {
+        guard let textColor else { return "Automatic" }
+        return NamedColor.text.first { $0.color.hex == textColor.hex }?.name ?? "#" + textColor.hex
     }
 
     private var currentFont: String { session.visibleFormat.fontName ?? Self.systemFontName }
