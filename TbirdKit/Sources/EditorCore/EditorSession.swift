@@ -31,6 +31,8 @@ public final class EditorSession {
     public private(set) var changedAtSelection = false
 
     public let undoManager: UndoManager
+    /// For documents that are only there to read, such as help. No command changes them, but `replaceDocument` does.
+    public let isReadOnly: Bool
     private var observers: [(Event) -> Void] = []
     /// The step that undoing goes back to next, if nothing was undone since.
     private weak var latestStep: UndoStep?
@@ -50,9 +52,10 @@ public final class EditorSession {
 
     public var moment: Moment { Moment(events: eventCount, copies: Self.copyCount) }
 
-    public init(document: RichDocument = RichDocument(), undoManager: UndoManager = UndoManager()) {
+    public init(document: RichDocument = RichDocument(), undoManager: UndoManager = UndoManager(), isReadOnly: Bool = false) {
         self.document = document
         self.undoManager = undoManager
+        self.isReadOnly = isReadOnly
     }
 
     /// Calls a closure after every change. Observers stay for the life of the session.
@@ -86,6 +89,7 @@ public final class EditorSession {
 
     /// Whether a command would do something right now.
     public func canPerform(_ command: EditorCommand) -> Bool {
+        if isReadOnly, !command.onlyReads { return false }
         switch command {
         case .undo: return undoManager.canUndo
         case .redo: return undoManager.canRedo

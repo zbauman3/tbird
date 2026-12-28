@@ -62,7 +62,7 @@ extension EditorTextView {
         let menu = super.menu(for: event)
         // Vertical text would only turn the window's view of it. A document cannot say so.
         menu?.items.removeAll { $0.submenu?.items.contains { $0.action == #selector(changeLayoutOrientation(_:)) } == true }
-        guard session.selectedCells != nil, let menu, !menu.items.contains(where: { $0.title == "Table" }) else { return menu }
+        guard isEditable, session.selectedCells != nil, let menu, !menu.items.contains(where: { $0.title == "Table" }) else { return menu }
         let item = NSMenuItem(title: "Table", action: nil, keyEquivalent: "")
         item.submenu = CommandMenus.table().menu()
         menu.insertItem(item, at: 0)
@@ -85,6 +85,7 @@ extension EditorTextView {
 
     /// The edge between two columns, or below a row, that is close enough to a point to drag.
     func tableEdge(at point: NSPoint) -> TableEdge? {
+        guard isEditable else { return nil }
         let reach: CGFloat = 3
         // Look a little to each side, because an edge belongs to the cells beside it.
         for offset in [NSPoint(x: -reach, y: 0), NSPoint(x: 0, y: -reach), .zero] {
@@ -165,7 +166,7 @@ extension EditorTextView {
 
     /// The start of the checklist item whose checkbox is at a point.
     private func checkbox(at point: NSPoint) -> Int? {
-        guard !isComposing, let layoutManager = layoutManager as? EditorLayoutManager else { return nil }
+        guard isEditable, !isComposing, let layoutManager = layoutManager as? EditorLayoutManager else { return nil }
         let position = characterIndexForInsertion(at: point)
         let item = session.document.paragraphs(touching: position..<position)[0]
         guard item.paragraph.format.list?.kind == .checklist, let rect = layoutManager.markerRect(forParagraphAt: item.start) else { return nil }

@@ -111,13 +111,13 @@ extension EditorTextView {
             return session.canPerform(.redo)
         case #selector(copyWithoutStyles(_:)): return !session.selection.isEmpty
         case #selector(pasteWithoutStyles(_:)), #selector(pasteAsPlainText(_:)):
-            return NSPasteboard.general.availableType(from: [.string]) != nil
+            return isEditable && NSPasteboard.general.availableType(from: [.string]) != nil
         default: return super.validateUserInterfaceItem(item)
         }
     }
 
     /// The system does not offer this view as a place to drop text by itself.
-    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { readablePasteboardTypes }
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] { isEditable ? readablePasteboardTypes : [] }
 
     override func updateDragTypeRegistration() { registerForDraggedTypes(acceptableDragTypes) }
 

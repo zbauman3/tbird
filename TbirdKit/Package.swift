@@ -21,6 +21,7 @@ let package = Package(
         .library(name: "VoiceUI", targets: ["VoiceUI"]),
         .library(name: "MCPServer", targets: ["MCPServer"]),
         .library(name: "DocumentTools", targets: ["DocumentTools"]),
+        .library(name: "HelpCenter", targets: ["HelpCenter"]),
         .library(name: "SoftwareUpdate", targets: ["SoftwareUpdate"]),
         .executable(name: "voice-model", targets: ["VoiceModelTool"]),
         .executable(name: "benchmark", targets: ["Benchmark"]),
@@ -46,6 +47,7 @@ let package = Package(
         .target(name: "VoiceUI", dependencies: ["BarControls", "DiagnosticLog", "SpeechInput", "VoiceCommands"]),
         .target(name: "MCPServer"),
         .target(name: "DocumentTools", dependencies: ["EditorCore", "MCPServer"]),
+        .target(name: "HelpCenter", dependencies: ["EditorCore", "EditorUI", "MarkdownFormat"], resources: [.copy("Articles")]),
         .target(name: "SoftwareUpdate", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
         .executableTarget(name: "Benchmark", dependencies: [
@@ -67,6 +69,7 @@ let package = Package(
         .testTarget(name: "LayaModelTests", dependencies: ["LayaModel", "Decisions"]),
         .testTarget(name: "MCPServerTests", dependencies: ["MCPServer"]),
         .testTarget(name: "DocumentToolsTests", dependencies: ["DocumentTools", "MCPServer", "EditorCore", "MarkdownFormat"]),
+        .testTarget(name: "HelpCenterTests", dependencies: ["HelpCenter", "EditorCore", "EditorUI", "VoiceCommands"]),
         .testTarget(name: "SoftwareUpdateTests", dependencies: ["SoftwareUpdate"]),
         .testTarget(name: "VoiceUITests", dependencies: ["VoiceUI", "VoiceCommands", "DiagnosticLog", "Decisions", "EditorCore", "SpeechInput"]),
     ],

@@ -1,6 +1,7 @@
 import AppKit
 import DiagnosticLog
 import EditorUI
+import HelpCenter
 import SoftwareUpdate
 
 // AI apps start tbird this way. Then it is only a helper without windows, and never gets past this line.
@@ -20,7 +21,7 @@ let updater = SoftwareUpdater { error in
 MainMenu.install(
     in: app, appName: "tbird", about: about, updateItem: updater?.menuItem(), appItems: [AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
     clipboardItems: Formats.clipboardItems(), voiceItems: VoiceMenu.items(),
-    helpItems: [Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
+    helpItems: [HelpWindow(appName: "tbird").menuItem(), .separator(), Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )
 AppAppearance.apply()
 ShadingFix.shared.start()

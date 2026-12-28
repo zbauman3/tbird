@@ -144,6 +144,16 @@ extension EditorCommand {
     }
 }
 
+extension EditorCommand {
+    /// Whether a command never changes the document. Moving to another cell can, because it adds a row after the last one.
+    var onlyReads: Bool {
+        switch self {
+        case .select, .selectAll, .selectUnit, .move, .moveToEdge, .moveToHeading, .collapseSelection, .find, .copyStyles: true
+        default: false
+        }
+    }
+}
+
 public enum LinkTarget: Hashable, Sendable {
     /// As someone would type it. See `LinkAddress`.
     case address(String)

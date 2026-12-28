@@ -34,6 +34,7 @@ final class EditorTextView: NSTextView {
         usesFindBar = true
         isIncrementalSearchingEnabled = true
         isRichText = true
+        isEditable = !session.isReadOnly
         usesFontPanel = false
         // Only the background changes, so selected text still shows its own color.
         selectedTextAttributes = [.backgroundColor: NSColor.selectedTextBackgroundColor]
@@ -200,6 +201,8 @@ final class EditorTextView: NSTextView {
     /// Uses the choices made in the Edit menu, or else the ones in System Settings.
     private func loadWritingSettings() {
         func value(_ key: String, _ standard: Bool) -> Bool { EditorSettings.store.object(forKey: key) as? Bool ?? standard }
+        // Nobody can fix anything in a text that is only there to read.
+        guard isEditable else { return }
         isLoadingSettings = true
         defer { isLoadingSettings = false }
         isContinuousSpellCheckingEnabled = value("CheckSpelling", true)

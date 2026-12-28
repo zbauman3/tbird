@@ -147,9 +147,12 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         case #selector(zoomOut(_:)): return zoom > Self.zoomLevels.first! + 0.01
         case #selector(zoomToActualSize(_:)): return zoom != 1
         case #selector(chooseTableSize(_:)): return session.canPerform(.insertTable(rows: 1, columns: 1))
-        case #selector(evenOutColumns(_:)), #selector(chooseRowHeight(_:)): return session.selectedCells != nil
+        case #selector(evenOutColumns(_:)), #selector(chooseRowHeight(_:)): return !session.isReadOnly && session.selectedCells != nil
+        case #selector(showWordCount(_:)): return true
         default: break
         }
+        // What is left opens something to change the document with.
+        if session.isReadOnly, menuItem.representedObject as? CommandBox == nil { return false }
         guard let box = menuItem.representedObject as? CommandBox else { return true }
         menuItem.state = session.isActive(box.command) ? .on : .off
         return session.canPerform(box.command)

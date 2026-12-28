@@ -64,7 +64,7 @@ Prefer a general rule or a plain wording over a special case for one phrase. Whe
 2. Add an `.action` or `.change` node to the right file in `Commands/`, with an id, a title, a meaning, and wordings. The title is shown to the user. The meaning is for a language model.
 3. Set `usesTarget` if the phrase can name the text it is about.
 4. If it can fail to apply, `canPerform` in `EditorSession` has to say so, and `Refusals.swift` needs a message.
-5. Add phrases to `commands.txt`, and update [voice-commands.md](voice-commands.md).
+5. Add phrases to `commands.txt`, and update [voice-commands.md](voice-commands.md), and the article for users, `TbirdKit/Sources/HelpCenter/Articles/voice-commands.md`. A test checks that every phrase in its table works.
 
 **Taking a command away:** remove its node, and add the ways to ask for it to `Commands/Missing.swift`, with what to say instead. Without that, a trained model picks whatever is closest: "loose letter spacing" changed the space between lines. Set its test phrases to `refused missing.<id>`. For the next model, take its line out of `paraphrases.txt` and move the wordings to `other.txt`.
 

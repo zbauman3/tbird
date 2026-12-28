@@ -17,6 +17,22 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0048: Help is a window with articles, shown by the editor
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** People need a place to look up how tbird works, first of all what they can say in command mode. The project owner wants a list of articles with the chosen one beside it, drawn like documents if possible.
+
+**Decision:**
+
+- **Help > tbird Help (⌘?)** opens one window. It stays beside the document, and voice keeps working in the document.
+- **The editor itself shows the articles.** `EditorSession` can be read-only: then `perform` and `canPerform` refuse everything that could change the document, so menus and the text view follow by themselves. Find, copy, zoom, and dark mode work as in documents.
+- **Articles are Markdown files,** because they are easy to write and to compare. Markdown cannot say how wide columns are, so `HelpArticle.all` does.
+- **Phrases in the article on voice are tested.** Each one has to be a listed wording, so it works without the language model.
+
+**Consequences:** A new article is a file and one line. Read-only documents can be used elsewhere. Whoever changes a voice command has to change the article, too, and the test only notices phrases that stopped working.
+
 ## ADR-0047: Draw windows again while the brightness of the display changes
 
 - **Date:** 2026-12-28

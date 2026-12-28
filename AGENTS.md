@@ -66,6 +66,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `MCPServer`: offers tools to AI apps with the Model Context Protocol, and carries calls from a helper process to the running app. Knows nothing about tbird
 - `DocumentTools`: the tools that let AI apps read and change open documents, and `FormatMerge`, which keeps what Markdown cannot show
 - `VoiceUI`: the microphone and pause buttons, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
+- `HelpCenter`: the window of Help > tbird Help, and its articles, which are Markdown files in `Articles/`. `HelpArticle.all` lists them (ADR-0048)
 - `SoftwareUpdate`: finds and installs new versions with Sparkle. Knows nothing about tbird
 
 - `Benchmark`: a command line program that measures the speed of everything above
