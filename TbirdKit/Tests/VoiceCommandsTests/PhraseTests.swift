@@ -26,6 +26,7 @@ func everyWordForStylesWorks(word: String) async throws {
         ("clear", "change.clear"), ("clear the", "change.clear"), ("remove all", "change.clear"),
         ("copy", "change.copy-style.copy"), ("copy the", "change.copy-style.copy"),
         ("paste", "change.copy-style.paste"), ("paste the", "change.copy-style.paste"),
+        ("copy without", "change.clipboard.copy-plain"), ("copy that without the", "change.clipboard.copy-plain"),
         ("paste without", "change.clipboard.plain"), ("paste without the", "change.clipboard.plain"),
     ] {
         let readings = try await CommandReader().read("\(phrase) \(word)")
@@ -33,6 +34,27 @@ func everyWordForStylesWorks(word: String) async throws {
         // A trained model is not asked, so it cannot get these wrong.
         #expect(readings.allSatisfy { $0.isListed }, "\(phrase) \(word)")
     }
+}
+
+/// Remembers what it was offered, and never knows the answer.
+private actor Curious: DecisionModel {
+    let name = "Curious"
+    var offered: Set<String> = []
+    func decide(_ question: Question, about text: String) -> Decision {
+        offered.formUnion(question.choices.map { "\(question.id).\($0.id)" })
+        return Decision(question.choices.first { ["change", "clipboard"].contains($0.id) }?.id, confidence: 1)
+    }
+}
+
+@Test func untrainedCommandsAreNotOfferedToTheModel() async throws {
+    let model = Curious()
+    var tuning = VoiceTuning()
+    tuning.knowsOnlyListedWords = false
+    let reader = CommandReader(model: model, tuning: tuning)
+    _ = try await reader.read("stick what I copied in here")
+    let offered = await model.offered
+    #expect(offered.contains("command.change.clipboard.copy") && !offered.contains("command.change.clipboard.copy-plain"))
+    #expect(try await reader.read("copy without styles").map(\.code) == ["change.clipboard.copy-plain"])
 }
 
 @Test func treeIsWellFormed() {

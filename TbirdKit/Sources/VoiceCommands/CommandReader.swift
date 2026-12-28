@@ -181,7 +181,7 @@ public struct CommandReader: Sendable {
         var parent = tree.root, node = tree.root
         var known: Set<String> = [], isDirect = true
         while !node.children.isEmpty {
-            let answer = try await ask(node.question(path: reading.path), about: phrase, &reading)
+            let answer = try await ask(node.question(path: reading.path, includingUntrained: tuning.knowsOnlyListedWords), about: phrase, &reading)
             guard let next = node.child(answer) ?? node.child(node.otherwise) else { return reading }
             if answer == nil { isDirect = false }
             parent = node

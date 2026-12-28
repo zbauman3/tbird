@@ -43,6 +43,7 @@ final class Document: NSDocument {
             return switch action {
             case .cut: editor.cutSelection()
             case .copy: editor.copySelection()
+            case .copyPlain: editor.copySelection(withStyles: false)
             case .paste: editor.paste(withStyles: true)
             case .pastePlain: editor.paste(withStyles: false)
             }

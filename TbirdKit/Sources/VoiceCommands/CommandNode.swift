@@ -36,6 +36,9 @@ public struct CommandNode: Sendable {
 
     /// Whether "up" and "down" in the phrase matter. Plain code reads them.
     private(set) var readsUpOrDown = false
+    /// Added after the current model was trained. Only the listed wordings lead here, and the model is not
+    /// offered it: a choice it does not know makes it worse at the others. Remove this with a new model.
+    private(set) var isUntrained = false
 
     /// A question with several answers.
     static func group(
@@ -57,7 +60,7 @@ public struct CommandNode: Sendable {
     /// Something to do. The closure turns what else the phrase says into steps.
     static func action(
         _ id: String, _ title: String, _ meaning: String, _ phrases: [String],
-        usesTarget: Bool = false, phrasesNameTarget: Bool = false, textAfter: [String] = [], hasReplacement: Bool = false, searchSibling: String? = nil, readsUpOrDown: Bool = false,
+        usesTarget: Bool = false, phrasesNameTarget: Bool = false, textAfter: [String] = [], hasReplacement: Bool = false, searchSibling: String? = nil, readsUpOrDown: Bool = false, isUntrained: Bool = false,
         _ build: @escaping @Sendable (Details) -> [VoiceStep]
     ) -> CommandNode {
         var node = CommandNode(id: id, title: title, meaning: meaning, phrases: phrases)
@@ -68,6 +71,7 @@ public struct CommandNode: Sendable {
         node.hasReplacement = hasReplacement
         node.searchSibling = searchSibling
         node.readsUpOrDown = readsUpOrDown
+        node.isUntrained = isUntrained
         return node
     }
 
@@ -94,11 +98,11 @@ public struct CommandNode: Sendable {
     func child(_ id: String?) -> CommandNode? { children.first { $0.id == id } }
 
     /// What to ask the model to choose between the children.
-    public func question(path: [String]) -> Question {
+    public func question(path: [String], includingUntrained: Bool = true) -> Question {
         Question(
             id: (["command"] + path).joined(separator: "."),
             prompt: path.isEmpty ? "What does the user want the text editor to do?" : "\(meaning). Which one does the user want?",
-            choices: children.map { Choice(id: $0.id, meaning: $0.meaning, phrases: $0.allPhrases) }
+            choices: children.filter { includingUntrained || !$0.isUntrained }.map { Choice(id: $0.id, meaning: $0.meaning, phrases: $0.allPhrases) }
         )
     }
 }
@@ -136,5 +140,5 @@ public enum VoiceStep: Hashable, Sendable {
 }
 
 public enum ClipboardAction: String, Hashable, Sendable {
-    case cut, copy, paste, pastePlain
+    case cut, copy, copyPlain, paste, pastePlain
 }

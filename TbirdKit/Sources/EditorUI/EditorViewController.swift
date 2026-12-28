@@ -41,8 +41,8 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
     // The clipboard, for controls outside the text view, which select whole words. Each returns `false` if there is nothing to do.
 
-    public func copySelection() -> Bool {
-        textView.copySelection(to: .general, byWord: true)
+    public func copySelection(withStyles: Bool = true) -> Bool {
+        withStyles ? textView.copySelection(to: .general, byWord: true) : textView.copyPlainText(to: .general)
     }
 
     public func cutSelection() -> Bool {

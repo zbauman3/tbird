@@ -50,6 +50,9 @@ extension CommandTree {
     private static let clipboard = CommandNode.group("clipboard", "Clipboard", "Cut, copy, or paste", [
         .action("cut", "Cut", "Cut text to the clipboard", ["cut"], usesTarget: true) { $0.selectingTarget + [.requireSelection, .clipboard(.cut)] },
         .action("copy", "Copy", "Copy text to the clipboard", ["copy"], usesTarget: true) { $0.selectingTarget + [.requireSelection, .clipboard(.copy)] },
+        .action("copy-plain", "Copy without styles", "Copy only the text", looks.map { "copy … without … \($0)" } + ["copy … plain"], usesTarget: true, isUntrained: true) {
+            $0.selectingTarget + [.requireSelection, .clipboard(.copyPlain)]
+        },
         .action("paste", "Paste", "Paste from the clipboard", ["paste"]) { _ in [.clipboard(.paste)] },
         .action("plain", "Paste without styles", "Paste only the text", looks.map { "paste … without … \($0)" } + ["paste … plain", "paste … match style"]) { _ in
             [.clipboard(.pastePlain)]

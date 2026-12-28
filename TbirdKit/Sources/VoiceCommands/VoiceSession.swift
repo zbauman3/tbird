@@ -513,7 +513,10 @@ public final class VoiceSession {
         case .requireSelection: return editor.selection.isEmpty ? Refusals.nothingSelected : nil
         case .clipboard(let action):
             if runClipboardAction(action) { return nil }
-            return action == .cut || action == .copy ? Refusals.nothingSelected : "There is nothing to paste."
+            return switch action {
+            case .cut, .copy, .copyPlain: Refusals.nothingSelected
+            case .paste, .pastePlain: "There is nothing to paste."
+            }
         case .moveLine(let direction, let times):
             for time in 0..<min(max(times, 1), 1000) where !moveLine(direction) {
                 return time == 0 ? (direction == .backward ? "This is the first line." : "This is the last line.") : nil

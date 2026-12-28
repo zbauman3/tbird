@@ -114,6 +114,8 @@ copy the last sentence => change.clipboard.copy | sentence last
 paste => change.clipboard.paste
 paste without formatting => change.clipboard.plain
 paste without styles => change.clipboard.plain
+copy without styles => change.clipboard.copy-plain
+copy the last word without formatting => change.clipboard.copy-plain | word last
 copy this paragraph => change.clipboard.copy | paragraph current
 
 # Change: looks

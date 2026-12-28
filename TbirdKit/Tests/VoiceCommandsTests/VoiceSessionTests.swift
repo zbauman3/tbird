@@ -291,8 +291,12 @@ private struct BrokenModel: DecisionModel {
     @Test func clipboardGoesToTheApp() async {
         var actions: [ClipboardAction] = []
         voice.runClipboardAction = { actions.append($0); return true }
-        await say("copy the last word", "paste without formatting")
-        #expect(actions == [.copy, .pastePlain])
+        await say("copy the last word", "paste without formatting", "copy the first word of the sentence without styles")
+        #expect(actions == [.copy, .pastePlain, .copyPlain])
+        #expect(editor.selectedText == "Three")
+        voice.runClipboardAction = { _ in false }
+        await say("copy without styles")
+        #expect(voice.feedback?.message.hasPrefix("Nothing is selected") == true)
     }
 
     @Test func phrasesArriveThroughTheSource() async throws {
