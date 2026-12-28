@@ -170,12 +170,20 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
     @Test func closedMenusDoNotFollowTyping() throws {
         let center = try #require(CommandMenus.alignment().items.first { $0.title == "Center" })
         nonisolated(unsafe) var changes = 0
-        withObservationTracking { _ = (model.isActive(center), model.canRun(center)) } onChange: { changes += 1 }
+        func follow() { withObservationTracking { _ = (model.isActive(center), model.canRun(center)) } onChange: { changes += 1 } }
+        follow()
         session.perform(.insertText("a"))
         model.run(center)
         #expect(changes == 0)
         model.menuWillOpen()
         #expect(changes == 1)
+        // Every window hears about every menu, so nothing is looked up again without a reason.
+        follow()
+        model.menuWillOpen()
+        #expect(changes == 1)
+        session.perform(.selectAll)
+        model.menuWillOpen()
+        #expect(changes == 2)
     }
 
     /// Someone has to be there to run each item that is not an editor command.

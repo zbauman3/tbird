@@ -26,8 +26,10 @@ final class FormatBarModel {
     @ObservationIgnored private let session: EditorSession
     /// When the values here were worked out.
     @ObservationIgnored private var shown: EditorSession.Moment?
-    /// Counts how often a menu opened. See `menuWillOpen`.
+    /// Counts how often menus had to look again. See `menuWillOpen`.
     private var openings = 0
+    /// What the items of menus showed at that time: the document, and what could be pasted.
+    @ObservationIgnored private var shownInMenus: (EditorSession.Moment, clipboard: Int)?
 
     init(editor: EditorViewController) {
         self.editor = editor
@@ -62,7 +64,14 @@ final class FormatBarModel {
     /// Makes menus look at the document again. SwiftUI keeps the items of a menu that was open before, and updates
     /// them whenever something they show changes, even while it is closed. Following the document that way made each
     /// letter typed take 13 ms longer, so items only follow this.
-    func menuWillOpen() { openings += 1 }
+    ///
+    /// Every window hears about every menu, and looking takes up to 30 ms, so this does nothing if nothing happened.
+    func menuWillOpen() {
+        let now = (session.moment, clipboard: NSPasteboard.general.changeCount)
+        if let shownInMenus, shownInMenus == now { return }
+        shownInMenus = now
+        openings += 1
+    }
 
     // These are for the items of menus.
 

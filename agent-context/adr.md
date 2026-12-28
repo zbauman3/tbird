@@ -33,7 +33,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 SwiftUI has no combo box, so the font and size boxes are a text field with a menu button (`ChoiceField`). Return uses what was typed, and the start of a font name is enough. Escape or clicking elsewhere brings the old value back.
 
-**Consequences:** Everything the system toolbar did has to be done here. In narrow windows, the strip goes on in another row instead of hiding controls in a menu. In full screen it stays visible. Its menus no longer show keyboard shortcuts, but the menu bar does. SwiftUI keeps updating the items of closed menus, which made typing slow, so items only look at the document when a menu opens. SwiftUI also ignores accessibility labels on the items of menus, so `CommandList.addSpokenNames` adds them when a menu opens.
+**Consequences:** Everything the system toolbar did has to be done here. In narrow windows, the strip goes on in another row instead of hiding controls in a menu. In full screen it stays visible. Its menus no longer show keyboard shortcuts, but the menu bar does. SwiftUI keeps updating the items of closed menus, which made typing slow, so items only look at the document when a menu opens, and only if something happened since. SwiftUI also ignores accessibility labels on the items of menus, so `CommandList.addSpokenNames` adds them when a menu opens.
 
 ## ADR-0039: The text is laid out from start to end
 
