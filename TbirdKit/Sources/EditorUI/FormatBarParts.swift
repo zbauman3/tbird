@@ -16,15 +16,15 @@ struct ChoiceField: View {
 
     @State private var text = ""
     @FocusState private var isFocused: Bool
-    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         HStack(spacing: 0) {
             TextField(label, text: $text)
                 .textFieldStyle(.plain)
-                // In a title bar, the system dims the text otherwise.
-                .foregroundStyle(Color(nsColor: .labelColor))
+                // In a title bar, the system dims the text otherwise. It also does that to `labelColor` while the
+                // window is not active, on top of what `FormatBar` does.
+                .foregroundStyle(.primary)
                 .labelsHidden()
                 .focused($isFocused)
                 // The field writes what was typed into `text` once more when it ends, so that has to happen first.
@@ -48,7 +48,6 @@ struct ChoiceField: View {
             shape.strokeBorder(isFocused ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.12)), lineWidth: isFocused ? 2 : 1)
                 .allowsHitTesting(false)
         }
-        .opacity(appearsActive ? 1 : 0.6)
         .onChange(of: value, initial: true) { if !isFocused { text = value } }
         .onChange(of: isFocused) { if !isFocused { text = value } }
     }

@@ -32,7 +32,6 @@ private struct BarControlLook: ViewModifier {
     var minWidth: CGFloat = 28
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.appearsActive) private var appearsActive
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var fill: Double {
@@ -48,7 +47,7 @@ private struct BarControlLook: ViewModifier {
             .frame(minWidth: minWidth, minHeight: 24)
             .background(.primary.opacity(fill), in: shape)
             .overlay { if isOn, contrast == .increased { shape.strokeBorder(.primary) } }
-            .opacity(!isEnabled ? 0.35 : appearsActive ? 1 : 0.6)
+            .opacity(isEnabled ? 1 : 0.35)
             .contentShape(shape)
             .onHover { isHovered = $0 }
     }

@@ -80,6 +80,7 @@ struct FormatBar<Leading: View>: View {
     let model: FormatBarModel
     /// Controls for features that the editor does not know. They come first.
     @ViewBuilder let leading: Leading
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         // In a narrow window, groups go on in another row, so that every control stays in reach.
@@ -92,6 +93,8 @@ struct FormatBar<Leading: View>: View {
                 }
             }
         }
+        // Here, so that all controls look the same in a window that is not active.
+        .opacity(appearsActive ? 1 : 0.6)
         .padding(.horizontal, 12)
         .padding(.top, 2)
         .padding(.bottom, 6)
