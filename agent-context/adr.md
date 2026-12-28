@@ -17,6 +17,24 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0040: One SwiftUI strip for all controls of the window
+
+- **Date:** 2026-12-28
+- **Status:** Accepted. Replaces the toolbar of ADR-0036
+
+**Context:** The controls were in two bars, a system toolbar and a second row below it, both in AppKit. The project owner wants to redesign them freely, but keep the title bar as it is.
+
+**Decision:** The window keeps the system's title bar, with its buttons, title, and dragging, and has no toolbar. All controls are in one SwiftUI strip below it, a title bar accessory. Its parts:
+
+- `FormatBar.swift`: which controls there are, and how they are grouped. `FormatBarStyle.swift`: how they look.
+- `FormatBarModel`: what they show and do, without knowing how they look.
+- `CommandMenus`: what the menus hold, as data (`CommandList`). The menu bar and the strip are both made from it.
+- `FormatBarController`: puts the strip into a window. The app passes in the voice controls, which the editor does not know.
+
+SwiftUI has no combo box, so the font and size boxes are a text field with a menu button (`ChoiceField`). Return uses what was typed, and the start of a font name is enough. Escape or clicking elsewhere brings the old value back.
+
+**Consequences:** Everything the system toolbar did has to be done here. In narrow windows, the strip goes on in another row instead of hiding controls in a menu. In full screen it stays visible. Its menus no longer show keyboard shortcuts, but the menu bar does. SwiftUI keeps updating the items of closed menus, which made typing slow, so items only look at the document when a menu opens.
+
 ## ADR-0039: The text is laid out from start to end
 
 - **Date:** 2026-12-26
@@ -39,24 +57,6 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Consequences:** "Refused" always means that the document is the same as before, and the user can say the whole phrase again. Something that was copied stays on the clipboard.
 
-## ADR-0038: One SwiftUI strip for all controls of the window
-
-- **Date:** 2026-12-28
-- **Status:** Accepted. Replaces the toolbar of ADR-0036
-
-**Context:** The controls were in two bars, a system toolbar and a second row below it, both in AppKit. The project owner wants to redesign them freely, but keep the title bar as it is.
-
-**Decision:** The window keeps the system's title bar, with its buttons, title, and dragging, and has no toolbar. All controls are in one SwiftUI strip below it, a title bar accessory. Its parts:
-
-- `FormatBar.swift`: which controls there are, and how they are grouped. `FormatBarStyle.swift`: how they look.
-- `FormatBarModel`: what they show and do, without knowing how they look.
-- `CommandMenus`: what the menus hold, as data (`CommandList`). The menu bar and the strip are both made from it.
-- `FormatBarController`: puts the strip into a window. The app passes in the voice controls, which the editor does not know.
-
-SwiftUI has no combo box, so the font and size boxes are a text field with a menu button (`ChoiceField`). Return uses what was typed, and the start of a font name is enough. Escape or clicking elsewhere brings the old value back.
-
-**Consequences:** Everything the system toolbar did has to be done here. In narrow windows, the strip goes on in another row instead of hiding controls in a menu. In full screen it stays visible. Its menus no longer show keyboard shortcuts, but the menu bar does. SwiftUI keeps updating the items of closed menus, which made typing slow, so items only look at the document when a menu opens.
-
 ## ADR-0037: Voice and AI apps can only do what the window can
 
 - **Date:** 2026-12-26
@@ -73,7 +73,7 @@ A voice model only picks from what exists, so it takes a request for something e
 ## ADR-0036: The toolbar is always the same
 
 - **Date:** 2026-12-26
-- **Status:** Replaced by ADR-0038. There is no toolbar anymore, but the controls are still always the same
+- **Status:** Replaced by ADR-0040. There is no toolbar anymore, but the controls are still always the same
 
 **Context:** Like in many Mac apps, the toolbar could be hidden and customized. The project owner does not want that.
 
