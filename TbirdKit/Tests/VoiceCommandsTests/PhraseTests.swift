@@ -42,6 +42,38 @@ import Testing
     #expect(try await other.answeredQuestions().map(\.answer) == [nil])
 }
 
+/// Always gives the same answers, and is sure of them.
+private struct Stubborn: DecisionModel {
+    let name = "Stubborn"
+    let answers: [String: String]
+    func decide(_ question: Question, about text: String) -> Decision { Decision(answers[question.id], confidence: 1) }
+}
+
+/// Models only know what exists, so they take a request for something else for the closest command.
+@Test(arguments: [
+    ("make that 3 points bigger", "size", "points", "refused missing.size-step"),
+    ("I want these letters much heavier", "size", "points", "refused missing.weight"),
+    ("give me loose letter spacing", "line-spacing", "single", "refused missing.letter-spacing"),
+    ("put this into small caps", "case", "lower", "refused missing.small-caps"),
+    // These exist.
+    ("I'd like a size of 18", "size", "points", "change.size.points | 18"),
+    ("make the gap between lines smaller", "line-spacing", "single", "change.line-spacing.single"),
+])
+func missingCommandsAreRefused(phrase: String, branch: String, choice: String, code: String) async throws {
+    let model = Stubborn(answers: ["command": "change", "command.change": branch, "command.change.\(branch)": choice])
+    var tuning = VoiceTuning()
+    tuning.knowsOnlyListedWords = false
+    let readings = try await CommandReader(model: model, tuning: tuning).read(phrase)
+    #expect(readings.map(\.code) == [code])
+}
+
+/// They are for people. A model still has to learn that nothing fits.
+@Test(arguments: ["none", "refused missing.size-step"])
+func missingCommandsTrainAsNone(code: String) async throws {
+    let example = try #require(try PhraseExample.parse("make it 3 points bigger => \(code)").first)
+    #expect(try await example.answeredQuestions().map(\.answer) == [nil])
+}
+
 /// A model that knows nothing, and counts how often it is asked.
 private actor Clueless: DecisionModel {
     nonisolated let name = "Clueless"

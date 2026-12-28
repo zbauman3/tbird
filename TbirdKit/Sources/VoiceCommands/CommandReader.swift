@@ -8,8 +8,11 @@ public struct CommandTree: Sendable {
     public let root: CommandNode
     /// Wordings that can start a new command after "and".
     private let openings: [WordPattern]
+    /// What people may ask for although it does not exist.
+    var missing: [MissingCommand]
 
-    public init(_ branches: [CommandNode]) {
+    init(_ branches: [CommandNode], missing: [MissingCommand] = []) {
+        self.missing = missing
         root = .group("command", "Command", "Something a text editor can do", branches)
         openings = Set(root.allPhrases).map(WordPattern.prepared).filter { $0.words.first.map { !TargetQuestions.vocabulary.contains($0) } ?? false }
     }
@@ -87,6 +90,13 @@ public struct Reading: Hashable, Sendable {
         steps = [.write(marks)]
     }
 
+    /// A request for something that does not exist. Plain code found it, so no answer of a model counts.
+    init(missing: MissingCommand, phrase: String) {
+        self.phrase = phrase
+        path = ["missing", missing.id]
+        steps = [.refuse(missing.message)]
+    }
+
     public var isUnderstood: Bool { !steps.isEmpty }
 
     /// Whether it was understood, but can never work.
@@ -142,7 +152,10 @@ public struct CommandReader: Sendable {
         var result: [Reading] = []
         for part in tree.split(phrase) {
             let part = VoiceHints.misheardCommands[Words(part).texts] ?? part
-            if let listed = try await listedReading(of: part) { result.append(listed) } else { result.append(try await readOne(part)) }
+            if let listed = try await listedReading(of: part) { result.append(listed); continue }
+            let reading = try await readOne(part)
+            let missing = tree.missing.first { $0.explains(reading) }
+            result.append(missing.map { Reading(missing: $0, phrase: part) } ?? reading)
         }
         return result
     }

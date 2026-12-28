@@ -6,7 +6,7 @@ public enum VoiceHints {
     /// do not need this. Keep it short: each entry makes listening start about 8 ms later.
     public static let commands = [
         "remove bold", "unbold", "unbold that", "italicize", "italicize that", "remove italics", "unitalicize", "italics", "underline", "strikethrough", "strike through",
-        "superscript", "subscript", "small caps", "semibold", "uppercase", "lowercase", "title case", "unhighlight", "highlight in pink",
+        "superscript", "subscript", "uppercase", "lowercase", "title case", "unhighlight", "highlight in pink",
         "scratch that", "undo", "undo that", "redo", "redo that", "deselect", "select last word", "select previous word", "select next sentence", "select all",
         "delete that", "bold that", "heading one", "heading two", "subheading", "subtitle", "bulleted list", "numbered list", "checklist",
         "uncheck", "indent", "unindent", "outdent", "justify", "double space", "unlink", "paste without formatting",

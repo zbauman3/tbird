@@ -98,7 +98,7 @@ public final class EditorSession {
         case .insertText, .insertParagraph, .insertContent, .replaceText, .replaceBlocks, .formatPlaces: return true
         case .insertPlainText(let text, _, _): return !text.isEmpty
         case .formatParagraphs(.checked): return canPerform(.toggleChecked)
-        case .toggle, .formatText, .changeFontSize, .copyFormat, .formatParagraphs, .toggleList: return true
+        case .toggle, .formatText, .copyFormat, .formatParagraphs, .toggleList: return true
         case .find(let query, _), .replaceAll(let query, _): return document.match(for: query, .forward, of: 0..<0) != nil
         case .setLink(let address):
             return address.map { LinkAddress.completed($0) != nil } ?? (selectedLink != nil)
@@ -149,7 +149,6 @@ public final class EditorSession {
         case .formatText(let change): format(change, named: command.title)
         case .formatTyping(let format): type(in: format)
         case .find(let query, let direction): find(query, direction)
-        case .changeFontSize(let points): changeFontSize(by: points)
         case .copyFormat: copyFormat()
         case .pasteFormat: pasteFormat()
         default: edit(command)

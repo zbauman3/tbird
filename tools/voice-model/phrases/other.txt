@@ -1,6 +1,6 @@
 # Phrases that are not commands, for training. {p} is a person. Many use the words of commands on
-# purpose. Requests for things that tbird cannot do by voice yet belong here too: move them to
-# paraphrases.txt when it can.
+# purpose. Requests for things that tbird cannot do by voice belong here too: move them to
+# paraphrases.txt when it can. {t} and {n} work as they do there.
 
 {p} called this morning
 I need to call {p}
@@ -175,3 +175,152 @@ there were two rows of seats
 it is ten degrees outside
 the first word was hello
 move to another town
+
+# How large, heavy, and far apart letters are. The window has no controls for these, except for exact sizes.
+put {t} in small caps
+make {t} small capitals
+small caps for {t}
+use small caps on {t}
+no small caps for {t}
+take the small caps off {t}
+turn off small caps
+{t} should not be in small caps
+make {t} very thin
+thin letters for {t}
+use the thin weight on {t}
+make {t} lighter
+use a lighter weight for {t}
+{t} should be less heavy
+thinner strokes for {t}
+make {t} light
+the letters of {t} should be thinner
+lighten the strokes of {t}
+regular weight for {t}
+put {t} back to normal weight
+the usual weight for {t}
+medium weight for {t}
+make {t} medium
+use the medium weight on {t}
+medium thickness for {t}
+{t} in medium
+make {t} semibold
+semi bold for {t}
+make {t} half bold
+{t} should be semibold
+{t} in semibold
+a bit bold, but not all the way, for {t}
+make {t} heavier
+thicker letters for {t}
+make {t} heavy
+{t} should be thicker
+use a heavier weight on {t}
+the letters of {t} should be thicker
+give {t} thicker strokes
+thicken {t}
+make {t} as heavy as possible
+the heaviest weight for {t}
+extra heavy for {t}
+black weight for {t}
+make {t} bigger
+{t} should be larger
+increase the size of {t}
+make {t} a bit larger
+I can't read {t}, make it bigger
+enlarge {t}
+bump up the size of {t}
+make {t} {n} points bigger
+larger letters
+{t} is too small
+grow {t}
+I need {t} bigger
+blow {t} up
+bigger please
+{t} is hard to see, make it bigger
+could {t} be larger
+scale {t} up
+give me larger text
+the letters should be bigger
+make {t} smaller
+{t} should be smaller
+decrease the size of {t}
+shrink {t}
+make {t} a bit smaller
+bring the size of {t} down
+make {t} {n} points smaller
+{t} is too large
+tinier letters
+I need {t} smaller
+{t} is too big
+smaller please
+could {t} be smaller
+scale {t} down
+the letters should be smaller
+that's huge, make it smaller
+normal letter spacing for {t}
+reset the space between the letters
+put the letters of {t} closer together
+tighter letters in {t}
+squeeze the letters together
+tight letter spacing for {t}
+bring the letters closer
+less space between the letters of {t}
+the letters are too far apart
+spread the letters of {t} out
+more space between the letters
+looser letters in {t}
+loose letter spacing for {t}
+stretch the letters of {t} out
+give the letters more room
+the letters are too close together
+spread the letters of {t} far apart
+a lot more space between the letters
+very loose letter spacing for {t}
+larger
+larger please
+smaller
+enlarge
+make {t} larger
+{n} points bigger
+{n} points smaller
+make {t} {n} points larger
+increase the size
+reduce the size
+reduce the size of {t}
+shrink
+a bit bigger
+a size up for {t}
+one size down for {t}
+small capitals
+semibold
+semi bold
+lighter
+heavier
+thinner
+thicker
+extra heavy
+medium weight
+light weight for {t}
+change the weight of {t}
+set the font weight of {t} to light
+tight letter spacing
+letter spacing
+change the letter spacing
+change the letter spacing of {t}
+letters further apart
+letters closer
+widen the letters of {t}
+reset the letter spacing
+kerning
+add some kerning to {t}
+go home
+get out of here
+leave me alone
+get lost
+stay away from there
+run away
+go outside and play
+{p} went away for the weekend
+{p} asked me twice already
+I told {p} three times
+{p} had to do it all over again
+we went back two times

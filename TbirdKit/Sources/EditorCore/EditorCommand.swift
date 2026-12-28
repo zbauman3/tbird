@@ -67,8 +67,6 @@ public enum EditorCommand: Hashable, Sendable {
     case formatTyping(TextFormat)
     /// Formats many places in one pass, without moving the cursor. Each one gets all changes, in this order.
     case formatPlaces([Range<Int>], [FormatChange])
-    /// Makes text larger or smaller by a number of points, keeping differences between sizes.
-    case changeFontSize(by: Double)
     /// Links the selection, or the whole link around the cursor. With neither, inserts the address.
     /// `nil` removes the link.
     case setLink(String?)
@@ -122,14 +120,12 @@ extension EditorCommand {
             case .italic: "Italic"
             case .underline: "Underline"
             case .strikethrough: "Strikethrough"
-            case .smallCaps: "Small Caps"
             case .superscript: "Superscript"
             case .subscript: "Subscript"
             }
         case .formatText(.clear): "Clear Formatting"
         case .formatText(.link): "Link"
         case .formatText, .formatTyping, .formatPlaces: "Text Formatting"
-        case .changeFontSize(let points): points > 0 ? "Bigger" : "Smaller"
         case .copyFormat: "Copy Style"
         case .pasteFormat: "Paste Style"
         case .formatParagraphs: "Paragraph Formatting"

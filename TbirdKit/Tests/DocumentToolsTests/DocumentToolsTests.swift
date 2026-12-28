@@ -261,15 +261,15 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
     @Test func formatsTableCells() async throws {
         let session = openTable()
         #expect(await !format(["row": 1, "cell_color": "blue", "bold": true]).isError)
-        #expect(await !format(["table": 1, "row": 2, "column": 2, "border_color": "#112233", "border_width": 2, "cell_padding": 10, "vertical_alignment": "middle"]).isError)
+        #expect(await !format(["table": 1, "row": 2, "column": 2, "border_color": "teal", "border_width": 2, "cell_padding": 12, "vertical_alignment": "middle"]).isError)
         let table = try #require(session.document.table(at: 1)), blue = NamedColor.highlight[2].color
         #expect(table.rows.map { $0.map(\.format.background) } == [[blue, blue], [nil, nil]])
         #expect(table.rows.map { $0.map { $0.paragraphs[0].runs[0].format.bold } } == [[true, true], [nil, nil]])
         let last = table.rows[1][1].format
-        #expect(last.borderColor == DocumentColor(hex: "112233") && last.borderWidth == 2 && last.padding == 10 && last.verticalAlignment == .middle)
+        #expect(last.borderColor == NamedColor.text[4].color && last.borderWidth == 2 && last.padding == 12 && last.verticalAlignment == .middle)
         #expect(session.selection == 0..<0)
         #expect(try await readFormatting(["row": 2, "column": 2]) == [[
-            "style": "normal", "table": 1, "row": 2, "column": 2, "border_color": "#112233", "border_width": 2, "cell_padding": 10, "vertical_alignment": "middle",
+            "style": "normal", "table": 1, "row": 2, "column": 2, "border_color": "#00898F", "border_width": 2, "cell_padding": 12, "vertical_alignment": "middle",
             "parts": [["text": "3", "font_size": 14]],
         ]])
         session.perform(.undo)
@@ -297,13 +297,25 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
         #expect(session.document == before)
     }
 
+    /// AI apps can only do what people can do in the window.
+    @Test func whatTheWindowCannotDoIsRefused() async {
+        let session = openTable(), before = session.document
+        let bad: [[String: JSON]] = [
+            ["small_caps": true], ["font_weight": "light"], ["letter_spacing": 1], ["highlight": "#123456"], ["cell_color": "#123456"],
+            ["border_color": "#123456"], ["list": "bulleted", "marker_color": "#123456"], ["border_width": 3], ["cell_padding": 10], ["space_after": 501], ["line_spacing": 0.1],
+        ]
+        for properties in bad { #expect(await format(properties.merging(["row": 1]) { $1 }).isError, "\(properties)") }
+        #expect(session.document == before)
+        #expect(await !format(["row": 1, "color": "#123456"]).isError, "Text has a color panel")
+    }
+
     @Test func setsTheRestOfTheLook() async {
         let session = open(paragraph(Run("one one")), paragraph(Run("two")))
-        #expect(await !format(["text": "one", "every_match": true, "indent": 2, "list": "bulleted", "marker_color": "red", "font_weight": "light", "letter_spacing": 1.5]).isError)
+        #expect(await !format(["text": "one", "every_match": true, "indent": 2, "list": "bulleted", "marker_color": "red", "underline": true]).isError)
         let found = session.document.paragraphs.map(\.paragraph)
         #expect(found[0].format.indent == 2, "Two matches in one paragraph indent it once")
         #expect(found[0].format.list == ListItem(.bulleted, markerColor: NamedColor.text[0].color))
-        #expect(found[0].runs[0].format == text { $0.fontWeight = .light; $0.letterSpacing = 1.5 })
+        #expect(found[0].runs[0].format == text { $0.underline = true })
         #expect(found[1] == Paragraph("two"))
     }
 

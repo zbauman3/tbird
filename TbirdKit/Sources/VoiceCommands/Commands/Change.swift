@@ -8,7 +8,7 @@ extension CommandTree {
         ["make", "change", "turn", "set", "put", "format", "give", "apply"],
         [
             delete, replace, clipboard,
-            style, weight, size, font, color, highlight, letterSpacing, clear, copyStyle, letterCase, link,
+            style, size, font, color, highlight, clear, copyStyle, letterCase, link,
             paragraphStyle, alignment, lineSpacing, spaceAround, indent, list, check,
             table,
         ]
@@ -72,33 +72,16 @@ extension CommandTree {
     }
 
     private static let style = CommandNode.group(
-        "style", "Style", "Bold, italic, underline, strikethrough, small caps, superscript, or subscript",
+        "style", "Style", "Bold, italic, underline, strikethrough, superscript, or subscript",
         onOff(.bold, "Bold", "Bold text", ["bold", "bolded"])
             + onOff(.italic, "Italic", "Italic, slanted text", ["italic", "italics", "italicize", "italicized"])
             + onOff(.underline, "Underline", "A line under the text", ["underline", "underlined"])
             + onOff(.strikethrough, "Strikethrough", "Strikethrough, a line through the text", ["strikethrough", "strike through", "strike out", "cross out", "cross … out", "crossed out"])
-            + onOff(.smallCaps, "Small caps", "Capitals the size of small letters", ["small caps", "small capitals"])
             + onOff(.superscript, "Superscript", "Superscript, small and raised", ["superscript"])
             + onOff(.subscript, "Subscript", "Subscript, small and lowered", ["subscript"])
     )
 
-    private static let weight = CommandNode.group("weight", "Weight", "Make letters light, medium, heavy, or another thickness", [
-        weight(.thin, ["thin"]), weight(.light, ["light", "lighter"]), weight(nil, ["regular weight", "normal weight", "default weight"]),
-        weight(.medium, ["medium", "medium weight"]), weight(.semibold, ["semibold", "semi bold"]),
-        weight(.heavy, ["heavy", "heavier"]), weight(.black, ["black weight", "extra heavy", "heaviest"]),
-    ])
-    private static func weight(_ weight: FontWeight?, _ phrases: [String]) -> CommandNode {
-        let name = (weight ?? .regular).rawValue
-        return .change(name, "\(name.capitalized) weight", "\(name) weight", phrases, .formatText(.fontWeight(weight)))
-    }
-
-    private static let size = CommandNode.group("size", "Size", "Change how large text is", [
-        .action("bigger", "Bigger", "Larger text", ["bigger", "larger", "points bigger", "points larger", "point bigger", "point larger", "increase … size", "enlarge"], usesTarget: true) {
-            $0.selectingTarget + [.run(.changeFontSize(by: $0.number ?? 1))]
-        },
-        .action("smaller", "Smaller", "Smaller text", ["smaller", "points smaller", "point smaller", "decrease … size", "reduce … size", "shrink"], usesTarget: true) {
-            $0.selectingTarget + [.run(.changeFontSize(by: -($0.number ?? 1)))]
-        },
+    private static let size = CommandNode.group("size", "Size", "Set the size of text to a number of points", [
         .change("normal", "Normal size", "The usual size of the text style", ["normal size", "regular size", "default size", "reset … size"], .formatText(.fontSize(nil))),
         .action("points", "Size", "An exact size in points", ["size", "font size", "text size", "points", "point"], usesTarget: true) { details in
             guard let size = details.number, size > 0 else { return [.refuse("Say a size, such as “size 18”.")] }
@@ -136,13 +119,6 @@ extension CommandTree {
             .change(named.name.lowercased(), "\(named.name) highlight", "\(named.name.lowercased()) behind the text", [named.name], .formatText(.highlight(named.color)))
         } + [.change("none", "No highlight", "Remove the highlight", off(["highlight", "highlighting"]), .formatText(.highlight(nil)))]
     )
-
-    private static let letterSpacing = CommandNode.group("letter-spacing", "Letter spacing", "Move letters closer together or further apart", [
-        .change("normal", "Normal letter spacing", "The usual spacing", ["normal letter spacing", "default letter spacing", "reset … letter spacing"], .formatText(.letterSpacing(nil))),
-        .change("tight", "Tight letter spacing", "Closer together", ["tight letter spacing", "tighter letter spacing", "letters closer", "letter spacing … tight", "letter spacing … tighter"], .formatText(.letterSpacing(-0.5))),
-        .change("loose", "Loose letter spacing", "Further apart", ["loose letter spacing", "looser letter spacing", "letter spacing", "letters further apart", "letters farther apart", "letter spacing … loose", "letter spacing … looser"], .formatText(.letterSpacing(1))),
-        .change("very-loose", "Very loose letter spacing", "Much further apart", ["very loose letter spacing", "letter spacing … very loose"], .formatText(.letterSpacing(2.5))),
-    ])
 
     private static let clear = CommandNode.change(
         "clear", "Clear formatting", "Remove all formatting from text",

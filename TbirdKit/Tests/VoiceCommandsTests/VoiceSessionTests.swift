@@ -112,7 +112,7 @@ private struct BrokenModel: DecisionModel {
 
     @Test func aFontForWholeParagraphsStays() async {
         editor.perform(.selectAll)
-        await say("command mode", "bigger", "bold", "dictation mode")
+        await say("command mode", "size 20", "bold", "dictation mode")
         #expect(editor.directFormat.fontSize != nil)
         #expect(!editor.isOn(.bold))
     }

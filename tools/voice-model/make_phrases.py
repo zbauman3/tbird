@@ -176,7 +176,11 @@ if missing:
     print("No paraphrases yet for:", ", ".join(sorted(missing)))
 
 for line in (HERE / "phrases/other.txt").read_text().splitlines():
-    if line and not line.startswith("#"):
+    if "{t}" in line and not line.startswith("#"):
+        # Requests for what tbird does not have. They come in as many forms as commands do.
+        for _ in range(PER_WORDING):
+            add(fill("none", line)[0], "none")
+    elif line and not line.startswith("#"):
         for person in rng.sample(PEOPLE, 2) if "{p}" in line else [""]:
             add(line.replace("{p}", person), "none", dress=False)
             add(line.replace("{p}", person).capitalize() + ".", "none", dress=False)

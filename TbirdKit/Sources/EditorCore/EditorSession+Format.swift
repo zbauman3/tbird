@@ -12,19 +12,6 @@ extension EditorSession {
         }
     }
 
-    func changeFontSize(by points: Double) {
-        if selection.isEmpty {
-            format(.fontSize((visibleFormat.fontSize ?? 14) + points), named: "Font Size")
-            return
-        }
-        commit(named: "Font Size") { document, _ in
-            document.transformRuns(in: selection) { run, style in
-                let size = run.format.fontSize ?? style.textFormat.fontSize ?? 14
-                TextFormatChange.fontSize(size + points).apply(to: &run.format)
-            }
-        }
-    }
-
     func copyFormat() {
         var text = directFormat
         text.link = nil

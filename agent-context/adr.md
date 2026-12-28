@@ -39,6 +39,19 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Consequences:** "Refused" always means that the document is the same as before, and the user can say the whole phrase again. Something that was copied stays on the clipboard.
 
+## ADR-0037: Voice and AI apps can only do what the window can
+
+- **Date:** 2026-12-26
+- **Status:** Accepted
+
+**Context:** ADR-0034 took controls out of the window, but voice and AI apps could still use what was behind them.
+
+**Decision:** What people cannot do in the window, voice and AI apps cannot do either. The commands for size steps, weight, letter spacing, and small caps are gone from `EditorCore`. `format_document` no longer takes them, and takes only the values that menus list for highlights, bullets, borders, cell colors, and cell padding. Text can still have any color, because the window has a color panel for it.
+
+A voice model only picks from what exists, so it takes a request for something else for the closest command: "3 points bigger" became size 3, and "loose letter spacing" changed the line spacing. Plain code catches such requests (`Commands/Missing.swift`), whatever the model answers, and tells the user what to say instead.
+
+**Consequences:** Laya 4.1 stays. A model trained without these commands (Laya 5.1) read more test phrases right, 473 instead of 454 of 531, but did the wrong thing without asking more often, 23 times instead of 19. Ways to ask for what is gone are in the training phrases as "not a command", for the next model. `read_formatting` leaves out what `format_document` cannot set. When a control is added or removed, voice and the AI tools have to follow.
+
 ## ADR-0036: The toolbar is always the same
 
 - **Date:** 2026-12-26
@@ -70,7 +83,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 **Decision:** Remove the Font panel, Bigger and Smaller, Weight, Letter Spacing, and Small Caps from the Format menu and the format bar. The font and size boxes and Bold do the job.
 
-**Consequences:** `TextFormat` still has these values, so existing documents, imports, and pasted text keep their look, and Clear Formatting takes it away. Voice and the tools for AI apps can still set them. Taking them out of the command tree means training the voice model again.
+**Consequences:** `TextFormat` still has these values, so existing documents, imports, and pasted text keep their look, and Clear Formatting takes it away. Voice and the tools for AI apps followed in ADR-0037.
 
 ## ADR-0033: Remove the outline beside the document
 

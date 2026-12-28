@@ -52,15 +52,13 @@ extension DocumentTools {
     private func describe(_ run: Run, style: TextFormat) -> JSON {
         let format = run.format.filled(from: style)
         var result: [String: JSON] = ["text": .string(run.text.count > 60 ? run.text.prefix(60) + "…" : run.text)]
-        for (name, value) in [("bold", \TextFormat.bold), ("italic", \.italic), ("underline", \.underline), ("strikethrough", \.strikethrough), ("small_caps", \.smallCaps)] {
+        for (name, value) in [("bold", \TextFormat.bold), ("italic", \.italic), ("underline", \.underline), ("strikethrough", \.strikethrough)] {
             // "Off" is only worth saying where the style has it on.
             if format[keyPath: value] == true || style[keyPath: value] == true { result[name] = .bool(format[keyPath: value] == true) }
         }
         if let script = format.script, script != .normal { result["script"] = .string(script.rawValue) }
         result["font"] = format.fontName.map { .string($0) }
         result["font_size"] = format.fontSize.map { .number($0) }
-        result["font_weight"] = format.fontWeight.map { .string($0.rawValue) }
-        result["letter_spacing"] = format.letterSpacing.map { .number($0) }
         result["color"] = format.color.map(Self.hex)
         result["highlight"] = format.highlight.map(Self.hex)
         return .object(result)

@@ -105,7 +105,7 @@ func measureEditing() {
     test.perform(.selectAll)
     watch.measure("move: any event, with everything selected", times: 20) { test.window.update(); test.show() }
     watch.measure("format: everything bold", times: 6) { test.perform(.toggle(.bold)) }
-    watch.measure("format: everything bigger", times: 4) { test.perform(.changeFontSize(by: 1)) }
+    watch.measure("format: everything bigger", times: 4) { test.perform(.formatText(.fontSize(18))) }
     watch.measure("format: everything centered", times: 4) { test.perform(.formatParagraphs(.alignment(session.isActive(.formatParagraphs(.alignment(.center))) ? .left : .center))) }
     watch.measure("undo: of all text", times: 4) { test.perform(.undo) }
     test.moveToMiddle()

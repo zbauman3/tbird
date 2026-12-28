@@ -43,14 +43,14 @@ Features marked † come from general knowledge and were not confirmed in the so
 | Bold, italic, underline | | Core |
 | Strikethrough | | Core |
 | Font | Pick from a list, or search by name | Core |
-| Font size | Set a number. Steps up and down only by voice | Core |
+| Font size | Set a number | Core |
 | Text color | | Core |
 | Highlight color | | Core |
 | Clear formatting | Back to the plain style | Core |
 | Superscript and subscript | | Core |
 | Capitalization | Lowercase, uppercase, title case | Core |
-| Small caps | No controls in the window (ADR-0034) | Skip |
-| Letter spacing | No controls in the window (ADR-0034) | Skip |
+| Small caps | Only kept in documents that have it (ADR-0034) | Skip |
+| Letter spacing | Only kept in documents that have it (ADR-0034) | Skip |
 | Copy formatting | Copy the look of some text and apply it elsewhere | Core |
 | Add more fonts | From Google's font library | Skip |
 

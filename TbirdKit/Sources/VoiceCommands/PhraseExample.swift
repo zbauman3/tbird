@@ -35,6 +35,9 @@ public struct PhraseExample: Hashable, Sendable {
         let parts = tree.split(phrase)
         guard codes.isEmpty || parts.count == codes.count else { throw Mismatch.commandCount(phrase: phrase, found: parts.count) }
         var result: [AnsweredQuestion] = []
+        // A model has to answer "none of these" by itself, without help from the list of missing commands.
+        var tree = tree
+        tree.missing = []
         var tuning = VoiceTuning()
         tuning.knowsOnlyListedWords = false
         tuning.takesListedWordingsDirectly = false
@@ -69,7 +72,7 @@ private actor Teacher: DecisionModel {
 
     init(code: String) {
         let parts = code.replacing("refused ", with: "").split(separator: " | ")
-        path = code == "none" ? [] : parts[0].split(separator: ".").map(String.init)
+        path = code == "none" || parts[0].hasPrefix("missing.") ? [] : parts[0].split(separator: ".").map(String.init)
         // Text and numbers come from the phrase itself. Only the target is asked for.
         target = parts.dropFirst().first { Target.Unit(rawValue: String($0.prefix { $0 != " " })) != nil }?.split(separator: " ") ?? []
     }

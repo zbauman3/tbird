@@ -85,11 +85,10 @@ public struct TextFormat: Codable, Hashable, Sendable {
 
 /// One change to a text format. `nil` returns to the paragraph style's value.
 public enum TextFormatChange: Hashable, Sendable {
-    case bold(Bool?), italic(Bool?), underline(Bool?), strikethrough(Bool?), smallCaps(Bool?)
+    case bold(Bool?), italic(Bool?), underline(Bool?), strikethrough(Bool?)
     case script(Script?)
-    case fontName(String?), fontSize(Double?), fontWeight(FontWeight?)
+    case fontName(String?), fontSize(Double?)
     case color(DocumentColor?), highlight(DocumentColor?)
-    case letterSpacing(Double?)
     case link(String?)
     /// Removes everything except links.
     case clear
@@ -100,14 +99,11 @@ public enum TextFormatChange: Hashable, Sendable {
         case .italic(let value): format.italic = value
         case .underline(let value): format.underline = value
         case .strikethrough(let value): format.strikethrough = value
-        case .smallCaps(let value): format.smallCaps = value
         case .script(let value): format.script = value
         case .fontName(let value): format.fontName = value
         case .fontSize(let value): format.fontSize = value.map { min(max($0, 1), 400) }
-        case .fontWeight(let value): format.fontWeight = value
         case .color(let value): format.color = value
         case .highlight(let value): format.highlight = value
-        case .letterSpacing(let value): format.letterSpacing = value
         case .link(let value): format.link = value
         case .clear:
             let link = format.link
@@ -119,7 +115,7 @@ public enum TextFormatChange: Hashable, Sendable {
 
 /// A text style that is either on or off.
 public enum TextToggle: String, Hashable, Sendable, CaseIterable {
-    case bold, italic, underline, strikethrough, smallCaps, superscript, `subscript`
+    case bold, italic, underline, strikethrough, superscript, `subscript`
 
     public func isOn(in format: TextFormat) -> Bool {
         switch self {
@@ -127,7 +123,6 @@ public enum TextToggle: String, Hashable, Sendable, CaseIterable {
         case .italic: format.italic ?? false
         case .underline: format.underline ?? false
         case .strikethrough: format.strikethrough ?? false
-        case .smallCaps: format.smallCaps ?? false
         case .superscript: format.script == .superscript
         case .subscript: format.script == .subscript
         }
@@ -139,7 +134,6 @@ public enum TextToggle: String, Hashable, Sendable, CaseIterable {
         case .italic: .italic(isOn)
         case .underline: .underline(isOn)
         case .strikethrough: .strikethrough(isOn)
-        case .smallCaps: .smallCaps(isOn)
         case .superscript: .script(isOn ? .superscript : .normal)
         case .subscript: .script(isOn ? .subscript : .normal)
         }

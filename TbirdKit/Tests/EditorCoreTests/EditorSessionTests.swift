@@ -352,17 +352,6 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(s.directFormat.link == "https://example.com")
     }
 
-    @Test func fontSizeStepsKeepDifferences() {
-        let s = session("Title\ntext", 0..<10)
-        s.perform(.select(0..<5))
-        s.perform(.formatParagraphs(.style(.heading1)))
-        s.perform(.selectAll)
-        s.perform(.changeFontSize(by: 2))
-        #expect(s.document.paragraphs.map { $0.paragraph.runs[0].format.fontSize } == [26, 16])
-        s.perform(.undo)
-        #expect(s.document.paragraphs.map { $0.paragraph.runs[0].format.fontSize } == [nil, nil])
-    }
-
     @Test func copiesStyleToOtherText() {
         let s = session("one two\nthree", 0..<3)
         s.perform(.toggle(.bold))

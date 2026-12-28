@@ -66,6 +66,8 @@ Prefer a general rule or a plain wording over a special case for one phrase. Whe
 4. If it can fail to apply, `canPerform` in `EditorSession` has to say so, and `Refusals.swift` needs a message.
 5. Add phrases to `commands.txt`, and update [voice-commands.md](voice-commands.md).
 
+**Taking a command away:** remove its node, and add the ways to ask for it to `Commands/Missing.swift`, with what to say instead. Without that, a trained model picks whatever is closest: "loose letter spacing" changed the space between lines. Set its test phrases to `refused missing.<id>`. For the next model, take its line out of `paraphrases.txt` and move the wordings to `other.txt`.
+
 A new top-level branch gets its own file and is added in `StandardTree.swift`. Agree on it with the project owner first.
 
 Treat ids as permanent. Test lines and a model's training data refer to them.
