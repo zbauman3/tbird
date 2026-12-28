@@ -3,22 +3,18 @@
     <channel>
         <title>tbird</title>
         <item>
-            <title>0.2.0</title>
-            <pubDate>Mon, 28 Dec 2026 12:27:09 -0600</pubDate>
+            <title>0.2.1</title>
+            <pubDate>Mon, 28 Dec 2026 14:59:52 -0600</pubDate>
             <link>https://github.com/zbauman3/tbird</link>
-            <sparkle:version>0.2.0</sparkle:version>
-            <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+            <sparkle:version>0.2.1</sparkle:version>
+            <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.3</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[**tbird can now update itself.** Choose tbird > Check for Updates… to get the newest version.
-
-- All buttons are in one bar at the top, in groups. View > Button Size makes them bigger.
-- The text color and highlight buttons show the current color.
-- One button switches between dictation and commands, and a new one pauses listening.
-- Links have a button. It opens right at your text.
-- Type a dash and a space to start a bulleted list.
-- Many fixes for typing, scrolling, and lists.
+            <description sparkle:format="markdown"><![CDATA[- Windows no longer turn a little gray after you use a menu or switch between apps.
 ]]></description>
-            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.2.0/tbird-0.2.0.dmg" length="789257955" type="application/octet-stream" sparkle:edSignature="85TbZfqvnhi49V85iJed1N/gRB/E2bIjMWtDvsRSJerEYWH/4B/Pi2cZu2Yh0mPHyJvUElsU8CygAiOJMKLQDw=="/>
+            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.2.1/tbird-0.2.1.dmg" length="789245204" type="application/octet-stream" sparkle:edSignature="IRIX2E0xCloXJXrHGLuD/IPCUQ3A8bOBIoDUCef1big2/qGE+dwXQbDx1LKT3s0cquJRvR4Ml4aBLK0u1S/dCg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.2.1/tbird0.2.1-0.2.0.delta" sparkle:deltaFrom="0.2.0" length="224774" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976512" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="voMHwLZJ6nUIiKEuH0ty/poaSqDdN/3vRtd45BktsD4YVS+3x6N1uICuad+QgoEYTBAkTCXUtbF7X0MJPqxOBw=="/>
+            </sparkle:deltas>
         </item>
     </channel>
 </rss>
