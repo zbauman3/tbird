@@ -1,219 +1,161 @@
 import AppKit
 import EditorCore
 
-/// Carries a command in a menu or toolbar item.
-final class CommandBox: NSObject {
-    let command: EditorCommand
-
-    init(_ command: EditorCommand) {
-        self.command = command
-    }
-}
-
-/// Builds menus of editor commands. The menu bar, toolbar, and format bar share these.
+/// The menus of editor commands. The menu bar, the contextual menu, and the format bar share these.
 @MainActor
 enum CommandMenus {
-    static func item(
-        _ title: String, _ command: EditorCommand, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
-    ) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: #selector(EditorViewController.runCommand(_:)), keyEquivalent: key)
-        item.keyEquivalentModifierMask = modifiers
-        item.representedObject = CommandBox(command)
-        return item
-    }
-
-    static func format() -> NSMenu {
-        NSMenu("Format", [
-            NSMenuItem("Font", [
-                item("Bold", .toggle(.bold), "b"),
-                item("Italic", .toggle(.italic), "i"),
-                item("Underline", .toggle(.underline), "u"),
-                item("Strikethrough", .toggle(.strikethrough), "x", [.command, .shift]),
-                .separator(),
-                NSMenuItem("Baseline", [
-                    item("Superscript", .toggle(.superscript), "+", [.command, .control]),
-                    item("Subscript", .toggle(.subscript), "-", [.command, .control]),
+    static func format() -> CommandList {
+        CommandList("Format", [
+            submenu("Font", [
+                .command("Bold", .toggle(.bold), "b"),
+                .command("Italic", .toggle(.italic), "i"),
+                .command("Underline", .toggle(.underline), "u"),
+                .command("Strikethrough", .toggle(.strikethrough), "x", [.command, .shift]),
+                .divider,
+                submenu("Baseline", [
+                    .command("Superscript", .toggle(.superscript), "+", [.command, .control]),
+                    .command("Subscript", .toggle(.subscript), "-", [.command, .control]),
                 ]),
             ]),
-            NSMenuItem(submenu: textColor()),
-            NSMenuItem(submenu: highlight()),
-            .separator(),
-            NSMenuItem(submenu: paragraphStyles()),
-            NSMenuItem(submenu: alignment()),
-            NSMenuItem(submenu: spacing()),
-            NSMenuItem(submenu: lists()),
-            .separator(),
-            NSMenuItem(submenu: capitalization()),
-            .separator(),
-            item("Copy Style", .copyFormat, "c", [.command, .option]),
-            item("Paste Style", .pasteFormat, "v", [.command, .option]),
-            item("Clear Formatting", .formatText(.clear), "\\"),
+            .submenu(textColor()),
+            .submenu(highlight()),
+            .divider,
+            .submenu(paragraphStyles()),
+            .submenu(alignment()),
+            .submenu(spacing()),
+            .submenu(lists()),
+            .divider,
+            .submenu(capitalization()),
+            .divider,
+            .command("Copy Style", .copyFormat, "c", [.command, .option]),
+            .command("Paste Style", .pasteFormat, "v", [.command, .option]),
+            .command("Clear Formatting", .formatText(.clear), "\\"),
         ])
     }
 
-    static func capitalization() -> NSMenu {
-        NSMenu("Capitalization", [
-            item("Make Uppercase", .changeCase(.uppercase)),
-            item("Make Lowercase", .changeCase(.lowercase)),
-            item("Make Title Case", .changeCase(.titleCase)),
+    static func capitalization() -> CommandList {
+        CommandList("Capitalization", [
+            .command("Make Uppercase", .changeCase(.uppercase)),
+            .command("Make Lowercase", .changeCase(.lowercase)),
+            .command("Make Title Case", .changeCase(.titleCase)),
         ])
     }
 
     /// Ways to copy and paste. They act on the document even when another control has the keyboard.
-    static func clipboard(for textView: EditorTextView) -> NSMenu {
-        func item(_ verb: String, _ title: String, _ action: Selector) -> NSMenuItem {
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-            item.target = textView
-            item.setAccessibilityLabel("\(verb) \(title)")
-            return item
-        }
-        return NSMenu("Copy and Paste", [
-            .sectionHeader(title: "Copy"),
-            item("Copy", "With Format", #selector(NSText.copy(_:))),
-            item("Copy", "Without Format", #selector(EditorTextView.copyWithoutFormatting(_:))),
-            .sectionHeader(title: "Paste"),
-            item("Paste", "With Format", #selector(NSText.paste(_:))),
-            item("Paste", "Without Format", #selector(EditorTextView.pasteWithoutFormatting(_:))),
-            item("Paste", "With Destination Format", #selector(NSTextView.pasteAsPlainText(_:))),
+    static func clipboard() -> CommandList {
+        CommandList("Copy and Paste", [
+            .section(CommandList("Copy", [
+                .action("With Format", #selector(NSText.copy(_:)), spoken: "Copy With Format"),
+                .action("Without Format", #selector(EditorTextView.copyWithoutFormatting(_:)), spoken: "Copy Without Format"),
+            ])),
+            .section(CommandList("Paste", [
+                .action("With Format", #selector(NSText.paste(_:)), spoken: "Paste With Format"),
+                .action("Without Format", #selector(EditorTextView.pasteWithoutFormatting(_:)), spoken: "Paste Without Format"),
+                .action("With Destination Format", #selector(NSTextView.pasteAsPlainText(_:)), spoken: "Paste With Destination Format"),
+            ])),
         ])
     }
 
-    static func paragraphStyles() -> NSMenu {
-        NSMenu("Paragraph Style", NamedStyle.allCases.map { style in
+    static func paragraphStyles() -> CommandList {
+        CommandList("Paragraph Style", NamedStyle.allCases.map { style in
             let key = style == .normal ? "0" : style.headingLevel.map(String.init) ?? ""
-            return item(style.title, .formatParagraphs(.style(style)), key, [.command, .option])
+            return .command(style.title, .formatParagraphs(.style(style)), key, [.command, .option])
         })
     }
 
-    static func alignment() -> NSMenu {
-        NSMenu("Alignment", [
-            symbolItem("Align Left", "text.alignleft", .formatParagraphs(.alignment(.left)), "{"),
-            symbolItem("Center", "text.aligncenter", .formatParagraphs(.alignment(.center)), "|"),
-            symbolItem("Align Right", "text.alignright", .formatParagraphs(.alignment(.right)), "}"),
-            symbolItem("Justify", "text.justify", .formatParagraphs(.alignment(.justified)), "|", [.command, .option]),
-            .separator(),
-            symbolItem("Increase Indent", "increase.indent", .formatParagraphs(.indent(by: 1)), "]"),
-            symbolItem("Decrease Indent", "decrease.indent", .formatParagraphs(.indent(by: -1)), "["),
+    static func alignment() -> CommandList {
+        CommandList("Alignment", [
+            .command("Align Left", .formatParagraphs(.alignment(.left)), "{", symbol: "text.alignleft"),
+            .command("Center", .formatParagraphs(.alignment(.center)), "|", symbol: "text.aligncenter"),
+            .command("Align Right", .formatParagraphs(.alignment(.right)), "}", symbol: "text.alignright"),
+            .command("Justify", .formatParagraphs(.alignment(.justified)), "|", [.command, .option], symbol: "text.justify"),
+            .divider,
+            .command("Increase Indent", .formatParagraphs(.indent(by: 1)), "]", symbol: "increase.indent"),
+            .command("Decrease Indent", .formatParagraphs(.indent(by: -1)), "[", symbol: "decrease.indent"),
         ])
     }
 
-    static func spacing() -> NSMenu {
-        func custom(_ title: String, _ action: Selector) -> NSMenuItem {
-            NSMenuItem(title: title, action: action, keyEquivalent: "")
-        }
-        return NSMenu("Spacing", [
-            item("Single", .formatParagraphs(.lineSpacing(1))),
-            item("1.15", .formatParagraphs(.lineSpacing(nil))),
-            item("1.5", .formatParagraphs(.lineSpacing(1.5))),
-            item("Double", .formatParagraphs(.lineSpacing(2))),
-            custom("Custom Line Spacing…", #selector(EditorViewController.chooseLineSpacing(_:))),
-            .separator(),
-            item("Automatic Space Before", .formatParagraphs(.spaceBefore(nil))),
-            item("No Space Before", .formatParagraphs(.spaceBefore(0))),
-            custom("Custom Space Before…", #selector(EditorViewController.chooseSpaceBefore(_:))),
-            .separator(),
-            item("Automatic Space After", .formatParagraphs(.spaceAfter(nil))),
-            item("No Space After", .formatParagraphs(.spaceAfter(0))),
-            custom("Custom Space After…", #selector(EditorViewController.chooseSpaceAfter(_:))),
+    static func spacing() -> CommandList {
+        CommandList("Spacing", [
+            .command("Single", .formatParagraphs(.lineSpacing(1))),
+            .command("1.15", .formatParagraphs(.lineSpacing(nil))),
+            .command("1.5", .formatParagraphs(.lineSpacing(1.5))),
+            .command("Double", .formatParagraphs(.lineSpacing(2))),
+            .action("Custom Line Spacing…", #selector(EditorViewController.chooseLineSpacing(_:))),
+            .divider,
+            .command("Automatic Space Before", .formatParagraphs(.spaceBefore(nil))),
+            .command("No Space Before", .formatParagraphs(.spaceBefore(0))),
+            .action("Custom Space Before…", #selector(EditorViewController.chooseSpaceBefore(_:))),
+            .divider,
+            .command("Automatic Space After", .formatParagraphs(.spaceAfter(nil))),
+            .command("No Space After", .formatParagraphs(.spaceAfter(0))),
+            .action("Custom Space After…", #selector(EditorViewController.chooseSpaceAfter(_:))),
         ])
     }
 
-    static func lists() -> NSMenu {
-        NSMenu("List", [
-            symbolItem("Bulleted List", "list.bullet", .toggleList(.bulleted), "8", [.command, .shift]),
-            symbolItem("Numbered List", "list.number", .toggleList(.numbered), "7", [.command, .shift]),
-            symbolItem("Checklist", "checklist", .toggleList(.checklist), "9", [.command, .shift]),
-            .separator(),
-            item("Mark as Checked", .toggleChecked, "u", [.command, .shift]),
-            NSMenuItem("Bullet Color", [item("Automatic", .formatParagraphs(.markerColor(nil))), .separator()]
+    static func lists() -> CommandList {
+        CommandList("List", [
+            .command("Bulleted List", .toggleList(.bulleted), "8", [.command, .shift], symbol: "list.bullet"),
+            .command("Numbered List", .toggleList(.numbered), "7", [.command, .shift], symbol: "list.number"),
+            .command("Checklist", .toggleList(.checklist), "9", [.command, .shift], symbol: "checklist"),
+            .divider,
+            .command("Mark as Checked", .toggleChecked, "u", [.command, .shift]),
+            submenu("Bullet Color", [.command("Automatic", .formatParagraphs(.markerColor(nil))), .divider]
                 + NamedColor.text.map { swatch($0, .formatParagraphs(.markerColor($0.color))) }),
         ])
     }
 
-    static func table() -> NSMenu {
-        func custom(_ title: String, _ action: Selector) -> NSMenuItem {
-            NSMenuItem(title: title, action: action, keyEquivalent: "")
-        }
-        let borderColors = [item("Automatic", .formatCells(.borderColor(nil))), .separator()]
+    static func table() -> CommandList {
+        let borderColors = [.command("Automatic", .formatCells(.borderColor(nil))), .divider]
             + NamedColor.text.map { swatch($0, .formatCells(.borderColor($0.color))) }
-        return NSMenu("Table", [
-            custom("Insert Table…", #selector(EditorViewController.chooseTableSize(_:))),
-            .separator(),
-            item("Add Row Above", .insertTableRow(.before), "\u{F700}", [.option]),
-            item("Add Row Below", .insertTableRow(.after), "\u{F701}", [.option]),
-            item("Add Column Before", .insertTableColumn(.before), "\u{F702}", [.option, .control]),
-            item("Add Column After", .insertTableColumn(.after), "\u{F703}", [.option, .control]),
-            .separator(),
-            item("Delete Rows", .deleteTableRows),
-            item("Delete Columns", .deleteTableColumns),
-            item("Delete Table", .deleteTable),
-            .separator(),
-            custom("Make Columns the Same Width", #selector(EditorViewController.evenOutColumns(_:))),
-            custom("Row Height…", #selector(EditorViewController.chooseRowHeight(_:))),
-            .separator(),
-            NSMenuItem("Cell Color", [item("None", .formatCells(.background(nil))), .separator()]
+        return CommandList("Table", [
+            .action("Insert Table…", #selector(EditorViewController.chooseTableSize(_:))),
+            .divider,
+            .command("Add Row Above", .insertTableRow(.before), "\u{F700}", [.option]),
+            .command("Add Row Below", .insertTableRow(.after), "\u{F701}", [.option]),
+            .command("Add Column Before", .insertTableColumn(.before), "\u{F702}", [.option, .control]),
+            .command("Add Column After", .insertTableColumn(.after), "\u{F703}", [.option, .control]),
+            .divider,
+            .command("Delete Rows", .deleteTableRows),
+            .command("Delete Columns", .deleteTableColumns),
+            .command("Delete Table", .deleteTable),
+            .divider,
+            .action("Make Columns the Same Width", #selector(EditorViewController.evenOutColumns(_:))),
+            .action("Row Height…", #selector(EditorViewController.chooseRowHeight(_:))),
+            .divider,
+            submenu("Cell Color", [.command("None", .formatCells(.background(nil))), .divider]
                 + NamedColor.highlight.map { swatch($0, .formatCells(.background($0.color))) }),
-            NSMenuItem("Border Color", borderColors),
-            NSMenuItem("Border Width", [
-                item("None", .formatCells(.borderWidth(0))), item("Thin", .formatCells(.borderWidth(1))),
-                item("Medium", .formatCells(.borderWidth(2))), item("Thick", .formatCells(.borderWidth(4))),
+            submenu("Border Color", borderColors),
+            submenu("Border Width", [
+                .command("None", .formatCells(.borderWidth(0))), .command("Thin", .formatCells(.borderWidth(1))),
+                .command("Medium", .formatCells(.borderWidth(2))), .command("Thick", .formatCells(.borderWidth(4))),
             ]),
-            NSMenuItem("Cell Padding", [
-                item("Small", .formatCells(.padding(2))), item("Normal", .formatCells(.padding(6))),
-                item("Large", .formatCells(.padding(12))),
+            submenu("Cell Padding", [
+                .command("Small", .formatCells(.padding(2))), .command("Normal", .formatCells(.padding(6))),
+                .command("Large", .formatCells(.padding(12))),
             ]),
-            NSMenuItem("Vertical Alignment", VerticalAlignment.allCases.map {
-                item($0.rawValue.capitalized, .formatCells(.verticalAlignment($0)))
+            submenu("Vertical Alignment", VerticalAlignment.allCases.map {
+                .command($0.rawValue.capitalized, .formatCells(.verticalAlignment($0)))
             }),
         ])
     }
 
-    private static func symbolItem(
-        _ title: String, _ symbol: String, _ command: EditorCommand, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command
-    ) -> NSMenuItem {
-        let item = item(title, command, key, modifiers)
-        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        return item
-    }
-
-    static func textColor() -> NSMenu {
-        NSMenu("Text Color", [item("Automatic", .formatText(.color(nil))), .separator()]
+    static func textColor() -> CommandList {
+        CommandList("Text Color", [.command("Automatic", .formatText(.color(nil))), .divider]
             + NamedColor.text.map { swatch($0, .formatText(.color($0.color))) }
-            + [.separator(), NSMenuItem(title: "Show Colors", action: #selector(NSApplication.orderFrontColorPanel(_:)), keyEquivalent: "C")])
+            + [.divider, .action("Show Colors", #selector(NSApplication.orderFrontColorPanel(_:)), "C")])
     }
 
-    static func highlight() -> NSMenu {
-        NSMenu("Highlight", [item("None", .formatText(.highlight(nil))), .separator()]
+    static func highlight() -> CommandList {
+        CommandList("Highlight", [.command("None", .formatText(.highlight(nil))), .divider]
             + NamedColor.highlight.map { swatch($0, .formatText(.highlight($0.color))) })
     }
 
-    private static func swatch(_ color: NamedColor, _ command: EditorCommand) -> NSMenuItem {
-        let item = item(color.name, command)
-        item.image = NSImage(size: NSSize(width: 14, height: 14), flipped: false) { rect in
-            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1))
-            NSColor(color.color).setFill()
-            circle.fill()
-            NSColor.separatorColor.setStroke()
-            circle.stroke()
-            return true
-        }
-        return item
-    }
-}
-
-extension NSMenu {
-    convenience init(_ title: String, _ items: [NSMenuItem]) {
-        self.init(title: title)
-        self.items = items
-    }
-}
-
-extension NSMenuItem {
-    /// An item with a submenu of the same name.
-    convenience init(submenu: NSMenu) {
-        self.init(title: submenu.title, action: nil, keyEquivalent: "")
-        self.submenu = submenu
+    private static func swatch(_ color: NamedColor, _ command: EditorCommand) -> CommandList.Entry {
+        .command(color.name, command, color: color.color)
     }
 
-    convenience init(_ title: String, _ items: [NSMenuItem]) { self.init(submenu: NSMenu(title, items)) }
+    private static func submenu(_ title: String, _ entries: [CommandList.Entry]) -> CommandList.Entry {
+        .submenu(CommandList(title, entries))
+    }
 }

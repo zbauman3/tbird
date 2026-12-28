@@ -1,0 +1,139 @@
+import AppKit
+import EditorCore
+import Observation
+
+/// What the format bar shows, and what its controls do. It knows nothing about how the bar looks.
+///
+/// Only values that really changed are set, because each one redraws the controls that show it.
+@MainActor @Observable
+final class FormatBarModel {
+    static let systemFontName = "System Font"
+    static let sizes = [9, 10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48, 64, 72].map { $0.formatted() }
+
+    private(set) var fontName = systemFontName
+    private(set) var fontSize = ""
+    private(set) var paragraphStyle = NamedStyle.normal
+    /// The buttons that are on.
+    private(set) var active: Set<EditorCommand> = []
+    /// The buttons that do not apply right now.
+    private(set) var unavailable: Set<EditorCommand> = []
+
+    /// Commands with a button of their own. Menus look when they open.
+    static let buttons: [EditorCommand] = [
+        .toggle(.bold), .toggle(.italic), .toggle(.underline), .toggle(.strikethrough), .toggle(.superscript), .toggle(.subscript),
+        .copyFormat, .pasteFormat, .formatText(.clear),
+    ]
+
+    @ObservationIgnored private weak var editor: EditorViewController?
+    @ObservationIgnored private let session: EditorSession
+    /// When the values here were worked out.
+    @ObservationIgnored private var shown: EditorSession.Moment?
+    /// Counts how often a menu opened. See `menuWillOpen`.
+    private var openings = 0
+
+    init(editor: EditorViewController) {
+        self.editor = editor
+        session = editor.session
+        session.observe { [weak self] _ in self?.update() }
+        update()
+    }
+
+    // MARK: State
+
+    /// Looks for changes that the session does not report, such as a style copied in another window. This
+    /// happens with every movement of the mouse, so it has to cost nothing.
+    func updateIfNeeded() {
+        if session.moment != shown { update() }
+    }
+
+    private func update() {
+        shown = session.moment
+        func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<FormatBarModel, Value>, _ value: Value) {
+            if self[keyPath: path] != value { self[keyPath: path] = value }
+        }
+        let format = session.visibleFormat
+        set(\.fontName, format.fontName ?? Self.systemFontName)
+        set(\.fontSize, (format.fontSize ?? 14).formatted())
+        set(\.paragraphStyle, session.firstParagraph.paragraph.format.style)
+        set(\.active, Set(Self.buttons.filter(session.isActive)))
+        set(\.unavailable, Set(Self.buttons.filter { !session.canPerform($0) }))
+    }
+
+    /// Makes menus look at the document again. SwiftUI keeps the items of a menu that was open before, and updates
+    /// them whenever something they show changes, even while it is closed. Following the document that way made each
+    /// letter typed take 13 ms longer, so items only follow this.
+    func menuWillOpen() { openings += 1 }
+
+    // These are for the items of menus.
+
+    func isActive(_ item: CommandList.Item) -> Bool {
+        _ = openings
+        return if case .command(let command) = item.job { session.isActive(command) } else { false }
+    }
+
+    func canRun(_ item: CommandList.Item) -> Bool {
+        _ = openings
+        switch item.job {
+        case .command(let command): return session.canPerform(command)
+        case .action(let action):
+            let menuItem = NSMenuItem(title: item.title, action: action, keyEquivalent: "")
+            return switch target(for: action) {
+            case let target as any NSMenuItemValidation: target.validateMenuItem(menuItem)
+            case let target as any NSUserInterfaceValidations: target.validateUserInterfaceItem(menuItem)
+            case let target: target != nil
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    // The cursor goes back to the text first. That also finishes what was being typed into the bar.
+
+    func run(_ command: EditorCommand) {
+        editor?.focusText()
+        session.perform(command)
+        // Even if nothing changed.
+        update()
+    }
+
+    func run(_ item: CommandList.Item) {
+        switch item.job {
+        case .command(let command): run(command)
+        case .action(let action):
+            editor?.focusText()
+            NSApp.sendAction(action, to: target(for: action), from: nil)
+        }
+    }
+
+    // These return what the box should show then, which is the old value if the new one makes no sense.
+
+    func chooseFont(_ name: String) -> String {
+        let family = NSFontManager.shared.availableFontFamilies.first { $0.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        if let family {
+            change(.fontName(family))
+        } else if name.localizedCaseInsensitiveCompare(Self.systemFontName) == .orderedSame {
+            change(.fontName(nil))
+        } else {
+            NSSound.beep()
+        }
+        editor?.focusText()
+        return fontName
+    }
+
+    func chooseSize(_ text: String) -> String {
+        if let size = try? Double(text, format: .number), size > 0 { change(.fontSize(size)) } else { NSSound.beep() }
+        editor?.focusText()
+        return fontSize
+    }
+
+    /// The boxes also send what they already show, and then the text keeps following its style.
+    private func change(_ change: TextFormatChange) {
+        if !session.isVisible(change) { session.perform(.formatText(change)) }
+    }
+
+    /// Always this window's document, even while a control in the bar has the keyboard.
+    private func target(for action: Selector) -> AnyObject? {
+        let candidates: [NSResponder?] = [editor?.textView, editor, NSApp]
+        return candidates.lazy.compactMap { $0 }.first { $0.responds(to: action) }
+    }
+}

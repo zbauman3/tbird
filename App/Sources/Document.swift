@@ -27,7 +27,6 @@ final class Document: NSDocument {
     private(set) lazy var voice = VoiceSession(
         editor: session, source: { [transcriber] in transcriber.transcribe() }, microphone: { [speech] in speech.transcribe() })
 
-    private var toolbar: EditorToolbar?
     private var importedName: String?
     /// Words in the file that the recognizer had not finished yet when it was saved.
     private var savedUnfinishedText: String?
@@ -57,14 +56,11 @@ final class Document: NSDocument {
         voice.heardSpeech = { UserActivity.shared.declare() }
         Diagnostics.shared.recorder.follow(voice)
         voice.prepareReader = { try await VoiceModels.shared.reader() }
-        let toolbar = EditorToolbar(editor: content.editor, extraItems: [
-            (VoiceViews.modeItemIdentifier, { [weak self, voice] in VoiceViews.modeItem(for: voice) { self?.toggleListening(nil) } }),
-        ])
-        self.toolbar = toolbar
         let window = NSWindow(contentViewController: content)
-        window.toolbar = toolbar.toolbar
         window.styleMask.insert(.fullSizeContentView)
-        window.toolbarStyle = .unified
+        window.addTitlebarAccessoryViewController(FormatBarController(editor: content.editor) { [weak self, voice] in
+            VoiceControls(voice: voice) { self?.toggleListening(nil) }
+        })
         window.setContentSize(NSSize(width: 1120, height: 720))
         window.center()
         // A new window goes below and beside the one in front, so that it does not hide it.

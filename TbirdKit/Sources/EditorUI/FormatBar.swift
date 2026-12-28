@@ -1,132 +1,166 @@
-import AppKit
 import EditorCore
+import SwiftUI
 
-/// The second row of controls, below the toolbar. It holds ways to copy and paste and the Format
-/// menu's items that the toolbar has no room for.
-final class FormatBar: NSSplitViewItemAccessoryViewController {
-    private let session: EditorSession
-    private weak var editor: EditorViewController?
-    private(set) var buttons: [(button: NSButton, command: EditorCommand)] = []
-    private var shown: EditorSession.Moment?
+/// The strip of controls below the title bar of a document window.
+///
+/// `body` is the place to move, group, and restyle controls. What they show and do is in
+/// `FormatBarModel`, and what the menus hold is in `CommandMenus`.
+struct FormatBar<Leading: View>: View {
+    let model: FormatBarModel
+    /// Controls for features that the editor does not know. They come first.
+    @ViewBuilder let leading: Leading
 
-    init(editor: EditorViewController) {
-        self.editor = editor
-        session = editor.session
-        super.init(nibName: nil, bundle: nil)
-        session.observe { [weak self] _ in self?.showFormat() }
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    override func loadView() {
-        let clipboard = editor.map { [pullDown(CommandMenus.clipboard(for: $0.textView), "doc.on.clipboard")] } ?? []
-        let groups: [[NSView]] = [
-            clipboard,
-            [
-                button("Superscript", "textformat.superscript", .toggle(.superscript), staysOn: true),
-                button("Subscript", "textformat.subscript", .toggle(.subscript), staysOn: true),
-            ],
-            [pullDown(CommandMenus.capitalization(), "characters.uppercase")],
-            [
-                button("Copy Style", "eyedropper", .copyFormat),
-                button("Paste Style", "paintbrush", .pasteFormat),
-                button("Clear Formatting", "eraser", .formatText(.clear)),
-            ],
-        ]
-        let row = NSStackView(views: groups.map { views in
-            let group = NSStackView(views: views)
-            group.spacing = 2
-            return group
-        })
-        row.spacing = 14
-        row.edgeInsets = NSEdgeInsets(top: 4, left: 12, bottom: 4, right: 12)
-        row.setAccessibilityElement(true)
-        row.setAccessibilityRole(.toolbar)
-        row.setAccessibilityLabel("Format")
-        row.translatesAutoresizingMaskIntoConstraints = false
-
-        let container = NSView()
-        container.addSubview(row)
-        NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: container.topAnchor),
-            row.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            row.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor),
-        ])
-        view = container
-        showFormat()
-    }
-
-    // The bar looks for changes after each event, as a toolbar does. The session does not report
-    // everything that matters here, such as a style copied in another window.
-
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(windowDidUpdate(_:)), name: NSWindow.didUpdateNotification, object: view.window
-        )
-    }
-
-    override func viewWillDisappear() {
-        super.viewWillDisappear()
-        NotificationCenter.default.removeObserver(self, name: NSWindow.didUpdateNotification, object: nil)
-    }
-
-    @objc private func windowDidUpdate(_ notification: Notification) {
-        // This happens with every movement of the mouse, so it has to cost nothing.
-        if session.moment != shown { showFormat() }
-    }
-
-    /// Updates the controls to match the selection.
-    func showFormat() {
-        shown = session.moment
-        for (button, command) in buttons {
-            let isEnabled = session.canPerform(command), state: NSControl.StateValue = session.isActive(command) ? .on : .off
-            if button.isEnabled != isEnabled { button.isEnabled = isEnabled }
-            if button.state != state { button.state = state }
+    var body: some View {
+        // In a narrow window, groups go on in another row, so that every control stays in reach.
+        WrappingRow(spacing: 8, rowSpacing: 4) {
+            leading
+            StylePicker(model: model).frame(width: 118)
+            HStack(spacing: 6) {
+                ComboBox(
+                    label: "Font", value: model.fontName, choices: [FormatBarModel.systemFontName] + NSFontManager.shared.availableFontFamilies,
+                    choose: model.chooseFont
+                )
+                .frame(width: 140)
+                ComboBox(label: "Font size", value: model.fontSize, choices: FormatBarModel.sizes, choose: model.chooseSize)
+                    .frame(width: 58)
+            }
+            group {
+                toggle("Bold", "bold", .bold)
+                toggle("Italic", "italic", .italic)
+                toggle("Underline", "underline", .underline)
+                toggle("Strikethrough", "strikethrough", .strikethrough)
+            }
+            group {
+                menu(CommandMenus.textColor(), "character.textbox")
+                menu(CommandMenus.highlight(), "highlighter")
+            }
+            group {
+                menu(CommandMenus.alignment(), "text.alignleft")
+                menu(CommandMenus.spacing(), "arrow.up.and.down.text.horizontal")
+                menu(CommandMenus.lists(), "list.bullet")
+                menu(CommandMenus.table(), "tablecells")
+            }
+            group { menu(CommandMenus.clipboard(), "doc.on.clipboard") }
+            group {
+                toggle("Superscript", "textformat.superscript", .superscript)
+                toggle("Subscript", "textformat.subscript", .subscript)
+            }
+            group { menu(CommandMenus.capitalization(), "characters.uppercase") }
+            group {
+                button("Copy Style", "eyedropper", .copyFormat)
+                button("Paste Style", "paintbrush", .pasteFormat)
+                button("Clear Formatting", "eraser", .formatText(.clear))
+            }
         }
-    }
-
-    @objc private func runButton(_ sender: NSButton) {
-        guard let command = buttons.first(where: { $0.button === sender })?.command else { return }
-        session.perform(command)
-        editor?.focusText()
-        showFormat()
+        .padding(.horizontal, 12)
+        .padding(.top, 2)
+        .padding(.bottom, 6)
     }
 
     // MARK: Controls
 
-    private func button(_ title: String, _ symbol: String, _ command: EditorCommand, staysOn: Bool = false) -> NSButton {
-        let button = symbolButton(title, symbol, target: self, action: #selector(runButton(_:)))
-        button.setButtonType(staysOn ? .pushOnPushOff : .momentaryPushIn)
-        buttons.append((button, command))
-        return button
+    private func group(@ViewBuilder _ controls: () -> some View) -> some View {
+        HStack(spacing: 1, content: controls)
     }
 
-    private func symbolButton(_ title: String, _ symbol: String, target: AnyObject, action: Selector) -> NSButton {
-        let button = NSButton(title: title, target: target, action: action)
-        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
-        button.imagePosition = .imageOnly
-        button.bezelStyle = .accessoryBar
-        button.toolTip = title
-        button.setAccessibilityLabel(title)
-        return button
+    private func toggle(_ title: String, _ symbol: String, _ toggle: TextToggle) -> some View {
+        CommandToggle(model: model, title: title, symbol: symbol, command: .toggle(toggle))
     }
 
-    private func pullDown(_ menu: NSMenu, _ symbol: String) -> NSPopUpButton {
-        let button = NSPopUpButton(frame: .zero, pullsDown: true)
-        // The first item of a pull-down menu is what the button itself shows.
-        let face = NSMenuItem(title: menu.title, action: nil, keyEquivalent: "")
-        face.image = NSImage(systemSymbolName: symbol, accessibilityDescription: menu.title)
-        menu.insertItem(face, at: 0)
-        button.menu = menu
-        button.imagePosition = .imageOnly
-        button.bezelStyle = .accessoryBar
-        button.toolTip = menu.title
-        button.setAccessibilityLabel(menu.title)
-        return button
+    private func button(_ title: String, _ symbol: String, _ command: EditorCommand) -> some View {
+        CommandButton(model: model, title: title, symbol: symbol, command: command)
+    }
+
+    private func menu(_ list: CommandList, _ symbol: String) -> some View {
+        CommandMenu(model: model, list: list, symbol: symbol)
+    }
+}
+
+// Each control is a view of its own, so that a change only redraws the ones that show it.
+
+/// A button that stays on while its command is active.
+private struct CommandToggle: View {
+    let model: FormatBarModel, title: String, symbol: String, command: EditorCommand
+
+    var body: some View {
+        Toggle(isOn: Binding { model.active.contains(command) } set: { _ in model.run(command) }) {
+            Image(systemName: symbol)
+        }
+        .toggleStyle(BarToggleStyle())
+        .disabled(model.unavailable.contains(command))
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}
+
+private struct CommandButton: View {
+    let model: FormatBarModel, title: String, symbol: String, command: EditorCommand
+
+    var body: some View {
+        Button { model.run(command) } label: { Image(systemName: symbol) }
+            .buttonStyle(BarButtonStyle())
+            .disabled(model.unavailable.contains(command))
+            .help(title)
+            .accessibilityLabel(title)
+    }
+}
+
+private struct CommandMenu: View {
+    let model: FormatBarModel, list: CommandList, symbol: String
+
+    var body: some View {
+        Menu { CommandListItems(model: model, list: list) } label: {
+            HStack(spacing: 3) {
+                Image(systemName: symbol)
+                Image(systemName: "chevron.down").imageScale(.small).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(BarButtonStyle())
+        .fixedSize()
+        .help(list.title)
+        .accessibilityLabel(list.title)
+    }
+}
+
+private struct StylePicker: View {
+    let model: FormatBarModel
+
+    var body: some View {
+        Picker("Paragraph style", selection: Binding { model.paragraphStyle } set: { model.run(.formatParagraphs(.style($0))) }) {
+            ForEach(NamedStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
+        .help("Paragraph Style")
+    }
+}
+
+/// The entries of a list, for the inside of a SwiftUI menu. SwiftUI asks for them when the menu opens.
+struct CommandListItems: View {
+    let model: FormatBarModel, list: CommandList
+
+    var body: some View {
+        ForEach(list.entries.indices, id: \.self) { index in
+            switch list.entries[index] {
+            case .item(let item): CommandListItem(model: model, item: item)
+            case .submenu(let list): Menu(list.title) { CommandListItems(model: model, list: list) }
+            case .section(let list): Section(list.title) { CommandListItems(model: model, list: list) }
+            case .divider: Divider()
+            }
+        }
+    }
+}
+
+private struct CommandListItem: View {
+    let model: FormatBarModel, item: CommandList.Item
+
+    var body: some View {
+        // Only a toggle can have a checkmark.
+        Toggle(isOn: Binding { model.isActive(item) } set: { _ in model.run(item) }) {
+            Label { Text(item.title) } icon: { if let image = item.image { Image(nsImage: image) } }
+        }
+        .disabled(!model.canRun(item))
+        .accessibilityLabel(item.spoken ?? item.title)
     }
 }

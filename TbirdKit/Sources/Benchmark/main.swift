@@ -35,15 +35,14 @@ final class TestWindow {
     let window: NSWindow
     let textView: NSTextView
     let undoManager = UndoManager()
-    private let toolbar: EditorToolbar
 
     init(_ document: RichDocument) {
         undoManager.groupsByEvent = false
         session = EditorSession(document: document, undoManager: undoManager)
         let content = DocumentViewController(session: session, clipboardFormats: [HTMLFile.converter])
-        toolbar = EditorToolbar(editor: content.editor)
         window = NSWindow(contentViewController: content)
-        window.toolbar = toolbar.toolbar
+        window.styleMask.insert(.fullSizeContentView)
+        window.addTitlebarAccessoryViewController(FormatBarController(editor: content.editor))
         window.isReleasedWhenClosed = false
         window.setFrame(NSRect(x: -20_000, y: -20_000, width: 1120, height: 720), display: false)
         window.orderBack(nil)

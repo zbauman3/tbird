@@ -51,11 +51,16 @@ public struct VoiceBar: View {
 }
 
 /// Turns the microphone on and off, and switches between dictation and commands.
-struct VoiceControls: View {
+public struct VoiceControls: View {
     let voice: VoiceSession
     let toggleMicrophone: () -> Void
 
-    var body: some View {
+    public init(voice: VoiceSession, toggleMicrophone: @escaping () -> Void) {
+        self.voice = voice
+        self.toggleMicrophone = toggleMicrophone
+    }
+
+    public var body: some View {
         HStack(spacing: 6) {
             Button(action: toggleMicrophone) {
                 Image(systemName: voice.isMicrophoneOn ? "mic.fill" : "mic")

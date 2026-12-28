@@ -34,7 +34,7 @@ extension NSRect {
     fileprivate func fillIfVisible() { if width > 0, height > 0 { fill() } }
 }
 
-/// Goes on with the column where the text view ends, such as behind the toolbar and while bouncing.
+/// Goes on with the column where the text view ends, such as behind the title bar and while bouncing.
 final class WritingAreaClipView: NSClipView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)

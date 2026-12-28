@@ -233,24 +233,6 @@ private func differences(_ a: NSAttributedString, _ b: NSAttributedString) -> [S
     #expect(pasteboard.string(forType: .string) == "one")
 }
 
-@MainActor
-@Test func clipboardMenuFollowsTheSelection() throws {
-    let (session, view) = try editor("one")
-    let menu = CommandMenus.clipboard(for: view)
-    let copies = menu.items.filter { ["Copy With Format", "Copy Without Format"].contains($0.accessibilityLabel()) }
-    #expect(copies.count == 2)
-    menu.update()
-    #expect(copies.allSatisfy { !$0.isEnabled })
-    session.perform(.selectAll)
-    menu.update()
-    #expect(copies.allSatisfy { $0.isEnabled })
-    // Every way to paste is available whenever there is text to paste.
-    let canPaste = NSPasteboard.general.availableType(from: [.string]) != nil
-    let pastes = menu.items.filter { $0.accessibilityLabel()?.hasPrefix("Paste With") == true }
-    #expect(pastes.count == 3)
-    #expect(pastes.allSatisfy { $0.isEnabled == canPaste })
-}
-
 /// What "go up" and "go down" do. A long paragraph has several lines on screen.
 @MainActor
 @Test func linesAreTheOnesOnScreen() throws {

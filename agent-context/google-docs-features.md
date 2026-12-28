@@ -310,7 +310,7 @@ A 2026 mobile feature for paid plans. The user talks freely, and Google's AI pla
 
 | Feature | Details | tbird |
 |---|---|---|
-| Toolbar | Common formatting. Always there, and cannot be customized (ADR-0036) | Core |
+| Toolbar | Common formatting. One strip below the title bar. Always there, and cannot be customized (ADR-0038) | Core |
 | Search the menus | Type what you want to do | Core |
 | Full screen or hidden menus | | Core |
 | Ruler | Drag to set margins and indents | Later |

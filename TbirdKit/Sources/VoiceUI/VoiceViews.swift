@@ -2,19 +2,9 @@ import AppKit
 import SwiftUI
 import VoiceCommands
 
-/// The voice controls of a document window, as AppKit parts for the app to place.
+/// The voice status bar of a document window, as an AppKit part for the app to place. `VoiceControls` is a SwiftUI view.
 @MainActor
 public enum VoiceViews {
-    public static let modeItemIdentifier = NSToolbarItem.Identifier("voice-mode")
-
-    /// The microphone button and the mode switch. They share one toolbar item.
-    public static func modeItem(for voice: VoiceSession, toggleMicrophone: @escaping () -> Void) -> NSToolbarItem {
-        let item = NSToolbarItem(itemIdentifier: modeItemIdentifier)
-        item.view = NSHostingView(rootView: VoiceControls(voice: voice, toggleMicrophone: toggleMicrophone))
-        item.label = "Voice"
-        return item
-    }
-
     public static func bar(for voice: VoiceSession) -> NSSplitViewItemAccessoryViewController {
         VoiceBarController(voice: voice)
     }

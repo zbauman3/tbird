@@ -115,7 +115,7 @@ public enum MainMenu {
         let helpMenu = NSMenu("Help", helpItems + (developerItems.isEmpty ? [] : [NSMenuItem(submenu: NSMenu("Developer Tools", developerItems))]))
 
         let voiceMenus = voiceItems.isEmpty ? [] : [NSMenu("Voice", voiceItems)]
-        app.mainMenu = NSMenu("Main", ([appMenu, fileMenu, editMenu, CommandMenus.format(), CommandMenus.table()] + voiceMenus + [viewMenu, windowMenu, helpMenu]).map(NSMenuItem.init(submenu:)))
+        app.mainMenu = NSMenu("Main", ([appMenu, fileMenu, editMenu, CommandMenus.format().menu(), CommandMenus.table().menu()] + voiceMenus + [viewMenu, windowMenu, helpMenu]).map(NSMenuItem.init(submenu:)))
         app.servicesMenu = services
         app.windowsMenu = windowMenu
         app.helpMenu = helpMenu

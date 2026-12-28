@@ -133,7 +133,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
 
     // MARK: Commands
 
-    /// Runs the command carried by a menu or toolbar item.
+    /// Runs the command carried by a menu item.
     @objc func runCommand(_ sender: Any?) {
         guard let box = (sender as? NSMenuItem)?.representedObject as? CommandBox else { return }
         session.perform(box.command)
@@ -153,7 +153,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         return session.canPerform(box.command)
     }
 
-    /// Puts the cursor back in the text, such as after using a toolbar control.
+    /// Puts the cursor back in the text, such as after using the format bar.
     func focusText() {
         view.window?.makeFirstResponder(textView)
     }

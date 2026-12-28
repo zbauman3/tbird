@@ -1,7 +1,8 @@
 import AppKit
 import EditorCore
 
-/// The content of a document window: the editor, and the bars above and below it.
+/// The content of a document window: the editor, and the bars below it. `FormatBarController` puts
+/// the controls above it.
 public final class DocumentViewController: NSSplitViewController {
     public let editor: EditorViewController
     private let content: NSSplitViewItem
@@ -11,10 +12,7 @@ public final class DocumentViewController: NSSplitViewController {
         editor = EditorViewController(session: session, clipboardFormats: clipboardFormats)
         content = NSSplitViewItem(viewController: editor)
         super.init(nibName: nil, bundle: nil)
-        let formatBar = FormatBar(editor: editor)
-        content.addTopAlignedAccessoryViewController(formatBar)
-        // Narrow enough for small windows, but never so narrow that it cuts off the format bar.
-        content.minimumThickness = max(320, formatBar.view.fittingSize.width)
+        content.minimumThickness = FormatBarController.minimumWidth
         addSplitViewItem(content)
     }
 
@@ -48,7 +46,7 @@ public final class DocumentViewController: NSSplitViewController {
         }
     }
 
-    /// Lets menus and the toolbar reach the editor while a control in one of the bars has the keyboard.
+    /// Lets menus reach the editor while a control in one of the bars has the keyboard.
     public override func supplementalTarget(forAction action: Selector, sender: Any?) -> Any? {
         editor.responds(to: action) ? editor : super.supplementalTarget(forAction: action, sender: sender)
     }
