@@ -10,15 +10,6 @@ public struct Mark: Hashable, Sendable {
         case hugs
     }
 
-    /// Punctuation that speech recognition put beside the name of a mark, usually because of a pause.
-    public enum Automatic: Hashable, Sendable {
-        /// The mark takes its place.
-        case replaced
-        /// Only commas go. A sentence can end before a new line.
-        case replacedIfComma
-        case kept
-    }
-
     /// Permanent, for tests and logs.
     public let id: String
     public let name: String
@@ -37,8 +28,6 @@ public struct Mark: Hashable, Sendable {
     public var symbols: [String] = []
     public var before = Before.hugs
     public var touchesAfter = false
-    public var automaticBefore = Automatic.replaced
-    public var automaticAfter = Automatic.replaced
     /// The next word gets a capital letter.
     public var endsSentence = false
     /// An opening and a closing mark, if this only says that one of them is meant. The text before it decides.
@@ -54,11 +43,10 @@ public struct MarkList: Sendable {
     /// The mark that a recognizer writes as some characters.
     public func mark(for symbol: String) -> Mark? { marks.first { $0.symbols.contains(symbol) } }
 
-    private static let openQuote = Mark(id: "open-quote", name: "open quote", text: "“", wordings: ["open quote", "open quotes", "begin quote", "open quotation mark"], wordingsWhenClosed: ["quote"], symbols: ["“"], before: .space, touchesAfter: true, automaticBefore: .kept)
-    private static let closeQuote = Mark(id: "close-quote", name: "close quote", text: "”", wordings: ["close quote", "close quotes", "closed quote", "end quote", "unquote", "close quotation mark"], symbols: ["”"], automaticBefore: .replacedIfComma, automaticAfter: .kept)
+    private static let openQuote = Mark(id: "open-quote", name: "open quote", text: "“", wordings: ["open quote", "open quotes", "begin quote", "open quotation mark"], wordingsWhenClosed: ["quote"], symbols: ["“"], before: .space, touchesAfter: true)
+    private static let closeQuote = Mark(id: "close-quote", name: "close quote", text: "”", wordings: ["close quote", "close quotes", "closed quote", "end quote", "unquote", "close quotation mark"], symbols: ["”"])
 
     public static let standard = MarkList([
-        // Punctuation takes the place of what the recognizer wrote beside it.
         Mark(id: "period", name: "period", text: ".", wordings: ["period", "full stop"], symbols: ["."], endsSentence: true),
         Mark(id: "comma", name: "comma", text: ",", wordings: ["comma"], symbols: [","]),
         Mark(id: "question-mark", name: "question mark", text: "?", wordings: ["question mark"], symbols: ["?"], endsSentence: true),
@@ -75,29 +63,29 @@ public struct MarkList: Sendable {
         Mark(id: "ampersand", name: "ampersand", text: "&", wordings: ["ampersand"], symbols: ["&"], before: .space),
         // These belong to one side.
         openQuote, closeQuote,
-        Mark(id: "quote", name: "quote", text: "\"", wordings: ["quotation mark"], symbols: ["\""], automaticBefore: .kept, openingAndClosing: [openQuote, closeQuote]),
-        Mark(id: "open-parenthesis", name: "open parenthesis", text: "(", wordings: ["open parenthesis", "open parentheses", "open paren", "left parenthesis"], symbols: ["("], before: .space, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "close-parenthesis", name: "close parenthesis", text: ")", wordings: ["close parenthesis", "close parentheses", "closed parenthesis", "close paren", "right parenthesis"], symbols: [")"], automaticBefore: .replacedIfComma, automaticAfter: .kept),
-        Mark(id: "percent-sign", name: "percent sign", text: "%", wordings: ["percent sign"], symbols: ["%"], automaticAfter: .kept),
-        Mark(id: "dollar-sign", name: "dollar sign", text: "$", wordings: ["dollar sign"], symbols: ["$"], before: .space, touchesAfter: true, automaticBefore: .kept),
+        Mark(id: "quote", name: "quote", text: "\"", wordings: ["quotation mark"], symbols: ["\""], openingAndClosing: [openQuote, closeQuote]),
+        Mark(id: "open-parenthesis", name: "open parenthesis", text: "(", wordings: ["open parenthesis", "open parentheses", "open paren", "left parenthesis"], symbols: ["("], before: .space, touchesAfter: true),
+        Mark(id: "close-parenthesis", name: "close parenthesis", text: ")", wordings: ["close parenthesis", "close parentheses", "closed parenthesis", "close paren", "right parenthesis"], symbols: [")"]),
+        Mark(id: "percent-sign", name: "percent sign", text: "%", wordings: ["percent sign"], symbols: ["%"]),
+        Mark(id: "dollar-sign", name: "dollar sign", text: "$", wordings: ["dollar sign"], symbols: ["$"], before: .space, touchesAfter: true),
         // Symbols.
-        Mark(id: "open-bracket", name: "open bracket", text: "[", wordings: ["open bracket", "left bracket"], symbols: ["["], before: .space, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "close-bracket", name: "close bracket", text: "]", wordings: ["close bracket", "closed bracket", "right bracket"], symbols: ["]"], automaticBefore: .replacedIfComma, automaticAfter: .kept),
-        Mark(id: "asterisk", name: "asterisk", text: "*", wordings: ["asterisk"], symbols: ["*"], before: .touches, automaticAfter: .kept),
+        Mark(id: "open-bracket", name: "open bracket", text: "[", wordings: ["open bracket", "left bracket"], symbols: ["["], before: .space, touchesAfter: true),
+        Mark(id: "close-bracket", name: "close bracket", text: "]", wordings: ["close bracket", "closed bracket", "right bracket"], symbols: ["]"]),
+        Mark(id: "asterisk", name: "asterisk", text: "*", wordings: ["asterisk"], symbols: ["*"], before: .touches),
         Mark(id: "underscore", name: "underscore", text: "_", wordings: ["underscore"], symbols: ["_"], before: .touches, touchesAfter: true),
         Mark(id: "backslash", name: "backslash", text: "\\", wordings: ["backslash", "back slash"], symbols: ["\\"], before: .touches, touchesAfter: true),
-        Mark(id: "hashtag", name: "hashtag", text: "#", wordings: ["hashtag", "hash sign", "number sign", "pound sign"], symbols: ["#"], before: .space, touchesAfter: true, automaticBefore: .kept),
+        Mark(id: "hashtag", name: "hashtag", text: "#", wordings: ["hashtag", "hash sign", "number sign", "pound sign"], symbols: ["#"], before: .space, touchesAfter: true),
         Mark(id: "plus-sign", name: "plus sign", text: "+", wordings: ["plus sign"], symbols: ["+"], before: .space),
         Mark(id: "equals-sign", name: "equals sign", text: "=", wordings: ["equals sign", "equal sign"], symbols: ["="], before: .space),
-        Mark(id: "degree-sign", name: "degree sign", text: "°", wordings: ["degree sign"], symbols: ["°"], automaticAfter: .kept),
-        Mark(id: "euro-sign", name: "euro sign", text: "€", wordings: ["euro sign"], symbols: ["€"], before: .space, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "pound-sterling-sign", name: "pound sterling sign", text: "£", wordings: ["pound sterling sign"], symbols: ["£"], before: .space, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "yen-sign", name: "yen sign", text: "¥", wordings: ["yen sign"], symbols: ["¥"], before: .space, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "cent-sign", name: "cent sign", text: "¢", wordings: ["cent sign"], symbols: ["¢"], automaticAfter: .kept),
+        Mark(id: "degree-sign", name: "degree sign", text: "°", wordings: ["degree sign"], symbols: ["°"]),
+        Mark(id: "euro-sign", name: "euro sign", text: "€", wordings: ["euro sign"], symbols: ["€"], before: .space, touchesAfter: true),
+        Mark(id: "pound-sterling-sign", name: "pound sterling sign", text: "£", wordings: ["pound sterling sign"], symbols: ["£"], before: .space, touchesAfter: true),
+        Mark(id: "yen-sign", name: "yen sign", text: "¥", wordings: ["yen sign"], symbols: ["¥"], before: .space, touchesAfter: true),
+        Mark(id: "cent-sign", name: "cent sign", text: "¢", wordings: ["cent sign"], symbols: ["¢"]),
         // White space. The names are those of Dictation on the Mac.
-        Mark(id: "space", name: "space", text: " ", wordings: ["space bar", "spacebar"], wordingsAlone: ["space"], before: .touches, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "tab", name: "tab", text: "\t", wordings: ["tab key"], wordingsAlone: ["tab"], symbols: ["\t"], before: .touches, touchesAfter: true, automaticBefore: .kept),
-        Mark(id: "new-line", name: "new line", text: "\n", wordings: ["new line", "newline"], wordingsAloneInText: ["next line"], symbols: ["\n"], before: .touches, touchesAfter: true, automaticBefore: .replacedIfComma, endsSentence: true),
-        Mark(id: "new-paragraph", name: "new paragraph", text: "\n\n", wordings: ["new paragraph"], symbols: ["\n\n"], before: .touches, touchesAfter: true, automaticBefore: .replacedIfComma, endsSentence: true),
+        Mark(id: "space", name: "space", text: " ", wordings: ["space bar", "spacebar"], wordingsAlone: ["space"], before: .touches, touchesAfter: true),
+        Mark(id: "tab", name: "tab", text: "\t", wordings: ["tab key"], wordingsAlone: ["tab"], symbols: ["\t"], before: .touches, touchesAfter: true),
+        Mark(id: "new-line", name: "new line", text: "\n", wordings: ["new line", "newline"], wordingsAloneInText: ["next line"], symbols: ["\n"], before: .touches, touchesAfter: true, endsSentence: true),
+        Mark(id: "new-paragraph", name: "new paragraph", text: "\n\n", wordings: ["new paragraph"], symbols: ["\n\n"], before: .touches, touchesAfter: true, endsSentence: true),
     ])
 }

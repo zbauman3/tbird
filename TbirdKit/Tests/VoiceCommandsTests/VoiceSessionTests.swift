@@ -363,7 +363,7 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.unfinishedWords == nil)
     }
 
-    /// A mark can take the place of the space or the period before it, and the screen has to show that, too.
+    /// A mark can take the place of the space before it, and the screen has to show that, too.
     @Test func unfinishedMarksLookLikeFinishedOnes() async throws {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
@@ -372,7 +372,7 @@ private struct BrokenModel: DecisionModel {
             shown = text.map { String(editor.document.text.dropLast(replaced)) + $0 } ?? editor.document.text
         }
         voice.startListening()
-        for words in ["six seven.", "comma", "eight nine", "question mark", "new line", "ten"] {
+        for words in ["six seven", "comma", "eight nine", "question mark", "new line", "ten"] {
             send?.yield(.unfinished(words))
             for _ in 0..<200 where voice.unfinishedWords != words { try await Task.sleep(for: .milliseconds(10)) }
             let expected = shown
@@ -396,7 +396,7 @@ private struct BrokenModel: DecisionModel {
     }
 
     @Test func marksWorkInBothModes() async {
-        await say("dictation mode", "dear Sam comma, new paragraph, thanks", "exclamation point")
+        await say("dictation mode", "dear Sam comma new paragraph thanks", "exclamation point")
         #expect(editor.document.text == "One two. Three four five. Dear Sam,\n\nThanks!")
         await say("start commands", "undo", "undo")
         #expect(editor.document.text == "One two. Three four five.", "Each phrase is one step")
@@ -488,7 +488,6 @@ private struct BrokenModel: DecisionModel {
         for words in ["delete everything", "yes", "I will resume listening later", "command mode", "dictation mode", "undo", "comma", "\n"] {
             send?.yield(.unfinished(words))
             send?.yield(.phrase(words))
-            send?.yield(.ending("."))
         }
         // This one arrives after all the others.
         send?.yield(.phrase("Resume listening."))
@@ -604,22 +603,15 @@ private struct BrokenModel: DecisionModel {
         return editor.document.text
     }
 
-    /// The recognizer ends a phrase with punctuation at a pause, and then the user says a mark.
-    @Test func saidMarksReplaceAutomaticOnes() async {
-        #expect(await write("I went home.", "comma", "And then I made dinner.") == "I went home, and then I made dinner.")
-        #expect(await write("How are you?", "?") == "How are you?")
-        #expect(await write("I went home.", "Period.", "It was late.") == "I went home. It was late.")
-        #expect(await write("Thanks for the gift.", "Exclamation point.") == "Thanks for the gift!")
-        #expect(await write("so we went to bed.", ".\n", "How are you") == "So we went to bed.\nHow are you")
+    /// A pause means nothing, however long it is. Only what is said gets written.
+    @Test func pausesAddNoPunctuation() async {
+        #expect(await write("I was walking through", "a forest that was dark", "and winding") == "I was walking through a forest that was dark and winding")
+        #expect(await write("I went home", "comma", "and then I made dinner", "period", "it was late") == "I went home, and then I made dinner. It was late")
+        #expect(await write("so we went to bed", ".\n", "how are you", "?") == "So we went to bed.\nHow are you?")
         #expect(await write("I went home", ", and then I made dinner.") == "I went home, and then I made dinner.")
         #expect(await write("we ate", ". Hello there") == "We ate. Hello there")
         #expect(await write("period", "period") == "..", "Marks that were said one by one all count")
-    }
-
-    /// The recognizer goes on from "start commands" or "scratch that" with punctuation for it.
-    @Test func punctuationForSomethingElseIsLeftOut() async {
-        #expect(await write("I went home", "start commands", "dictation mode", ". we ate") == "I went home we ate")
-        #expect(await write(". Hello") == "Hello")
+        #expect(await write("really?", "exclamation point") == "Really?!", "Nothing that was said goes away")
     }
 
     @Test func undoesWhileWriting() async {
@@ -630,58 +622,27 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.mode == .dictation)
     }
 
-    @Test func punctuationThatComesLaterJoinsThePhrase() async throws {
+    @Test func wordsOnScreenAreNotLostWhenSpeechStops() async throws {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
-        let editor = EditorSession(undoManager: { let manager = UndoManager(); manager.groupsByEvent = false; return manager }())
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
-        func wait(for text: String) async throws {
-            for _ in 0..<200 where editor.document.text != text { try await Task.sleep(for: .milliseconds(10)) }
-            #expect(editor.document.text == text)
-        }
         voice.startListening()
-        for words in [.phrase("we ate"), .phrase("then we left"), .ending("."), .ending(".")] as [SpokenWords] { send?.yield(words) }
-        try await wait(for: "We ate then we left.")
-        send?.yield(.phrase("scratch that"))
-        try await wait(for: "We ate")
-        send?.yield(.ending("."))
-        send?.yield(.phrase("again"))
-        try await wait(for: "We ate again")
-        // Words on screen are not lost when speech stops.
-        send?.yield(.unfinished("and again"))
+        send?.yield(.unfinished("and six"))
         for _ in 0..<200 where voice.unfinishedWords == nil { try await Task.sleep(for: .milliseconds(10)) }
         voice.stopListening()
-        #expect(editor.document.text == "We ate again and again")
+        #expect(editor.document.text == "One two. Three four five. And six")
     }
 }
 
-/// An undo manager normally makes one step of all changes in one event, and several phrases can arrive in
-/// one. Punctuation that followed them once took back all of them, and only wrote the last one again.
+/// An undo manager normally makes one step of all changes in one event, and several phrases can arrive in one.
 @MainActor
-@Test func latePunctuationKeepsPhrasesThatArrivedTogether() {
+@Test func phrasesThatArriveTogetherAreUndoneOneByOne() {
     let editor = EditorSession(undoManager: UndoManager())
     #expect(editor.undoManager.groupsByEvent)
     let writer = DictationWriter(editor: editor)
-    for phrase in ["We ate.", "\n\n", "They slept.", "\n\n", "Then we left"] { writer.write(MarkList.standard.text(from: phrase)) }
-    writer.add(ending: ".")
-    #expect(editor.document.text == "We ate.\n\nThey slept.\n\nThen we left.")
+    for phrase in ["we ate period", "\n\n", "then we left"] { writer.write(MarkList.standard.text(from: phrase)) }
+    #expect(editor.document.text == "We ate.\n\nThen we left")
     editor.perform(.undo)
-    #expect(editor.document.text == "We ate.\n\nThey slept.\n\n", "Only the last phrase")
+    #expect(editor.document.text == "We ate.\n\n", "Only the last phrase")
     editor.perform(.redo)
-    #expect(editor.document.text == "We ate.\n\nThey slept.\n\nThen we left.")
-}
-
-/// Adding it undoes the last step. That has to be the phrase, and not what someone typed after it.
-@MainActor
-@Test func latePunctuationLeavesOtherChangesAlone() {
-    let editor = EditorSession(undoManager: UndoManager())
-    let writer = DictationWriter(editor: editor)
-    writer.write(MarkList.standard.text(from: "We ate"))
-    editor.perform(.insertText("x"))
-    editor.endTyping()
-    editor.perform(.delete(.backward, .character))
-    writer.add(ending: ".")
-    #expect(editor.document.text == "We ate")
-    writer.write(MarkList.standard.text(from: "then we left"))
-    writer.add(ending: ".")
-    #expect(editor.document.text == "We ate then we left.")
+    #expect(editor.document.text == "We ate.\n\nThen we left")
 }

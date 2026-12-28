@@ -49,7 +49,7 @@ Prefer a general rule or a plain wording over a special case for one phrase. Whe
 
 ## Punctuation and white space
 
-- **Add a mark or a wording:** an entry in `MarkList.standard`, in `Mark.swift`. It says what is written, how it sits beside words, and what happens to punctuation that the recognizer adds. Both modes follow at once.
+- **Add a mark or a wording:** an entry in `MarkList.standard`, in `Mark.swift`. It says what is written and how it sits beside words. Both modes follow at once.
 - **A name is taken for a mark, but was meant as a word:** `articles` and `isOrdinary` in `SpokenText.swift`. Keep the rules few and easy to explain. Do not add words that can end a sentence, such as "that".
 - **What recognizers return** is in the tests in `SpokenTextTests`. Add real examples there first.
 

@@ -21,7 +21,8 @@ final class Recognizer: @unchecked Sendable {
         self.style = style
         guard let locale = await Self.locale(DictationTranscriber.supportedLocale) else { throw AppleTranscriber.Problem.languageNotSupported }
         let transcriber = DictationTranscriber(
-            locale: locale, contentHints: style == .commands ? [.shortForm] : [], transcriptionOptions: style == .commands ? [] : [.punctuation],
+            // Without `.punctuation`, it only writes the marks that someone says.
+            locale: locale, contentHints: style == .commands ? [.shortForm] : [], transcriptionOptions: [],
             reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange])
         let heard = Self.stream(transcriber.results) { Heard($0.text, isFinal: $0.isFinal, end: $0.range.end.seconds) }
         // Does nothing if macOS already has the files for this language.
@@ -84,8 +85,6 @@ final class Recognizer: @unchecked Sendable {
             let text: String
             let start: Double
             let end: Double
-
-            var isAddedPunctuation: Bool { end - start < 0.05 && !text.contains { $0.isLetter || $0.isNumber || $0.isNewline } }
         }
 
         var text: String
@@ -95,8 +94,7 @@ final class Recognizer: @unchecked Sendable {
         let end: Double
         var words: [Word] = []
 
-        /// Where the last word stops. Punctuation that nobody said takes no time, and can come much later.
-        var lastWordEnd: Double { words.last { !$0.isAddedPunctuation }?.end ?? end }
+        var lastWordEnd: Double { words.last?.end ?? end }
 
         func part(_ range: some RangeExpression<Int>) -> Heard {
             var part = self
@@ -109,7 +107,7 @@ final class Recognizer: @unchecked Sendable {
         mutating func markSilences(in sound: RecentSound) {
             for index in words.indices.dropFirst() where words[index].start - words[index - 1].end > QuickPhrases.shortGap {
                 let word = words[index - 1], text = word.text.trimmingCharacters(in: .whitespaces)
-                guard text.last?.isLetter == true, !word.text.contains(where: \.isNewline), !words[index].isAddedPunctuation,
+                guard text.last?.isLetter == true, !word.text.contains(where: \.isNewline),
                       sound.silence(in: word.start..<words[index].start + 0.1, atLeast: 0.18, whileSaying: word.start..<words[index].end) != nil else { continue }
                 words[index - 1] = Word(text: text + ", ", start: word.start, end: word.end)
             }
@@ -120,7 +118,6 @@ final class Recognizer: @unchecked Sendable {
         func adding(_ word: String) -> Heard {
             var result = self
             let start = lastWordEnd
-            result.words.removeAll { $0.isAddedPunctuation && $0.start >= start }
             result.words.append(Word(text: (result.words.last?.text.last?.isWhitespace == true ? "" : " ") + word, start: start, end: max(end, start + 0.1)))
             result.text = result.words.map(\.text).joined()
             return result
@@ -134,7 +131,6 @@ final class Recognizer: @unchecked Sendable {
             var end = Double.infinity
             let first = words.indices.first { index in
                 let word = words[index]
-                guard !word.isAddedPunctuation else { return false }
                 defer { end = word.end }
                 return word.start - end >= 0.1 && shown.map { index > $0 } ?? (word.start >= unfinished.end)
             }
@@ -193,26 +189,20 @@ final class Recognizer: @unchecked Sendable {
                     isCut = item.removeWords(after: endedEarly)
                 }
                 if handover?.isApart == false { handover = nil }
-                // A period can follow by itself, long after the sentence. A spoken one is unfinished first.
-                let isExtra = latest.isEmpty && !item.text.contains { $0.isLetter || $0.isNumber || $0.isNewline }
                 latest = ""
-                if style == .commands { item.markSilences(in: progress.state.withLock { $0.sound }) }
                 let silence = style == .text ? settings.textGap : nil
-                let parts = if isExtra {
-                    [String]()
-                } else if let handover {
-                    quickPhrases.split(item.part(..<handover.words.lowerBound), atSilenceOf: silence, isFollowed: true) + [item.part(handover.words.lowerBound...).text]
+                var parts = if let handover {
+                    quickPhrases.split(item.part(..<handover.words.lowerBound), atSilenceOf: silence) + [item.part(handover.words.lowerBound...)]
                 } else {
                     quickPhrases.split(item, atSilenceOf: silence)
                 }
-                let found = parts.map(clean).filter { !$0.isEmpty }
-                guard !Task.isCancelled else { continue }
-                if isExtra {
-                    let ending = clean(item.text)
-                    if !ending.isEmpty { receive(.ending(ending)) }
-                } else if found.isEmpty {
-                    receive(.unfinished(""))
+                if style == .commands {
+                    let sound = progress.state.withLock { $0.sound }
+                    for index in parts.indices { parts[index].markSilences(in: sound) }
                 }
+                let found = parts.map { clean($0.text) }.filter { !$0.isEmpty }
+                guard !Task.isCancelled else { continue }
+                if found.isEmpty { receive(.unfinished("")) }
                 for phrase in found { receive(.phrase(phrase)) }
                 // Last, because another recognizer can take over right after this.
                 progress.state.withLock { state in
@@ -267,8 +257,7 @@ final class Recognizer: @unchecked Sendable {
     /// When a phrase was really over, or `nil` if there was no silence after it.
     private static func end(of words: Range<Int>, of heard: Heard, in sound: RecentSound) -> Double? {
         let start = heard.words[words.lowerBound].start
-        let next = heard.words[words.upperBound...].first { !$0.isAddedPunctuation }
-        let limit = next.map { min($0.start + 0.1, heard.end) } ?? heard.end
+        let limit = heard.words[words.upperBound...].first.map { min($0.start + 0.1, heard.end) } ?? heard.end
         // Nobody says it faster than this. Before that, there can be a silence inside it. The last word says
         // more than the first one, which can be stretched over something that was not understood.
         func soonest(_ words: Range<Int>) -> Double { heard.words[words.lowerBound].start + 0.05 * Double(heard.part(words).text.count { $0.isLetter }) }

@@ -1,24 +1,26 @@
 import SpokenText
 import Testing
 
-/// What Apple's recognizer really returned for dictated marks, and some phrases like it.
+/// Marks that a recognizer returns by name. It adds no punctuation of its own.
 @Test(arguments: [
-    ("Dear Sam comma, new paragraph, thanks for the gift exclamation point.", "Dear Sam,\n\nThanks for the gift!"),
-    ("How are you question mark?", "How are you?"),
-    ("Bring apples, comma pairs, comma, and milk period.", "Bring apples, pairs, and milk."),
-    ("Bring milk, new line, bread, new line, and eggs.", "Bring milk\nBread\nAnd eggs."),
-    ("I live here. New line. my name is Tom", "I live here.\nMy name is Tom"),
-    ("Once upon a time period, she said, open quote, hello, close quote.", "Once upon a time. She said, “hello”."),
-    ("She said open quote I am fine period close quote.", "She said “I am fine.”"),
-    ("Open parenthesis maybe closed parenthesis.", "(maybe)."),
-    ("A well hyphen known fact.", "A well-known fact."),
-    ("Wait dash what?", "Wait—what?"),
-    ("50 percent sign.", "50%."), ("It costs dollar sign 50.", "It costs $50."),
-    ("Salt ampersand pepper", "Salt & pepper"), ("Yes slash no.", "Yes/no."),
+    ("dear Sam comma new paragraph thanks for the gift exclamation point", "dear Sam,\n\nThanks for the gift!"),
+    ("how are you question mark", "how are you?"),
+    ("bring apples comma pears comma and milk period", "bring apples, pears, and milk."),
+    ("bring milk new line bread new line and eggs", "bring milk\nBread\nAnd eggs"),
+    ("I live here period new line my name is Tom", "I live here.\nMy name is Tom"),
+    ("she said comma open quote hello close quote period", "she said, “hello”."),
+    ("she said open quote I am fine period close quote", "she said “I am fine.”"),
+    ("open parenthesis maybe closed parenthesis", "(maybe)"),
+    ("a well hyphen known fact", "a well-known fact"),
+    ("wait dash what question mark", "wait—what?"),
+    ("50 percent sign", "50%"), ("it costs dollar sign 50", "it costs $50"),
+    ("salt ampersand pepper", "salt & pepper"), ("yes slash no", "yes/no"),
     ("sam at sign example.com", "sam@example.com"), ("it apostrophe s", "it’s"),
-    ("And so on ellipsis.", "And so on…"), ("Dot, dot, dot.", "…"),
+    ("and so on ellipsis", "and so on…"), ("dot dot dot", "…"),
     ("new line iPhone", "\niPhone"),
-    ("New line.", "\n"), ("Period.", "."), ("Comma. Period.", ",."),
+    ("New line", "\n"), ("period", "."), ("Period.", "."), ("comma period", ",."),
+    // Said by name beside marks that arrived as characters.
+    ("etc. comma and so on", "etc., and so on"), ("really? exclamation point", "really?!"), ("we left. close quote", "we left.”"),
 ])
 func marksAreWritten(phrase: String, text: String) {
     #expect(MarkList.standard.text(from: phrase).written(after: nil).text == text)
@@ -56,7 +58,7 @@ func writtenMarksStay(phrase: String, text: String) {
 }
 
 @Test(arguments: [
-    ("He said, quote, I am fine, unquote.", "He said, “I am fine”."), ("a quote unquote expert", "a quote unquote expert"),
+    ("he said comma quote I am fine unquote period", "he said, “I am fine”."), ("a quote unquote expert", "a quote unquote expert"),
     ("that quote is good", "that quote is good"), ("she said quote what question mark unquote", "she said “what?”"),
 ])
 func quoteNeedsUnquote(phrase: String, text: String) {
@@ -72,7 +74,11 @@ func quoteNeedsUnquote(phrase: String, text: String) {
 @Test func sentencesStartWithACapital() {
     #expect(MarkList.standard.text(from: "we left").written(after: " ", startsSentence: true).text == "We left")
     #expect(MarkList.standard.text(from: "\"we left\"").written(after: nil, startsSentence: true).text == "“We left”")
-    #expect(MarkList.standard.text(from: "And we left").written(after: ",").text == "and we left")
+    for previous in [",", "e", " "] as [Character] {
+        #expect(MarkList.standard.text(from: "And we left").written(after: previous).text == "and we left", "In the middle of a sentence")
+        #expect(MarkList.standard.text(from: "Margaret left").written(after: previous).text == "Margaret left")
+    }
+    #expect(MarkList.standard.text(from: "The end").written(after: "“").text == "The end")
 }
 
 @Test func straightQuotesOpenAndClose() throws {

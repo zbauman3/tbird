@@ -9,9 +9,6 @@ A place to collect features and ideas before they are explored. When we want to 
 ## Tweaks requested by users
 
 - UI for window zoom levels
-- Disabled all automated punctuation
-  - Be tolerant of long pauses
-  - Maybe a toggle in settings?
 
 ## Bug report feature
 

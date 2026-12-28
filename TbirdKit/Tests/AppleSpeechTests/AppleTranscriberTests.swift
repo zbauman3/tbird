@@ -118,13 +118,15 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
 
     @Test func phrasesAreCutAtSilence() {
         let quick = QuickPhrases(["scratch that", "undo", "undo that"])
-        #expect(quick.split(heard(("She ", 0, 0.5), ("left", 0.5, 1), (", ", 1.4, 1.4), ("scratch ", 1.4, 1.8), ("that", 1.8, 2))) == ["She left", "scratch that"])
-        #expect(quick.split(heard(("I ", 0, 0.5), ("undo", 0.6, 1))) == ["I undo"], "There is no silence before it")
-        #expect(quick.split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3))) == ["one two three"])
-        #expect(quick.split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3)), atSilenceOf: 0.7) == ["one two", "three"])
+        func split(_ heard: Recognizer.Heard, atSilenceOf length: Double? = nil) -> [String] { quick.split(heard, atSilenceOf: length).map { $0.text.trimmingCharacters(in: .whitespaces) } }
+        #expect(split(heard(("She ", 0, 0.5), ("left", 0.5, 1), ("scratch ", 1.4, 1.8), ("that", 1.8, 2))) == ["She left", "scratch that"])
+        #expect(split(heard(("I ", 0, 0.5), ("undo", 0.6, 1))) == ["I undo"], "There is no silence before it")
+        #expect(split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3))) == ["one two three"])
+        #expect(split(heard(("one ", 0, 0.5), ("two ", 1, 1.4), ("three", 2.4, 3)), atSilenceOf: 0.7) == ["one two", "three"])
+        #expect(split(heard(("home", 0, 0.5), (", ", 0.5, 0.9), ("scratch ", 1.4, 1.8), ("that", 1.8, 2))) == ["home,", "scratch that"], "Someone said that comma")
         let paragraphs = heard(("one ", 0, 0.5), ("two", 0.5, 1), ("\n\n", 1, 1.5), ("three ", 1.5, 2), ("four", 2, 2.5))
-        #expect(quick.split(paragraphs, atSilenceOf: 0.7) == ["one two", "\n\n", "three four"], "Undoing takes back one at a time")
-        #expect(quick.split(paragraphs) == ["one two\n\nthree four"], "Commands belong together")
+        #expect(split(paragraphs, atSilenceOf: 0.7) == ["one two", "\n\n", "three four"], "Undoing takes back one at a time")
+        #expect(split(paragraphs) == ["one two\n\nthree four"], "Commands belong together")
         #expect(quick.ending(of: "She left scratch that") == .complete)
         #expect(quick.ending(of: "She left, undo") == .canGoOn)
         #expect(quick.ending(of: "She undid that") == nil)
@@ -137,13 +139,13 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
             if let start { run.audioTimeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 1000), end: CMTime(seconds: end, preferredTimescale: 1000)) }
             return run
         }
-        // What it really sent for "The lake was quiet, new paragraph, my sister came, new line, and we ate".
-        let text = run("The ", 0, 0.12) + run("lake ", 0.12, 0.36) + run("was ", 0.36, 0.54) + run("quiet", 0.54, 1.08) + run(".", 1.95, 1.95) + run("\n\n", 1.95, 2.97)
-            + run("My ", 3.84, 4.08) + run("sister ", 4.08, 4.53) + run("came", 4.53, 5.04) + run(".", 5.79, 5.79) + run("\n", 5.79, 6.57)
+        // Like what it sent for "The lake was quiet period new paragraph my sister came period new line and we ate".
+        let text = run("The ", 0, 0.12) + run("lake ", 0.12, 0.36) + run("was ", 0.36, 0.54) + run("quiet", 0.54, 1.08) + run(".", 1.08, 1.95) + run("\n\n", 1.95, 2.97)
+            + run("My ", 3.84, 4.08) + run("sister ", 4.08, 4.53) + run("came", 4.53, 5.04) + run(".", 5.04, 5.79) + run("\n", 5.79, 6.57)
             + run("And", 7.32, 7.53) + run(" ", nil) + run("we", 7.53, 7.71) + run(" ", 7.71, 7.71) + run("ate", 7.71, 8.1)
         let heard = Recognizer.Heard(text, isFinal: true, end: 8.1)
         #expect(heard.words.map(\.text).joined() == heard.text)
-        #expect(QuickPhrases([]).split(heard, atSilenceOf: 0.7) == ["The lake was quiet.", "\n\n", "My sister came.", "\n", "And we ate"])
+        #expect(QuickPhrases([]).split(heard, atSilenceOf: 0.7).map { $0.text.trimmingCharacters(in: .whitespaces) } == ["The lake was quiet.", "\n\n", "My sister came.", "\n", "And we ate"])
     }
 
     @Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
@@ -157,6 +159,21 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         #expect(text.filter { $0.isNewline }.count == 3, "\(text)")
     }
 
+    /// Three things that would get punctuation of their own from other settings: a long pause in a sentence,
+    /// a question, and a sentence that starts after a pause.
+    @Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+    func onlySaidPunctuationIsWritten() async throws {
+        let file = try Recording.saying("I was walking through [[slnc 3000]] a forest [[slnc 1200]] comma [[slnc 1200]] How are you today? [[slnc 1500]] And then we left [[slnc 2500]]")
+        defer { try? FileManager.default.removeItem(at: file) }
+        var phrases: [String] = []
+        for try await words in AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings).transcribe() {
+            if case .phrase(let phrase) = words { phrases.append(phrase) }
+        }
+        let text = phrases.joined(separator: " ")
+        #expect(text.filter { $0.isPunctuation } == ",", "\(text)")
+        #expect(plain(text).split(separator: " ").joined(separator: " ").lowercased() == "i was walking through a forest how are you today and then we left")
+    }
+
     /// Ending a phrase early also ends a word that has just started. Another recognizer hears it again.
     @Test func halfHeardWordsAreTakenAway() {
         func cut(_ item: Recognizer.Heard, after text: String, _ end: Double) -> String {
@@ -164,10 +181,10 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
             let isCut = item.removeWords(after: .init(text: text, isFinal: false, end: end))
             return item.text + (isCut ? "|" : "")
         }
-        let scratch = heard(("scratch ", 1, 1.4), ("that", 1.4, 1.8), (".", 2.6, 2.6), (" or", 2.6, 2.8))
-        #expect(cut(scratch, after: "Scratch that", 2.7) == "scratch that.|", "It can start before the end that was reported")
-        #expect(cut(scratch, after: "scratch hat", 2.2) == "scratch that.|", "The words can still change")
-        #expect(cut(scratch, after: "scratch that or", 2.8) == "scratch that. or")
+        let scratch = heard(("scratch ", 1, 1.4), ("that ", 1.4, 1.8), ("or", 2.6, 2.8))
+        #expect(cut(scratch, after: "Scratch that", 2.7) == "scratch that |", "It can start before the end that was reported")
+        #expect(cut(scratch, after: "scratch hat", 2.2) == "scratch that |", "The words can still change")
+        #expect(cut(scratch, after: "scratch that or", 2.8) == "scratch that or")
         // Really sent for "dictation mode", and then "yesterday".
         #expect(cut(heard(("dictation mode ", 0.81, 1.86), ("yesterday", 2.01, 2.7)), after: "Dictation mode", 2.16) == "dictation mode |")
         #expect(cut(heard(("select ", 0, 0.4), ("last ", 0.4, 0.7), ("word", 0.7, 1.1)), after: "select last", 0.7) == "select last word", "It was only late")
@@ -193,7 +210,8 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
             let item = Recognizer.Heard(text: words.map(\.0).joined(), isFinal: true, end: words.last!.2, words: words.map { .init(text: $0.0, start: $0.1, end: $0.2) })
             return command.first(in: item).map { item.part($0.words).text.trimmingCharacters(in: .whitespaces) + ($0.isApart ? "" : " (text)") }
         }
-        #expect(first(("lake", 0, 1), (", ", 1, 1), ("command mode ", 1, 2), ("bold", 2, 2.5)) == "command mode", "A mark stands for a silence")
+        #expect(first(("lake", 0, 1), ("\n", 1, 1.2), ("command mode ", 1.2, 2), ("bold", 2, 2.5)) == "command mode", "A line break ends the words before it")
+        #expect(first(("home", 0, 1), (", ", 1, 1.4), ("command mode ", 1.6, 2.4), ("bold", 2.4, 3)) == "command mode", "The comma was said, and stays with the text")
         #expect(first(("lake ", 0, 1), ("switch ", 1.1, 1.4), ("to ", 1.4, 1.5), ("command ", 1.5, 2), ("mode ", 2, 2.4), ("bold", 2.4, 3)) == "switch to command mode")
         #expect(first(("like ", 0, 1), ("command mode ", 1, 2), ("because", 2, 2.5)) == "command mode (text)")
         #expect(first(("the ", 0, 1), ("command mode ", 1.2, 2), ("is", 2, 2.5)) == nil)

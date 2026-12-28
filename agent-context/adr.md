@@ -17,6 +17,21 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0049: Write only the punctuation that is said
+
+- **Date:** 2026-12-28
+- **Status:** Accepted. Replaces what ADR-0021 and ADR-0022 say about punctuation that the recognizer adds
+
+**Context:** Apple's recognizer guessed punctuation from pauses. That is hard to get right, above all for people who pause in the middle of a sentence, and all of it can be said by name. It also clashed with what was said, as in "I went home., and then". A lot of code cleaned up after it.
+
+**Decision:** Dictation still uses `DictationTranscriber`, but without its `.punctuation` option. A transcriber must not deliver punctuation that nobody said, so everything it does deliver stays. There is no setting to turn it back on.
+
+- `SpeechTranscriber`, Apple's other recognizer, adds punctuation at every pause, and has no option against it
+- All code for added punctuation is gone: joining late periods to the last phrase, and choosing between a mark that was added and one that was said
+- A recognizer also starts with a capital. In the middle of a sentence, words such as "And" lose it
+
+**Consequences:** Pauses can be as long as they need to be. Periods, commas, and question marks have to be said. A sentence gets its capital only after a mark that ends the one before. Words are recognized as well and as fast as before. Measurements are in [explorations.md](explorations.md).
+
 ## ADR-0048: Help is a window with articles, shown by the editor
 
 - **Date:** 2026-12-28

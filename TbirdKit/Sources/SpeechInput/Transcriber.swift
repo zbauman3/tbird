@@ -10,8 +10,6 @@ public enum SpokenWords: Hashable, Sendable {
     /// replaces the one before it, and any word can still change. Engines may leave these out.
     case unfinished(String)
     /// A finished phrase. It never changes, and it replaces the unfinished words before it.
+    /// It has only the punctuation that someone said, by name or as a character. Engines must not add any.
     case phrase(String)
-    /// Punctuation that the engine adds to the end of the last phrase, after that was delivered. Nobody
-    /// said it. Engines that decide on punctuation right away do not need this.
-    case ending(String)
 }

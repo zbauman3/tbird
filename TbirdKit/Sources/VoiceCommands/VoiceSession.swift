@@ -97,7 +97,6 @@ public final class VoiceSession {
             if oldValue == .dictation { keepUnfinishedWords() }
             // The text was selected to change it, not to replace it.
             if mode == .dictation, let lastChange, lastChange.moment == editor.moment { goOn(after: lastChange) }
-            writer.startOver()
             show(unfinished: "")
             recognitionChanged(recognition, isRunningControl)
         }
@@ -197,7 +196,6 @@ public final class VoiceSession {
                     switch words {
                     case .unfinished(let words): self.show(unfinished: self.withoutKeptWords(words) ?? "")
                     case .phrase(let phrase): await self.receive(phrase, isSpoken: isSpoken)
-                    case .ending(let punctuation): if self.mode == .dictation { self.writer.add(ending: punctuation) }
                     }
                 }
                 if !Task.isCancelled { self?.finishListening() }
@@ -252,7 +250,6 @@ public final class VoiceSession {
             keepUnfinishedWords()
         }
         show(unfinished: "")
-        writer.startOver()
         lastPhrase = nil
         isPaused = true
         feedback = Feedback(kind: .info, message: "Say “resume listening” to go on.")
@@ -341,7 +338,6 @@ public final class VoiceSession {
         let result: Feedback
         var outcome: Outcome?, answers: String?
         if let control = VoiceControl.matching(phrase, in: mode, isAsking: pending != nil) {
-            writer.startOver()
             switch control {
             case .yes, .no, .cancel:
                 commands = asked?.readings ?? []

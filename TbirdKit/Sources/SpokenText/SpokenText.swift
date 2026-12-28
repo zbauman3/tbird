@@ -37,9 +37,9 @@ public struct SpokenText: Hashable, Sendable {
         for part in parts {
             switch part {
             case .words(let words):
-                if !touches, let first = words.first, !Self.automatic.contains(first) { text += " " }
-                let isAfterComma = (text.last { $0 != " " } ?? previous).map { ",;".contains($0) } ?? false
-                text += needsCapital ? Self.capitalized(words) : isAfterComma ? Self.continued(words) : words
+                if !touches, let first = words.first, !Self.closing.contains(first) { text += " " }
+                let goesOn = (text.last { $0 != " " } ?? previous).map { $0.isLetter || $0.isNumber || " ,;".contains($0) } ?? false
+                text += needsCapital ? Self.capitalized(words) : goesOn ? Self.continued(words) : words
                 touches = false
                 needsCapital = false
             case .mark(var mark):
@@ -64,7 +64,7 @@ public struct SpokenText: Hashable, Sendable {
         return first.uppercased() + words.dropFirst()
     }
 
-    /// Recognizers write a capital after a pause, as if a new sentence started. After a comma that is
+    /// Recognizers start with a capital, also when someone goes on in the middle of a sentence. There it is
     /// wrong, but only a few words are certain not to be names.
     private static func continued(_ words: String) -> String {
         let first = words.prefix { $0.isLetter }
@@ -76,8 +76,8 @@ public struct SpokenText: Hashable, Sendable {
         "that", "the", "their", "then", "there", "they", "this", "to", "we", "what", "when", "where", "which", "while", "who", "with", "you", "your",
     ]
 
-    /// Punctuation that recognizers add by themselves.
-    public static let automatic: Set<Character> = [".", ",", ";", ":", "!", "?", "…"]
+    /// Punctuation that goes right after a word.
+    fileprivate static let closing: Set<Character> = [".", ",", ";", ":", "!", "?", "…"]
 }
 
 extension MarkList {
@@ -91,29 +91,17 @@ extension MarkList {
         if let mark = marks.first(where: { $0.wordingsAloneInText.contains { Words($0).texts == words.texts } }) { return SpokenText([.mark(mark)]) }
         if let marks = marks(in: words, from: 0, allowsOtherWords: false) { return SpokenText(marks.map { .mark($0) }) }
 
-        var parts: [SpokenText.Part] = [], start = phrase.startIndex, last: Mark?
-        func add(to end: String.Index, before next: Mark?) {
-            var text = phrase[start..<end]
-            let hasWords = text.contains { !$0.isWhitespace && !SpokenText.automatic.contains($0) }
-            // Punctuation by itself belongs to the marks around it, except after the last closing quote.
-            let isAfterSentence = parts.dropLast().last.map { if case .mark(let mark) = $0 { mark.endsSentence } else { false } } ?? false
-            if !hasWords, last == nil || next != nil || last?.automaticAfter != .kept || isAfterSentence { return }
-            if let last, last.automaticAfter == .replaced { text = text.trimmed(start: true) { SpokenText.automatic.contains($0) } }
-            switch next?.automaticBefore {
-            case .replaced: text = text.trimmed(start: false) { SpokenText.automatic.contains($0) }
-            case .replacedIfComma: text = text.trimmed(start: false) { $0 == "," }
-            case .kept, nil: text = text.trimmed(start: false) { _ in false }
-            }
-            text = text.trimmed(start: true) { _ in false }
-            if !text.isEmpty { parts.append(.words(String(text))) }
+        var parts: [SpokenText.Part] = [], start = phrase.startIndex
+        func addWords(to end: String.Index) {
+            let text = phrase[start..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty { parts.append(.words(text)) }
         }
         for (range, mark) in (named(in: words) + written(in: phrase)).sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) {
-            add(to: range.lowerBound, before: mark)
+            addWords(to: range.lowerBound)
             parts.append(.mark(mark))
-            last = mark
             start = range.upperBound
         }
-        add(to: phrase.endIndex, before: nil)
+        addWords(to: phrase.endIndex)
         return SpokenText(parts)
     }
 
@@ -144,18 +132,15 @@ extension MarkList {
         return found
     }
 
-    /// Marks that the recognizer wrote itself, where they need care: line breaks, quotes, and dashes. It
-    /// was told to, so punctuation beside them stays. Other characters are fine as they are.
+    /// Marks that the recognizer wrote itself, where they need care: line breaks, quotes, and dashes.
+    /// Other characters are fine as they are.
     private func written(in phrase: String) -> [(Range<String.Index>, Mark)] {
         var found: [(Range<String.Index>, Mark)] = []
         func add(_ range: Range<String.Index>, _ mark: Mark?) {
-            guard var mark else { return }
-            mark.automaticBefore = .kept
-            mark.automaticAfter = .kept
-            found.append((range, mark))
+            if let mark { found.append((range, mark)) }
         }
         // Punctuation at the start belongs to the phrase before this one.
-        if let first = phrase.first(where: { !$0.isWhitespace }), let index = phrase.firstIndex(of: first), SpokenText.automatic.contains(first) {
+        if let first = phrase.first(where: { !$0.isWhitespace }), let index = phrase.firstIndex(of: first), SpokenText.closing.contains(first) {
             add(index..<phrase.index(after: index), mark(for: String(first)))
         }
         for match in phrase.matches(of: /\n[ \n]*\n|\n/) { add(match.range, mark(for: match.output.count > 1 ? "\n\n" : "\n")) }
@@ -244,8 +229,8 @@ extension MarkList {
     /// Marks that a recognizer has written as symbols already.
     private func symbols(in text: Substring, followsWord: Bool) -> [Mark]? {
         var rest = text, found: [Mark] = []
-        // The period in "Comma." is not a second mark.
-        if followsWord { rest = rest.drop { SpokenText.automatic.contains($0) && $0 != "…" } }
+        // Commands have a comma for each pause: "period, new line". And someone may type "Comma."
+        if followsWord { rest = rest.drop { SpokenText.closing.contains($0) && $0 != "…" } }
         while let first = rest.first {
             let matches = marks.flatMap { mark in mark.symbols.map { (mark, $0) } }.filter { rest.hasPrefix($0.1) }
             if let (mark, symbol) = matches.max(by: { $0.1.count < $1.1.count }) {
@@ -258,18 +243,5 @@ extension MarkList {
             }
         }
         return found
-    }
-}
-
-extension Substring {
-    /// Removes spaces, and other characters, from one end.
-    fileprivate func trimmed(start: Bool, _ isExtra: (Character) -> Bool) -> Substring {
-        var text = self
-        if start {
-            while let first = text.first, first.isWhitespace || isExtra(first) { text = text.dropFirst() }
-        } else {
-            while let last = text.last, last.isWhitespace || isExtra(last) { text = text.dropLast() }
-        }
-        return text
     }
 }

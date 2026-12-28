@@ -187,6 +187,23 @@ Up to six system voices, with sound at normal speed. Times are from the end of t
 - **"Scratch that" and the mode phrases were right for all six voices.** "Undo" was right for the three natural ones. The others gave "I knew" or "a new", which are too common in text to accept. "Hey tbird" never worked.
 - **A sentence of 25 s without a pause** arrived whole.
 
+### Dictation without added punctuation
+
+- **Date:** 2026-12-28
+
+Four system voices, with pauses of up to 9 s in and between sentences, and marks said by name.
+
+| | Punctuation | Words appear |
+|---|---|---|
+| `DictationTranscriber`, with `.punctuation` | At some sentence ends. Also "home., and", "it??", and "home.." beside marks or after a pause | After about 0.3 s |
+| `DictationTranscriber`, without it | Only what was said, for all voices | The same |
+| `SpeechTranscriber` | At every pause: "walking through. A forest that was dark, and winding." No option against it | In bursts, about 1 s apart |
+
+- **The option only changes punctuation.** Words, times, and when text is final were the same with and without it. Marks that are said still arrive as characters.
+- **`.shortForm` and `.atypicalSpeech` changed nothing** for these voices. Whether `.atypicalSpeech` helps needs real voices.
+- **Without `.frequentFinalization`, nothing was final** until the recording ended.
+- **After a pause, it goes on in lowercase.** Only a new recognizer starts with a capital, as after "scratch that" or "dictation mode".
+
 ### Switching modes without pauses
 
 - **Date:** 2026-12-26

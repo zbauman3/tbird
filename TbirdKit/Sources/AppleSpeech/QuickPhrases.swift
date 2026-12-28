@@ -32,35 +32,27 @@ struct QuickPhrases {
     /// Makes separate phrases of the quick ones that have silence around them. Other words are only
     /// cut at a silence of a given length, and then at line breaks too, so that undoing takes back no more
     /// than a paragraph.
-    ///
-    /// `isFollowed` tells whether a quick phrase comes right after these words.
-    func split(_ heard: Recognizer.Heard, atSilenceOf length: Double? = nil, isFollowed: Bool = false) -> [String] {
-        var parts: [(text: String, end: Double, silence: Double, isBreak: Bool)] = []
-        for word in heard.words {
-            let isPunctuation = word.isAddedPunctuation
-            let isBreak = length != nil && word.text.allSatisfy(\.isWhitespace)
-            if let last = parts.last, isPunctuation || !isBreak && !last.isBreak && word.start - last.end < Self.gap {
-                parts[parts.count - 1] = (last.text + word.text, isPunctuation ? last.end : word.end, last.silence, last.isBreak)
+    func split(_ heard: Recognizer.Heard, atSilenceOf length: Double? = nil) -> [Recognizer.Heard] {
+        func isBreak(_ range: Range<Int>) -> Bool { length != nil && heard.words[range].allSatisfy { $0.text.allSatisfy(\.isWhitespace) } }
+        func isQuick(_ range: Range<Int>) -> Bool { phrases.contains(Self.plain(heard.part(range).text)) }
+        func silence(before index: Int) -> Double { heard.words[index].start - heard.words[index - 1].end }
+        var parts: [Range<Int>] = []
+        for index in heard.words.indices {
+            if let last = parts.last, !isBreak(index..<index + 1), !isBreak(last), silence(before: index) < Self.gap {
+                parts[parts.count - 1] = last.lowerBound..<index + 1
             } else {
-                parts.append((word.text, word.end, parts.last.map { word.start - $0.end } ?? 0, isBreak))
+                parts.append(index..<index + 1)
             }
         }
-        var result: [(text: String, isQuick: Bool, isBreak: Bool)] = []
+        var result: [Range<Int>] = []
         for part in parts {
-            let isQuick = phrases.contains(Self.plain(part.text))
-            if let last = result.last, !isQuick, !last.isQuick, !part.isBreak, !last.isBreak, part.silence < length ?? .infinity {
-                result[result.count - 1].text += part.text
+            if let last = result.last, !isQuick(part), !isQuick(last), !isBreak(part), !isBreak(last), silence(before: part.lowerBound) < length ?? .infinity {
+                result[result.count - 1] = last.lowerBound..<part.upperBound
             } else {
-                result.append((part.text, isQuick, part.isBreak))
+                result.append(part)
             }
         }
-        guard result.count > 1 || isFollowed else { return [heard.text] }
-        // The recognizer writes a comma for the pause before a quick phrase.
-        return result.indices.map { index in
-            let text = result[index].text.trimmingCharacters(in: .whitespaces)
-            let isBeforeQuick = index + 1 < result.count ? result[index + 1].isQuick : isFollowed
-            return isBeforeQuick && text.hasSuffix(",") && text.count > 1 ? String(text.dropLast()) : text
-        }
+        return result.map(heard.part)
     }
 
     /// Whether the text has one of the phrases in it, with anything around it.
@@ -75,20 +67,21 @@ struct QuickPhrases {
     /// "command mode". `isApart` tells whether there is a short silence before it.
     func first(in heard: Recognizer.Heard) -> (words: Range<Int>, isApart: Bool)? {
         let words = heard.words
-        for last in words.indices where !words[last].isAddedPunctuation {
+        for last in words.indices {
             // One run can hold several words, so the phrase can start inside one.
             var text = "", found: Int?
             for first in words[...last].indices.reversed() {
                 text = words[first].text + text
-                if words[first].isAddedPunctuation { continue }
+                // A mark or a line break before the phrase belongs to the words before it.
+                guard words[first].text.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
                 let said = Self.plain(text)
                 if phrases.contains(said) || found == nil && phrases.contains(where: { said.hasSuffix(" " + $0) }) { found = first }
                 if said.count > longest { break }
             }
             guard let first = found, !isName(after: heard.part(..<first).text) else { continue }
-            // The recognizer often stretches a word over a short silence, but then it writes a mark.
+            // The recognizer often stretches a word over a short silence, so only a yes is certain.
             let before = words[..<first].last
-            let isApart = before.map { $0.isAddedPunctuation || $0.text.contains(where: \.isNewline) || words[first].start - $0.end > Self.shortGap } ?? true
+            let isApart = before.map { $0.text.contains(where: \.isNewline) || words[first].start - $0.end > Self.shortGap } ?? true
             return (first..<last + 1, isApart && phrases.contains(Self.plain(heard.part(first..<last + 1).text)))
         }
         return nil

@@ -8,7 +8,7 @@ import Synchronization
 public final class AppleTranscriber: Transcriber {
     /// What the user is saying. Each kind of speech has a recognizer that is set up for it.
     public enum Style: Hashable, Sendable {
-        /// Sentences, with punctuation. A phrase ends after a pause.
+        /// Sentences. A phrase ends after a pause.
         case text
         /// Short instructions. A phrase ends after a short pause.
         case commands

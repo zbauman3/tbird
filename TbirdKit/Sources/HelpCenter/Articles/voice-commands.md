@@ -22,7 +22,7 @@ Say one command, and stop for a moment. Most commands work on the text that is s
 | Replace | “replace good with great”<br>“replace all cats with dogs”<br>“replace that with apple” | The first one changes only the next place. “Replace that” needs selected text. |
 | Cut, copy, and paste | “copy that”<br>“cut that”<br>“paste”<br>“paste without styles” | Cut and copy need selected text. “Without styles” leaves out fonts, colors, and the like. |
 | Capital letters | “uppercase”<br>“lowercase”<br>“title case” | Needs selected text. Title Case Looks Like This. |
-| Add punctuation or a new line | “comma”<br>“question mark”<br>“new line”<br>“new paragraph” | Goes after the selected text, or at the cursor. This also works while dictating. |
+| Add punctuation or a new line | “comma”<br>“question mark”<br>“new line”<br>“new paragraph” | Goes after the selected text, or at the cursor. This also works while dictating. tbird only writes the punctuation that you say. |
 | **How text looks** | | |
 | Bold, italic, and underline | “bold”<br>“italic”<br>“underline the last word” | If nothing is selected, it counts for what you write next. |
 | Turn them off again | “remove bold”<br>“not italic”<br>“no underline” | Saying “bold” twice does not turn it off. |
