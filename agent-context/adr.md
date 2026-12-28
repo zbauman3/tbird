@@ -17,6 +17,20 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0044: One switch for the voice mode, and a button to pause
+
+- **Date:** 2026-12-28
+- **Status:** Accepted. Replaces the segments of ADR-0041
+
+**Context:** Dictation and commands were two buttons next to each other. The project owner wants one button that shows which mode is on and where a press goes. Pausing was only in the Voice menu, the status bar, and voice itself.
+
+**Decision:** The voice controls are one shaded group: microphone, pause, and mode.
+
+- **Mode:** `BarSwitch` looks like a switch of the system. A blue knob lies on the picture of the mode that is on, and the other picture is dimmed. A click anywhere changes the mode, so the target is as big as the whole control. A single picture would leave open whether it shows what is on or what a press does.
+- **Pause:** It is marked and orange while voice is paused, however that happened. It only works while the microphone is on.
+
+**Consequences:** `BarSegments` is gone, because nothing else used it. `BarSwitch` is only for two choices. The group is as wide in every state, so nothing beside it moves.
+
 ## ADR-0043: The look of text is called "styles"
 
 - **Date:** 2026-12-28

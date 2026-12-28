@@ -64,7 +64,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `VoiceCommands`: the command tree, `VoiceSession`, which turns phrases into text or editing commands, and `DictationWriter`, which fits text to its surroundings
 - `MCPServer`: offers tools to AI apps with the Model Context Protocol, and carries calls from a helper process to the running app. Knows nothing about tbird
 - `DocumentTools`: the tools that let AI apps read and change open documents, and `FormatMerge`, which keeps what Markdown cannot show
-- `VoiceUI`: the microphone button, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
+- `VoiceUI`: the microphone and pause buttons, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
 
 - `Benchmark`: a command line program that measures the speed of everything above
 

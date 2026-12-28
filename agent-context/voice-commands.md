@@ -60,7 +60,7 @@ In command mode, other short phrases that end in "mode", and "right" or "write" 
 
 "Pause listening" or "stop listening" pauses voice, in both modes. From then on, only "resume listening", "start listening", and "unpause" do anything, and only by themselves. Everything else is dropped: it is not shown, written, or logged. After that, voice goes on in the same mode.
 
-The microphone stays on while paused, for as long as it takes. No phrase turns it off, because then no phrase could turn it back on. The microphone button and the Voice menu do that.
+The microphone stays on while paused, for as long as it takes. No phrase turns it off, because then no phrase could turn it back on. The microphone button and the Voice menu do that. The pause button beside the microphone pauses and goes on, too (ADR-0044).
 
 ## Top level
 

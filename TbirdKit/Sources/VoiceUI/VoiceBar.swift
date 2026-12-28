@@ -51,12 +51,11 @@ public struct VoiceBar: View {
     }
 }
 
-/// Turns the microphone on and off, and switches between dictation and commands. For a bar of controls, and as big
-/// as the others there.
+/// Turns the microphone on and off, pauses it, and switches between dictation and commands. For a bar of controls, and
+/// as big as the others there.
 public struct VoiceControls: View {
     @Bindable var voice: VoiceSession
     let toggleMicrophone: () -> Void
-    @Environment(\.barScale) private var scale
 
     public init(voice: VoiceSession, toggleMicrophone: @escaping () -> Void) {
         self.voice = voice
@@ -64,18 +63,29 @@ public struct VoiceControls: View {
     }
 
     public var body: some View {
-        HStack(spacing: scale(6)) {
+        BarGroup {
             Button(action: toggleMicrophone) {
                 Image(systemName: voice.isMicrophoneOn ? "mic.fill" : "mic")
                     .foregroundStyle(voice.isMicrophoneOn ? AnyShapeStyle(voice.isPaused ? .orange : .red) : AnyShapeStyle(.primary))
             }
-            .buttonStyle(BarButtonStyle(minWidth: 42, isFilled: true))
+            .buttonStyle(BarButtonStyle(minWidth: 36))
             .help(voice.isMicrophoneOn ? "Stop listening" : "Start listening")
             .accessibilityLabel(voice.isMicrophoneOn ? "Stop Listening" : "Start Listening")
-            BarSegments("Voice mode", selection: $voice.mode, choices: VoiceMode.allCases.map { .init($0, title: $0.title, symbol: $0.symbol) })
+            // "Pause listening" changes this, too.
+            Toggle(isOn: Binding { voice.isMicrophoneOn && voice.isPaused } set: { $0 ? voice.pause() : voice.resume() }) {
+                Image(systemName: "pause.fill")
+                    .foregroundStyle(voice.isMicrophoneOn && voice.isPaused ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
+                    .accessibilityLabel("Pause Listening")
+            }
+            .toggleStyle(BarToggleStyle())
+            .help(voice.isPaused ? "Resume listening" : "Pause listening")
+            .disabled(!voice.isMicrophoneOn)
+            BarSwitch("Voice mode", selection: $voice.mode, choice(.dictation), choice(.command))
         }
         .fixedSize()
     }
+
+    private func choice(_ mode: VoiceMode) -> BarSwitch<VoiceMode>.Choice { .init(mode, title: mode.title, symbol: mode.symbol) }
 }
 
 /// Switches between dictation and commands.

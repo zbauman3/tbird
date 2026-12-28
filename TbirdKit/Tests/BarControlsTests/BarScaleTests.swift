@@ -22,6 +22,6 @@ func controlsAreAsHighAsTheScale(height: CGFloat) {
     #expect(measured(BarGroup { Button {} label: { Image(systemName: "bold") }.buttonStyle(BarButtonStyle()) }) == height)
     #expect(measured(Toggle(isOn: .constant(true)) { Image(systemName: "character.textbox") }.toggleStyle(BarToggleStyle())) == height)
     #expect(measured(BarPicker("Choice", selection: .constant(1), choices: [1, 2]) { "Choice \($0)" }) == height)
-    #expect(measured(BarSegments("Choice", selection: .constant(1), choices: [.init(1, title: "One", symbol: "pencil"), .init(2, title: "Two", symbol: "mic")])) == height)
+    #expect(measured(BarSwitch("Choice", selection: .constant(1), .init(1, title: "One", symbol: "pencil"), .init(2, title: "Two", symbol: "mic"))) == height)
     #expect(measured(ChoiceField(label: "Choice", value: "A", choices: ["A"], isChosen: { _ in true }, choose: { $0 }, cancel: {})) == height)
 }
