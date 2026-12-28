@@ -35,15 +35,15 @@ enum BarControl {
             .menu(CommandMenus.alignment(), symbol: "text.alignleft"),
             .menu(CommandMenus.spacing(), symbol: "arrow.up.and.down.text.horizontal"),
             .menu(CommandMenus.lists(), symbol: "list.bullet"),
-            .menu(CommandMenus.table(), symbol: "tablecells"),
         ]),
-        Group(controls: [.menu(CommandMenus.clipboard(), symbol: "doc.on.clipboard")]),
+        Group(controls: [.menu(CommandMenus.table(), symbol: "tablecells")]),
         Group(controls: [
             .toggle("Superscript", symbol: "textformat.superscript", .superscript),
             .toggle("Subscript", symbol: "textformat.subscript", .subscript),
+            .menu(CommandMenus.capitalization(), symbol: "characters.uppercase"),
         ]),
-        Group(controls: [.menu(CommandMenus.capitalization(), symbol: "characters.uppercase")]),
         Group(controls: [
+            .menu(CommandMenus.clipboard(), symbol: "doc.on.clipboard"),
             .button("Copy Style", symbol: "eyedropper", .copyFormat),
             .button("Paste Style", symbol: "paintbrush", .pasteFormat),
             .button("Clear Formatting", symbol: "eraser", .formatText(.clear)),
