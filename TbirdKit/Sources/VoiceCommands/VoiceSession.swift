@@ -448,6 +448,8 @@ public final class VoiceSession {
     private func perform(_ readings: [Reading]) -> Feedback {
         lastReadings = readings
         let steps = readings.flatMap(\.steps)
+        // Known before anything happens. The clipboard, undo, and redo could not be taken back.
+        for case .refuse(let reason) in steps { return Feedback(kind: .refused, message: reason) }
         struct Refusal: Error { let reason: String }
         // More changes to the same text count as one.
         var change = lastChange?.moment == editor.moment ? lastChange : nil

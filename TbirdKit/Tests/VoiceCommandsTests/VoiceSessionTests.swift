@@ -347,6 +347,19 @@ private struct BrokenModel: DecisionModel {
         }
     }
 
+    @Test func nothingHappensWhenAPartCanNeverWork() async {
+        var actions: [ClipboardAction] = []
+        voice.runClipboardAction = { actions.append($0); return true }
+        let before = editor.document
+        await say("select the last word", "bold")
+        let bold = editor.document
+        await say("cut this and paste it at the end")
+        #expect(voice.feedback?.kind == .refused && actions.isEmpty)
+        // Undo cannot be taken back.
+        await say("undo and delete the first and last word")
+        #expect(voice.feedback?.kind == .refused && editor.document == bold && bold != before)
+    }
+
     @Test func clipboardGoesToTheApp() async {
         var actions: [ClipboardAction] = []
         voice.runClipboardAction = { actions.append($0); return true }

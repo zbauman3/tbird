@@ -75,7 +75,7 @@ extension MissingCommand {
                 "paste … \($0)"
             },
             mistakenFor: ["change.clipboard"],
-            message: "I can only paste at the cursor. Go to the place first, and then say “paste”.",
+            message: "I can only paste at the cursor. Go to the new place first, and then say “paste”.",
             includesListed: true
         ),
         // Not commands, but models hear one in them.
