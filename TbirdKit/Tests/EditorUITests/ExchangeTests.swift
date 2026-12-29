@@ -54,6 +54,19 @@ private func sample() -> RichDocument {
     #expect(paragraphs[1].runs.map(\.format.bold) == [true])
 }
 
+/// Rich text has a single kind of marker for each level of a list.
+@MainActor
+@Test func nestedItemsKeepTheirKindInRichText() throws {
+    let kinds = [ListItem(.bulleted), ListItem(.numbered), ListItem(.checklist), ListItem(.checklist, isChecked: true)]
+    let items = kinds.flatMap { kind in (0..<3).map { ParagraphFormat(indent: $0, list: kind) } }
+    for first in items { for second in items { for third in items {
+        let formats = [first, second, third]
+        let data = try #require(RichTextFile.data(for: RichDocument(formats.map { .paragraph(Paragraph("x", format: $0)) })))
+        let new = try #require(try RichTextFile.converter.read?(data)).document.paragraphs.map(\.paragraph.format)
+        #expect(new.map(\.list) == formats.map(\.list) && new.map(\.indent) == formats.map(\.indent))
+    } } }
+}
+
 /// Markers are typed text in these files, and macOS takes them out again.
 @MainActor
 @Test(arguments: [ListKind.bulleted, .numbered, .checklist])

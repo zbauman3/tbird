@@ -51,7 +51,7 @@ public enum RichTextFile {
             if attributes[.link] is String || (attributes[.link] as? URL)?.scheme == nil { text.removeAttribute(.link, range: range) }
         }
         // Markers are drawn in tbird, but have to be typed text here.
-        var lists: [Int: NSTextList] = [:], insertions: [(Int, NSAttributedString)] = []
+        var lists = NestedLists(), insertions: [(Int, NSAttributedString)] = []
         let string = text.string as NSString
         var position = 0
         while position < string.length {
@@ -60,14 +60,11 @@ public enum RichTextFile {
             var attributes = text.attributes(at: range.location, effectiveRange: nil)
             guard let box = attributes[.listMarker] as? MarkerBox,
                   let style = (attributes[.paragraphStyle] as? NSParagraphStyle)?.mutableCopy() as? NSMutableParagraphStyle else {
-                lists = [:]
+                lists = NestedLists()
                 continue
             }
             let level = max(Int((style.headIndent / DocumentRenderer.indentWidth).rounded()) - 1, 0)
-            lists = lists.filter { $0.key <= level }
-            let format = listFormat(box.marker)
-            if lists[level]?.markerFormat != format { lists[level] = NSTextList(markerFormat: format, options: 0) }
-            style.textLists = (0...level).map { lists[$0] ?? NSTextList(markerFormat: .disc, options: 0) }
+            style.textLists = lists.add(box.marker, at: level)
             style.firstLineHeadIndent = 0
             style.tabStops = [
                 NSTextTab(textAlignment: .left, location: style.headIndent - 20), NSTextTab(textAlignment: .left, location: style.headIndent),
@@ -80,6 +77,36 @@ public enum RichTextFile {
             insertions.append((range.location, NSAttributedString(string: "\t\(box.marker.text)\t", attributes: attributes)))
         }
         for (position, marker) in insertions.reversed() { text.insert(marker, at: position) }
+    }
+
+    /// The lists around each item. In a file, a list has a single kind of marker for each level, and all
+    /// items with the same outer list are in one list. So another kind of marker needs new outer lists, too.
+    private struct NestedLists {
+        private var lists: [NSTextList] = []
+        /// The kinds of markers that the outermost list has by now.
+        private var formats: [Int: NSTextList.MarkerFormat] = [:]
+        /// The last number at each level, so that new lists go on from there.
+        private var numbers: [Int: Int] = [:]
+
+        mutating func add(_ marker: ListMarker, at level: Int) -> [NSTextList] {
+            let format = RichTextFile.listFormat(marker)
+            lists = Array(lists.prefix(level + 1))
+            numbers = numbers.filter { $0.key <= level }
+            if formats[level] ?? format != format {
+                formats = [:]
+                lists = lists.prefix(level).enumerated().map { list($1.markerFormat, at: $0) }
+            }
+            while lists.count < level { lists.append(list(formats[lists.count] ?? .disc, at: lists.count)) }
+            if case .number(let number, _) = marker { numbers[level] = number - 1 }
+            if lists.count == level { lists.append(list(format, at: level)) }
+            numbers[level, default: 0] += 1
+            return lists
+        }
+
+        private mutating func list(_ format: NSTextList.MarkerFormat, at level: Int) -> NSTextList {
+            formats[level] = format
+            return NSTextList(markerFormat: format, startingItemNumber: (numbers[level] ?? 0) + 1)
+        }
     }
 
     private static func listFormat(_ marker: ListMarker) -> NSTextList.MarkerFormat {
