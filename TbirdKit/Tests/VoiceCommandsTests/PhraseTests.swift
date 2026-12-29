@@ -47,14 +47,19 @@ private actor Curious: DecisionModel {
 }
 
 @Test func untrainedCommandsAreNotOfferedToTheModel() async throws {
+    let tree = CommandTree([
+        .group("change", "Change", "Change text", [
+            .action("cut", "Cut", "Cut text", ["cut"]) { _ in [.clipboard(.cut)] },
+            .action("new", "New", "A new command", ["do the new thing"], isUntrained: true) { _ in [.clipboard(.copy)] },
+        ]),
+    ])
     let model = Curious()
     var tuning = VoiceTuning()
     tuning.knowsOnlyListedWords = false
-    let reader = CommandReader(model: model, tuning: tuning)
-    _ = try await reader.read("stick what I copied in here")
-    let offered = await model.offered
-    #expect(offered.contains("command.change.clipboard.copy") && !offered.contains("command.change.clipboard.copy-plain"))
-    #expect(try await reader.read("copy without styles").map(\.code) == ["change.clipboard.copy-plain"])
+    let reader = CommandReader(tree: tree, model: model, tuning: tuning)
+    _ = try await reader.read("put this away")
+    #expect(await model.offered == ["command.change", "command.change.cut"])
+    #expect(try await reader.read("do the new thing").map(\.code) == ["change.new"])
 }
 
 @Test func treeIsWellFormed() {

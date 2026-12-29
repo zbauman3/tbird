@@ -1,6 +1,6 @@
 """Fine-tunes Laya on answered questions, which `voice-model questions` makes.
 
-    python train.py questions.jsonl <base checkpoint> <output folder> [--epochs 5]
+    python train.py questions.jsonl <base checkpoint> <output folder> [--epochs 5] [--held-out questions.jsonl]
 
 Only the top encoder layers and the decision head are trained. That keeps memory low enough for a 16 GB Mac.
 """
@@ -50,6 +50,8 @@ def main():
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--at-least", type=int, default=300, help="repeat rare questions until there are about this many examples")
     parser.add_argument("--layers", type=int, default=8, help="how many top encoder layers to train")
+    parser.add_argument("--smoothing", type=float, default=0.05, help="how much to doubt the answers, so that the model is not too sure of itself")
+    parser.add_argument("--held-out", help="questions about wordings that are not trained on. They decide how sure the model may be")
     parser.add_argument("--limit", type=int, help="use only this many questions, to try things out")
     args = parser.parse_args()
 
@@ -67,12 +69,24 @@ def main():
     random.Random(7).shuffle(data)
     data = data[:args.limit]
     print(f"{len(data)} questions", flush=True)
+    if args.held_out:
+        # The package sets some of the questions aside for this. Those have the same wordings as the others,
+        # so a model looks far better on them than on what people really say, and comes out too sure of itself.
+        held_out = list(rows(args.held_out))
+        count = len(data)
+        data += held_out
+
+        def split(items, *_):
+            assert len(items) == count + len(held_out)
+            return items[:count], items[count:]
+
+        laya_train.split_calibration = split
     start = time.time()
     with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as file:
         file.writelines(json.dumps(row) + "\n" for row in data)
         file.flush()
         laya_train.finetune(file.name, args.base, args.output, laya_train.TrainConfig(
-            epochs=args.epochs, micro_batch=8, grad_accum=2, encoder_lr=5e-5, head_lr=2e-4, loss="soft-ce", shuffle_options=("choice",),
+            epochs=args.epochs, micro_batch=8, grad_accum=2, encoder_lr=5e-5, head_lr=2e-4, loss="soft-ce", label_smoothing=args.smoothing, shuffle_options=("choice",),
             max_len=LENGTHS[-1], head_max_len=QUESTION_LIMIT, log_every=20))
     print(f"took {(time.time() - start) / 60:.1f} minutes")
 

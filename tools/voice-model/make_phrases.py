@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 TESTS = HERE.parents[1] / "TbirdKit/Tests/VoiceCommandsTests/Phrases"
 FROM_TREE, PER_WORDING = 5, 5  # How many phrases each command gets from the tree, and each paraphrase makes.
+BARE = 250  # How many descriptions that are not commands, such as "gold statue".
 rng = random.Random(7)
 
 UNITS = ["word"] * 4 + ["sentence"] * 4 + ["paragraph"] * 3 + ["character"]
@@ -47,12 +48,35 @@ THINGS = ["apple", "Monday", "my sister", "the garden", "New York", "coffee", "s
           "very", "important", "dear Susan", "sincerely", "lemon", "train station", "the neighbors", "pencil", "library", "October", "suddenly", "the baby", "butterfly", "carpet", "honestly",
           "ice cream", "the beach", "Robert", "medicine", "airplane", "garage", "maybe", "the wedding", "tiger", "spoon", "snow", "the school bus", "guitar", "Canada", "wonderful", "socks",
           "the phone number", "cheese", "forest", "the end result", "always", "pumpkin", "Dr. Miller", "the budget", "candle", "happy", "the lake house", "strawberry", "newspaper", "although"]
+# For made-up things such as "small wooden table". Their words often mean something to an editor, too, so that the model
+# learns to tell words to look for from what to do with them.
+LOOKS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "gray", "black", "white", "gold", "golden", "silver", "bronze", "beige", "crimson", "navy", "violet",
+         "small", "large", "big", "tiny", "huge", "little", "long", "short", "tall", "wide", "narrow", "thin", "thick", "heavy", "light", "bold", "plain", "normal", "regular", "double", "single", "high", "low",
+         "old", "new", "wooden", "broken", "empty", "shiny", "quiet", "lazy", "hungry", "round", "square", "warm", "cold", "dirty", "clean", "bright", "dark", "crossed", "numbered", "marked", "right", "left"]
+NOUNS = ["statue", "truck", "hat", "door", "bird", "house", "dress", "man", "woman", "boy", "girl", "dog", "cat", "horse", "river", "bottle", "box", "lamp", "chair", "table", "shoes", "coat", "ring", "coin", "boat",
+         "bridge", "tree", "flower", "apple", "cake", "cup", "curtain", "blanket", "candle", "bicycle", "car", "bus", "train", "road", "hill", "castle", "tower", "garden", "fence", "window", "wall", "ball", "book", "bag",
+         "basket", "jacket", "mirror", "clock", "phone", "piano", "guitar", "kitchen table", "picnic table", "rain", "snow", "cloud", "smoke", "sand", "coffee", "tea", "wine", "bread", "soup", "cheese", "farmer",
+         "teacher", "soldier", "king", "queen", "doctor", "fish", "elephant", "monkey", "spider", "butterfly", "marker", "pen", "brush", "scissors", "knife", "rope", "chain"]
+# After "select" or "find", these are words to look for, too. By themselves they could be commands.
+EDITOR_NOUNS = ["table", "column", "row", "list", "title", "heading", "header", "link", "size", "font", "color", "style", "bullet", "number", "check", "copy", "space", "center", "chapter", "page", "note", "caption"]
+AFTER = ["in the corner", "by the door", "on the wall", "of my brother", "from Paris", "with a hole in it", "at the station", "under the bed", "of the king", "with green eyes", "in the rain", "next to the house"]
 FONTS = ["Georgia", "Helvetica", "Times New Roman", "Arial", "Verdana", "Courier", "Palatino"]
 COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "gray", "black", "white"]
 HIGHLIGHTS = ["yellow", "green", "blue", "pink", "orange", "purple", "red", "gray"]
 PEOPLE = ["my sister", "the doctor", "our neighbor", "my boss", "Sam", "the kids", "my dad", "the teacher", "Alex", "the mechanic"]
 LEAD = [""] * 7 + ["um ", "okay ", "please ", "can you ", "could you ", "now ", "uh ", "I'd like you to ", "let's ", "so "]
 TAIL = [""] * 9 + [" please", " for me", " now", " thanks"]
+
+
+def description(with_editor_words=True):
+    """Something that has no meaning for an editor, although its words may: "bold young man", "small table"."""
+    noun = rng.choice(EDITOR_NOUNS if with_editor_words and rng.random() < 0.3 else NOUNS)
+    words = " ".join([*rng.sample(LOOKS, rng.choice([1, 1, 1, 2])), noun])
+    return words + (" " + rng.choice(AFTER) if rng.random() < 0.15 else "")
+
+
+def thing():
+    return description() if rng.random() < 0.35 else rng.choice(THINGS)
 
 
 def one_of(kinds):
@@ -63,7 +87,7 @@ def one_of(kinds):
     if kind == "document":
         return rng.choice(WHOLE), "document"
     if kind == "named":
-        words = rng.choice(PARTS) if rng.random() < 0.4 else rng.choice(NAMED).format(x=rng.choice(THINGS))
+        words = rng.choice(PARTS) if rng.random() < 0.4 else rng.choice(NAMED).format(x=thing())
         return words, "named"
     if kind == "line":  # Understood, so that tbird can say that lines do not work yet.
         position = rng.choice(["current", *LINES])
@@ -117,8 +141,10 @@ def fill(command, wording, unsupported=False, code=""):
             words, code = one_of(["position"])
         wording = wording.replace(slot, words)
     while "{x}" in wording:
-        wording = wording.replace("{x}", rng.choice(THINGS), 1)
-    wording = wording.replace("{n}", rng.choice(NUMBERS)).replace("{f}", rng.choice(FONTS))
+        wording = wording.replace("{x}", thing(), 1)
+    while "{d}" in wording:
+        wording = wording.replace("{d}", description(), 1)
+    wording = wording.replace("{hc}", rng.choice(HIGHLIGHTS)).replace("{n}", rng.choice(NUMBERS)).replace("{f}", rng.choice(FONTS))
     return wording, command + (f" | {code}" if code else "")
 
 
@@ -184,6 +210,10 @@ for line in (HERE / "phrases/other.txt").read_text().splitlines():
         for person in rng.sample(PEOPLE, 2) if "{p}" in line else [""]:
             add(line.replace("{p}", person), "none", dress=False)
             add(line.replace("{p}", person).capitalize() + ".", "none", dress=False)
+
+for _ in range(BARE):
+    words = description(with_editor_words=False)
+    add(rng.choice(["", "", "the ", "a ", "my ", "that "]) + words, "none", dress=False)
 
 for path in sorted((HERE / "phrases").glob("real*.txt")):
     for line in path.read_text().splitlines():

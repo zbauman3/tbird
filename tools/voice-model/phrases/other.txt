@@ -1,6 +1,7 @@
 # Phrases that are not commands, for training. {p} is a person. Many use the words of commands on
 # purpose. Requests for things that tbird cannot do by voice belong here too: move them to
-# paraphrases.txt when it can. {t} and {n} work as they do there.
+# paraphrases.txt when it can. {t} and {n} work as they do there. Bare descriptions, such as "gold
+# statue", are made by make_phrases.py.
 
 {p} called this morning
 I need to call {p}
@@ -324,3 +325,411 @@ go outside and play
 I told {p} three times
 {p} had to do it all over again
 we went back two times
+
+# Ordinary sentences, many with the words of commands. More of them, because model 4.1 took some for commands.
+the bakery opens at seven
+{p} bought a new blue car
+{p} painted the bedroom yellow
+the walls in the hallway are gray
+my favorite color is green
+the leaves turned red and orange this week
+I wore my black shoes to the funeral
+her eyes are brown
+the sky was pink this morning
+{p} has white hair now
+the purple flowers are blooming
+we painted the shed last summer
+that is a lovely shade of blue
+the traffic light was red
+{p} saw a black cat in the yard
+the bold print is hard to read in that book
+it takes a bold person to say that
+{p} is bold and a little loud
+the tower in Italy leans to one side
+{p} underlined the important parts in the letter
+there was a line out the door
+I had to stand in line for an hour
+the fishing line got tangled
+{p} drew a line in the sand
+we crossed the street together
+{p} crossed the finish line first
+the workers went on strike
+three strikes and you are out
+my handwriting is small
+those shoes are the wrong size
+what size are you
+the shirt was two sizes too big
+that is a big dog
+the pizza was bigger than the plate
+the portions there are small
+it was heavier than it looked
+{p} lifted the heavy box
+my coat is too thin for this weather
+the ice was thick enough to walk on
+the soup was a little thin
+{p} centered the picture over the couch
+the town center has a new cafe
+we met in the center of the park
+{p} sits to the left of me in class
+turn right at the corner
+the store is on the left side of the street
+my left knee hurts
+{p} was right all along
+that is not right
+the right answer was seven
+he justified his decision
+I left my umbrella at home
+{p} left early today
+there is some milk left
+we moved to a smaller house
+{p} moved the chairs into the hall
+I moved my appointment to Thursday
+the cat jumped on the bed
+{p} skipped breakfast
+we went to the end of the pier
+the end of the month is always busy
+at the beginning of the year it was cold
+{p} started at the beginning
+the top of the mountain was covered in snow
+the bottom of the pool is slippery
+the next bus comes at noon
+who is next
+next week we go on vacation
+the previous owner left a mess
+{p} was the first to arrive
+the first time I tried it I failed
+last night I could not sleep
+the last time we met was in May
+{p} said the last sentence twice
+that was the longest sentence I ever heard
+he was given a sentence of five years
+the word on the street is that they are closing
+{p} gave me their word
+I could not find the right words
+every word of it was true
+the paragraph about my father is my favorite
+she wrote one paragraph and went to bed
+{p} wrote ten pages yesterday
+I need to write a letter to the bank
+the letter from {p} finally came
+the letters on the sign were faded
+{p} learned all the letters of the alphabet
+the title of the movie is a mystery
+{p} has a fancy job title
+the heading on that report was wrong
+we were heading north
+{p} is heading home soon
+the storm is heading our way
+a list of names hung on the wall
+{p} is on the guest list
+the list goes on and on
+my to do list is endless
+I put milk on the shopping list
+the doctor put me on the waiting list
+the bullet train is very fast
+{p} dodged a bullet there
+the number was wrong
+{p} lives at number twelve
+I lost their phone number
+the numbers do not add up
+{p} checked in at the hotel
+I checked my email this morning
+the check bounced
+can we get the check
+{p} wrote a check for the rent
+double check the address before you leave
+I am done with work for today
+are we done here
+{p} finished the marathon
+the job is not finished yet
+the table is ready for dinner
+we need a bigger table for the family
+{p} set the table
+{p} sat at the head of the table
+the kids sat in the back row
+there were three rows of corn
+{p} rows a boat every morning
+the marble columns are beautiful
+{p} writes a column for the paper
+the battery died in one cell
+my cell is almost out of battery
+the prison cell was tiny
+{p} linked arms with me
+there is a link between sleep and health
+one link of the chain broke
+I copied the answers from the board
+{p} is a copy of their father
+we made copies of the keys
+{p} cut their finger
+the power was cut off
+I got my hair cut
+we cut the cake at three
+{p} used too much paste
+the toothpaste is empty
+I deleted all those old photos
+{p} removed their shoes at the door
+the dentist removed two teeth
+we got rid of the old sofa
+{p} erased the message by accident
+{p} took out the trash
+I take out the dog every morning
+the fire was put out quickly
+{p} dropped out of school
+we dropped the kids off at school
+I cleared the snow off the car
+the sky cleared up in the afternoon
+{p} replaced the tires last week
+we replaced the carpet with wood floors
+I had to replace the battery
+the team swapped players
+{p} selected the wrong answer
+the committee selected a winner
+I picked some apples today
+{p} grabbed my hand
+we chose the cheaper one
+{p} looked for the remote everywhere
+I found a dollar on the sidewalk
+{p} never found the keys
+searching for a job is hard
+the highlight of my day was lunch
+{p} got highlights in their hair
+the trip had many highlights
+that is not my style
+{p} has a great sense of style
+the style of that house is old
+{p} looks a lot like you
+the looks of it worry me
+I like the look of that place
+the format of the meeting changed
+the font at the church is made of stone
+I need some space
+there is no space in the closet
+outer space is cold
+{p} needs more space between meetings
+there was a dent in the car
+the margin of error is small
+{p} has a normal job
+things are back to normal
+that is perfectly normal for a child
+my regular doctor is away
+just a plain bagel for me
+the plain truth is that I am tired
+the plane was late
+{p} undid the knot
+what is done cannot be undone
+the damage was already done
+they are redoing the kitchen
+we had to redo the whole floor
+{p} takes everything back to the store
+I take back what I said about {p}
+{p} brought it back yesterday
+give it back to {p}
+oops I spilled my coffee
+{p} made a mistake at work
+it was all a big mistake
+that was not what I expected
+it will be better tomorrow
+I wanted to go but it rained
+we talked for hours
+{p} laughed at the joke
+dinner is at six
+how old are you
+where do you live
+did you eat already
+what are you doing later
+who is that
+why is the sky blue
+when does the show start
+is it raining
+do you want some tea
+have you seen my glasses
+can I ask you something
+would you like to dance
+could you close the door
+please feed the cat
+bring me a glass of water
+wash the dishes
+water the plants
+wake me up at seven
+don't forget the milk
+be careful out there
+hurry up
+sit down
+stand up
+come back soon
+slow down
+calm down
+look up at the stars
+the elevator goes up
+prices went up again
+the sun goes down at eight
+{p} fell down the stairs
+we drove up the hill
+I am hungry
+I feel tired today
+I am so proud of you
+I love this song
+I hate waiting
+thank you so much
+you are welcome
+excuse me
+bless you
+happy birthday
+good night
+nice to meet you
+long time no see
+of course
+absolutely
+not really
+I guess so
+I don't know
+maybe
+yes
+no
+sure
+fine
+well
+wow
+ouch
+really
+exactly
+sorry about that
+never thought about it that way
+it is what it is
+one more time
+one more thing
+two more days until the weekend
+three of them came
+half of the cake is gone
+a couple of friends are coming over
+the whole family was there
+everybody was happy
+everything went well
+all of us were tired
+all the lights were on
+this is my favorite part
+this is where I grew up
+that is all I know
+these are my cousins
+those were the days
+it was this big
+the thing about {p} is that they never stop
+on the other hand it could work
+as far as I can tell it works
+to be honest I was scared
+once upon a time there was a king
+the king lived in a tall castle
+the wind blew all night
+the river was high after the rain
+{p} walked along the shore
+the old man sat on the bench
+the children played in the garden
+the letter was signed by the mayor
+a small voice called from the dark
+nobody believed the story
+she opened the box and smiled
+he closed the book and sighed
+they lived near the sea
+it began with a phone call
+the train rolled into the station
+the clock struck twelve
+a dog barked in the distance
+he never said a word again
+the room was quiet
+her hands were shaking
+
+# What tbird cannot do by voice, or what is meant for another program.
+send this as an email
+make a table
+create a table with three rows
+insert a photo
+put a picture here
+attach a file
+export this as a PDF
+save it as a Word file
+save my work
+save and close
+print two pages
+show the print dialog
+find a synonym for this word
+define this word
+look this word up in the dictionary
+what is another word for happy
+check the grammar
+correct my spelling
+fix the typos
+finish this sentence for me
+write a paragraph about dogs
+write a poem
+make it more formal
+make this easier to read
+what did I write yesterday
+how long is this document
+how many pages is this
+read it out loud
+read this paragraph out loud
+go to the website
+open the browser
+open my email
+close the tab
+switch to the other window
+next tab
+minimize the window
+hide everything
+turn on dark mode
+turn off the microphone sound
+turn the volume down
+mute
+take a note
+call the office
+start a timer
+schedule a meeting for Monday
+add this to my calendar
+what is on my schedule
+restart the computer
+log me out
+lock the screen
+connect to the internet
+download the update
+add a footnote
+add a comment here
+add page numbers
+add a header to every page
+put the date here
+insert today's date
+insert a signature
+change the page margins
+make the page wider
+turn the page sideways
+two columns on the page
+add a border around {t}
+put {t} in a box
+put a frame around {t}
+add a shadow to {t}
+rotate {t}
+flip {t} upside down
+animate {t}
+sort {t} by name
+sort the list
+put {t} in alphabetical order
+translate {t}
+translate {t} into French
+rephrase {t}
+say {t} in another way
+make {t} sound better
+shorten {t}
+explain {t}
+read {t} to me
+read {t} out loud
+spell check {t}
+is {t} spelled right
+what does {t} mean
+send {t} to {p}
+print {t}
+print only {t}
+share {t}
+bookmark {t}
+comment on {t}
+hide {t}
+lock {t}
+make {t} blink

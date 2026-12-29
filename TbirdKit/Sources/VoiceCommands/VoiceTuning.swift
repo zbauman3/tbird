@@ -10,7 +10,8 @@ public struct VoiceTuning: Sendable {
     /// language model understands other words, so it sees the whole phrase and decides by itself.
     public var knowsOnlyListedWords = true
     /// Whether a phrase that uses only the wordings in the tree skips a language model. Those have one
-    /// clear meaning, and finding it takes no time.
+    /// clear meaning, and finding it takes no time. The same goes for `CommandNode.firstWords`. Training
+    /// turns this off, so that a model learns these, too.
     public var takesListedWordingsDirectly = true
     /// The only other words that such a phrase may have.
     public var plainWords = Set(Words("a an the that it this these them my me to of in and please um uh er hmm ah oh ok okay").texts)

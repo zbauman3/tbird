@@ -51,7 +51,7 @@ extension CommandTree {
     private static let clipboard = CommandNode.group("clipboard", "Clipboard", "Cut, copy, or paste", [
         .action("cut", "Cut", "Cut text to the clipboard", ["cut"], usesTarget: true) { $0.selectingTarget + [.requireSelection, .clipboard(.cut)] },
         .action("copy", "Copy", "Copy text to the clipboard", ["copy"], usesTarget: true) { $0.selectingTarget + [.requireSelection, .clipboard(.copy)] },
-        .action("copy-plain", "Copy without styles", "Copy only the text", looks.map { "copy … without … \($0)" } + ["copy … plain"], usesTarget: true, isUntrained: true) {
+        .action("copy-plain", "Copy without styles", "Copy only the text", looks.map { "copy … without … \($0)" } + ["copy … plain"], usesTarget: true) {
             $0.selectingTarget + [.requireSelection, .clipboard(.copyPlain)]
         },
         .action("paste", "Paste", "Paste from the clipboard", ["paste"]) { Array(repeating: .clipboard(.paste), count: $0.times) },
@@ -128,8 +128,7 @@ extension CommandTree {
     )
 
     private static let clear = CommandNode.change(
-        // The trained model reads the meaning, so its wording stays until there is a new one (ADR-0043).
-        "clear", "Clear styles", "Remove all formatting from text",
+        "clear", "Clear styles", "Remove all styles from text",
         (looks + looks.map { "all \($0)" }).flatMap { ["clear … \($0)", "remove … \($0)", "reset … \($0)", "no \($0)"] } + ["plain", "plain text", "unformatted", "unformat"],
         .formatText(.clear)
     )

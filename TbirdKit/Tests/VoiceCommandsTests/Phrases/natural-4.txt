@@ -1,0 +1,113 @@
+# A fourth set of loosely worded phrases, written on 2026-12-28 before the training phrases of model 6. It
+# is about text to look for, descriptions that are not commands, and copying without styles, because
+# model 4.1 was weak there. The same rules apply: never train on these.
+
+# Text to look for
+select gold statue => select.search | “gold statue”
+select small table => select.search | “small table”
+select the tall green bottle => select.search | “the tall green bottle”
+select bold new idea => select.search | “bold new idea”
+select purple curtains => select.search | “purple curtains”
+select heavy boots => select.search | “heavy boots”
+find silver spoon => select.search | “silver spoon”
+find the narrow column of smoke => select.search | “the narrow column of smoke”
+find black coffee => select.search | “black coffee”
+look for large pizza => select.search | “large pizza”
+search for white picket fence => select.search | “white picket fence”
+grab pink flamingo => select.search | “pink flamingo”
+grab the old wooden table => select.search | “the old wooden table”
+pick tiny blue shoes => select.search | “tiny blue shoes”
+choose double chocolate cake => select.search | “double chocolate cake”
+go to yellow submarine => navigate.search | “yellow submarine”
+go to the big red barn => navigate.search | “the big red barn”
+jump to orange marmalade => navigate.search | “orange marmalade”
+take me to little brown jug => navigate.search | “little brown jug”
+select link in the chain => select.search | “link in the chain”
+
+# Descriptions, which are not commands
+gold statue => none
+the small wooden table => none
+large fat man => none
+a pair of red boots => none
+heavy brown suitcase => none
+the tall lady with the green hat => none
+light rain in the evening => none
+a thin slice of lemon => none
+big yellow bus => none
+the bold young driver => none
+an old black telephone => none
+two small white dogs => none
+
+# Copying and pasting, with and without styles
+copy just the words => change.clipboard.copy-plain
+copy this as plain text => change.clipboard.copy-plain
+copy only the text of the last sentence => change.clipboard.copy-plain | sentence last
+copy it but not how it looks => change.clipboard.copy-plain
+I only want the words copied, not the bold => change.clipboard.copy-plain
+copy this paragraph for me => change.clipboard.copy | paragraph current
+duplicate this onto the clipboard => change.clipboard.copy
+put the thing I copied right in here => change.clipboard.paste
+paste it in, but as plain text => change.clipboard.plain
+copy how this looks => change.copy-style.copy
+give this the same look I copied => change.copy-style.paste
+get rid of all the styles on this => change.clear
+take every style off the last sentence => change.clear | sentence last
+
+# Other commands
+wander back four words => navigate.step.back | word 4
+where this paragraph ends => navigate.edge.end | paragraph current
+on to the sentence after this => navigate.unit | sentence next
+let me have the last paragraph selected => select.unit | paragraph last
+please get this word selected => select.unit | word current
+let me see nothing selected => select.none
+the sentence before this one can be thrown away => change.delete | sentence previous
+erase the next two words for me would you => change.delete | word next 2
+everything has to be deleted => change.delete | document
+this word wants to be bold => change.style.bold | word current
+I'd rather not have this in bold => change.style.no-bold
+could we get italics on the last sentence => change.style.italic | sentence last
+an underline would be nice here => change.style.underline
+strike that whole sentence through => change.style.strikethrough | sentence
+get the crossing out line off of this => change.style.no-strikethrough
+I'd like twenty point text => change.size.points | 20
+maroon isn't right, make it plain red => change.color.red
+turn the letters of the next word green => change.color.green | word next
+let's have a blue highlight behind this => change.highlight.blue
+the highlight can come off now => change.highlight.none
+every letter should be a capital => change.case.upper
+each word should start with a big letter => change.case.title
+this is the name of the document so make it a title => change.paragraph-style.title
+this is just regular paragraph text => change.paragraph-style.normal
+could this be moved to the middle => change.alignment.center
+straighten up both edges => change.alignment.justified
+these should each have a bullet => change.list.bulleted
+I want this counted off with numbers => change.list.numbered
+make these things I can check off => change.list.checklist
+that's finished so check it off => change.check.on
+I need one extra row underneath => change.table.row-below
+could I have a column before this one => change.table.column-left
+this row isn't needed => change.table.delete-row
+please undo what just happened => history.undo
+that's not right, put it back the way it was => history.undo
+I changed my mind, redo it => history.redo
+do the thing again that I just undid => history.redo
+
+# Not commands
+the boys were running down the street => none
+she wore a long white dress to the party => none
+I'll have the salad and a glass of water => none
+he was the first person in line => none
+we need to pick up milk on the way home => none
+my grandmother used to copy recipes by hand => none
+the title of her new book is a secret => none
+that color looks good on you => none
+could you pass me the salt => none
+he pushed the cart to the right => none
+they cleared the table after dinner => none
+how was your day => none
+what's the last thing you remember => none
+turn left at the next light => none
+I think we should paint the fence green => none
+there's a big storm coming in tonight => none
+the third paragraph made her smile => none
+oh that's lovely => none

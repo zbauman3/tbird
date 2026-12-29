@@ -222,7 +222,7 @@ public struct CommandReader: Sendable {
         // "Please select"
         let words = Words(phrase), firstWord = words.texts.first { !tuning.fillers.contains($0) }
         while !node.children.isEmpty {
-            let certain = node.children.first { child in firstWord.map(child.firstWords.contains) == true }?.id ?? textToFind(in: words, node)
+            let certain = tuning.takesListedWordingsDirectly ? node.children.first { child in firstWord.map(child.firstWords.contains) == true }?.id ?? textToFind(in: words, node) : nil
             let answer = if let certain { certain } else {
                 try await ask(node.question(path: reading.path, includingUntrained: tuning.knowsOnlyListedWords), about: phrase, &reading)
             }

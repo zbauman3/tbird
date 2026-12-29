@@ -45,10 +45,8 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
 
 Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/voice-model/README.md) trains, scores, and replaces models.
 
-- [ ] Retrain with phrases from real use. More training on made-up phrases is not worth much now (see "Better descriptions, and model 4" in [explorations.md](explorations.md))
-  - Copy without styles (`change.clipboard.copy-plain`, ADR-0043). It works in its listed wordings, such as "copy without styles", but the model is not offered it, so looser ones, such as "copy just the words", do something else. With a new model, remove `isUntrained` from the node
-  - Change the `meaning` of Clear Styles in `Change.swift` from "formatting" to "styles" with the new model
-  - Teach it that a description is not a command. Model 4.1 takes "select gold statue" for a style (italic, 42%), and "select small table" for deleting the table (89%), although nobody says "gold statue" for "make the statue gold". Train with searched text that has colors, sizes, and names of things in the editor in it, after every wording that takes searched text ("select", "find", "go to", "pick", "grab"), and with bare descriptions, such as "gold statue", that mean nothing. After "select", plain code already gets these right (`firstWords` in `CommandNode.swift`), so test the model without that
+- [ ] Publish Laya 6 with `tools/voice-model/publish.sh "Laya 6"`, and commit `release.txt`. Until then, a fresh clone gets Laya 4.1, and `release.sh` cannot publish a version. The project owner has to agree, because the model will be public
+- [ ] Retrain with phrases from real use. More training on made-up phrases is not worth much now (see "More variety, and model 6" in [explorations.md](explorations.md)). Write new phrases for comparing first, because the mistakes in the current ones are known
 
 #### 4. Speech to text
 

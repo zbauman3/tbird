@@ -14,7 +14,7 @@ tools/voice-model/build.sh
 
 The first one is only needed once and gets about 3 GB. The second one trains (about 3 hours on a 16 GB M1 Pro, so let it run overnight), converts, scores the new model next to the one in use, and puts it into `App/VoiceModels`. Then build the app. The model it replaced is kept in `work/previous`.
 
-To continue from the last model instead of starting over, run `laya/train.py` with `work/checkpoint` in place of `work/base`, a new output folder, and `--epochs 2`. Laya 4 was made this way in about 1.5 hours.
+To continue from the last model instead of starting over, run `laya/train.py` with `work/checkpoint` in place of `work/base`, a new output folder, and `--epochs 2`. Add `--held-out work/held-out.jsonl`, as in `build.sh`: the wordings in there are not learned, but decide how sure the model may be of its answers. Without them it is too sure of itself, and asks too rarely.
 
 To try a model beside the current one, give it a name: `build.sh "Laya 5"`. Both then show up in Help > Developer Tools > Voice Model, and the highest number is used unless another one was chosen. Give every model that others will use its own number, because the About window shows the name.
 
@@ -57,7 +57,7 @@ When a model gets a phrase wrong, add several *similar* phrases, not that phrase
 ### Reading the score
 
 - `commands.txt` has the listed wordings. Expect a high score.
-- `natural.txt`, `natural-2.txt`, and `natural-3.txt` have loose wordings that are never trained on. **These are the numbers to compare models by.** Decide what to train on by the mistakes in the first two. Only look at the total of the third, so that it stays a fair test. Phrases that use only listed wordings do not reach the model, as in the app. Set `MODEL_ONLY=1` to send them, too.
+- `natural.txt`, `natural-2.txt`, `natural-3.txt`, and `natural-4.txt` have loose wordings that are never trained on. **These are the numbers to compare models by.** Decide what to train on by the mistakes in the first two. They also set how sure a model may be, so only the last two are a fair test. Only look at their totals, so that they stay one. Phrases that use only listed wordings do not reach the model, as in the app. Set `MODEL_ONLY=1` to send them, too.
 - **✗ means wrong without asking.** These matter most, because the app acts on them. `·` means wrong, but the app did nothing or asked first.
 - `ASK_BELOW` in `laya/settings.py` decides when the app asks. Raise it for fewer ✗ and more questions. "Right, but asks first" counts the questions that were not needed.
 

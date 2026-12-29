@@ -18,9 +18,12 @@ tool="$(swift build --package-path "$kit" -c release --show-bin-path)/voice-mode
 "$tool" commands > work/commands.json
 python3 make_phrases.py work/commands.json work/training.txt
 "$tool" questions work/training.txt > work/questions.jsonl
+# Only to find out how sure the model may be. It never learns from these.
+cat "$phrases/natural.txt" "$phrases/natural-2.txt" > work/held-out.txt
+"$tool" questions work/held-out.txt > work/held-out.jsonl
 
 echo "2. Training"
-caffeinate -i work/train/bin/python laya/train.py work/questions.jsonl work/base work/checkpoint --epochs "${EPOCHS:-5}"
+caffeinate -i work/train/bin/python laya/train.py work/questions.jsonl work/base work/checkpoint --held-out work/held-out.jsonl --epochs "${EPOCHS:-5}"
 
 echo "3. Converting"
 work/convert/bin/python laya/convert.py work/checkpoint "work/$name.layamodel"

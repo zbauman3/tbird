@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0052: Laya 6 understands voice commands
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+**Context:** Laya 4.1 took descriptions for commands: "select small table" deleted the table, before plain code caught it. It did not know "copy without styles" in other words (ADR-0043), and still read about formatting instead of styles. Laya 5.1 understood more, but did the wrong thing without asking more often (ADR-0037).
+
+**Decision:** The app uses Laya 6. It learned from twice as many phrases, and from wordings it never learned, it knows how sure it may be. On 368 loose wordings it gets 90% right instead of 84%, with fewer needless questions, 15 instead of 32. It does the wrong thing without asking 10 times instead of 11. [explorations.md](explorations.md) has the details. No command is `isUntrained` anymore.
+
+**Consequences:** The code also works with Laya 4.1, but "copy without styles" in other words needs Laya 6. Its size and speed are the same.
+
 ## ADR-0051: Plain code finds numbers and limits in voice commands
 
 - **Date:** 2026-12-29

@@ -109,12 +109,30 @@ Each cell shows how many are right, and how many are wrong without asking first.
 | Model 3, better descriptions of the commands | 252, 4 wrong | 67, 5 wrong | 73, 6 wrong | 50, 3 wrong | 71%, 14 wrong |
 | Model 4 | 256, 1 wrong | 76, 5 wrong | 78, 6 wrong | 57, 4 wrong | 79%, 15 wrong |
 
-- **The app uses model 4.** It continued from model 3 for 2 more epochs, with 4,941 phrases instead of 3,399. That took 96 minutes on the M1 Pro.
+- **The app used model 4 from then on.** It continued from model 3 for 2 more epochs, with 4,941 phrases instead of 3,399. That took 96 minutes on the M1 Pro.
 - **Better descriptions helped without any training,** so try them first.
 - **More epochs are not the next step.** Model 4 gets about 97% of its own training questions right, but 79% of loose wordings that it never saw. It lacks variety in the phrases, not training time.
 - **In 6 of the 15 wrong answers the command is right,** and only a detail differs, such as an extra count of 1.
 - **Still weak:** redo in other words, "last couple of", strikethrough in other words, "clipboard", and ordinary sentences that are not commands.
 - **The numbers are still a little too good,** because Claude wrote all the phrases. Real ones have to come from the person who uses it.
+
+### More variety, and model 6
+
+- **Date:** 2026-12-29
+
+Right, and wrong without asking first. Both models had the same plain code around them. `natural-4.txt` is new. Everything asks below 0.8.
+
+| | `commands.txt` (339) | `natural.txt` (96) | `natural-2.txt` (91) | `natural-3.txt` (81) | `natural-4.txt` (100) | All natural (368) |
+|---|---|---|---|---|---|---|
+| Model 4.1 | 330, 3 wrong | 80, 2 wrong | 83, 3 wrong | 60, 2 wrong | 86, 4 wrong | 84%, 11 wrong, 32 needless questions |
+| Model 6 | 334, 2 wrong | 88, 0 wrong | 85, 4 wrong | 67, 5 wrong | 93, 1 wrong | 90%, 10 wrong, 15 needless questions |
+
+- **The app uses model 6** (ADR-0052). It continued from model 5.1 for 2 more epochs, with 10,108 phrases instead of about 5,000. That took 147 minutes on the M1 Pro, with other work going on.
+- **Variety helped, as model 4 suggested.** New are descriptions that are no commands ("gold statue"), words to look for that also mean something to an editor ("small table"), and many more sentences that are not commands.
+- **It learned what it was meant to.** Without the shortcuts of plain code, it got 13 of 13 such phrases right, and model 4.1 got 8.
+- **Being less sure of itself helped, too.** Training now doubts its answers a little (`--smoothing`), and sets how sure it is with wordings that it never learned (`--held-out`). Model 5.1 had more right than 4.1, but was too sure when it was wrong.
+- **Asking below 0.9 instead** would save 2 wrong answers, and cost 8 needless questions.
+- **Plain code did as much as the training.** On the same evening, rules for numbers, negations, and so on took model 4.1 from 291 to 309 right, and from 21 to 11 wrong (ADR-0051). About 3 of these come from correcting what the test phrases expected. The mistakes in all four sets were seen while writing them, so the next comparison needs new phrases.
 
 ## Apple's speech recognizers
 
