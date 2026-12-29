@@ -45,7 +45,6 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
 
 Laya runs inside the app with Core ML (ADR-0019). [tools/voice-model](../tools/voice-model/README.md) trains, scores, and replaces models.
 
-- [ ] Publish Laya 6 with `tools/voice-model/publish.sh "Laya 6"`, and commit `release.txt`. Until then, a fresh clone gets Laya 4.1, and `release.sh` cannot publish a version. The project owner has to agree, because the model will be public
 - [ ] Retrain with phrases from real use. More training on made-up phrases is not worth much now (see "More variety, and model 6" in [explorations.md](explorations.md)). Write new phrases for comparing first, because the mistakes in the current ones are known
 
 #### 4. Speech to text

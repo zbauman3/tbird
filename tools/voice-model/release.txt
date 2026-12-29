@@ -1,3 +1,3 @@
-voice-model-laya-4.1
-a302dfa6aead288e635a34f020fdbadeca6e5057396e8d164acd952db5c5b98c
-Laya 4.1
+voice-model-laya-6
+c30e1b5326f2be57c9bf90d976c6a2c2c7c2c079045e47e4b3da42450d7ed20d
+Laya 6
