@@ -11,6 +11,14 @@ public struct HelpArticle: Identifiable, Sendable {
     public let id: String
     public let title: String
     public let document: RichDocument
+    /// The file as it was written.
+    let markdown: String
+
+    /// The first paragraph below the title, which says what the article is about.
+    var opening: String {
+        for case .paragraph(let paragraph) in document.blocks.dropFirst() where !paragraph.text.isEmpty { return paragraph.text }
+        return ""
+    }
 
     // What to do, what to say, and what else to know.
     public static let voiceCommands = HelpArticle("voice-commands", columnWidths: [0.2, 0.36, 0.44])
@@ -34,6 +42,7 @@ public struct HelpArticle: Identifiable, Sendable {
             blocks[0] = .paragraph(title)
         }
         self.id = id
+        self.markdown = markdown
         title = if case .paragraph(let first) = blocks.first { first.text } else { id }
         document = RichDocument(blocks.map { block in
             guard case .table(let table) = block, table.columnCount == columnWidths.count else { return block }

@@ -1,10 +1,12 @@
 import DocumentTools
 import Foundation
+import HelpCenter
 import MCPServer
 
 /// The part of tbird that AI apps start themselves. It speaks MCP with them, and passes each tool call
 /// on to the running app. Both are the same program in the same sandbox, so nothing else can get at
-/// the socket between them, and no port or password is needed.
+/// the socket between them, and no port or password is needed. It answers questions about help itself, so that
+/// they work without the app.
 @MainActor
 enum AssistantHelper {
     static let argument = "--assistant-tools"
@@ -14,8 +16,10 @@ enum AssistantHelper {
         let format = Formats.assistant.title, socket = socket
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let server = MCPServer(
-            name: "tbird", version: version, instructions: DocumentTools.instructions(format: format), tools: DocumentTools.tools(format: format)
+            name: "tbird", version: version, instructions: DocumentTools.instructions(format: format) + " " + HelpTools.instructions,
+            tools: DocumentTools.tools(format: format) + HelpTools.tools
         ) { call in
+            if let answer = HelpTools.call(call) { return answer }
             do {
                 return try ToolRelay.send(call, to: socket)
             } catch POSIXError.ENOENT, POSIXError.ECONNREFUSED {

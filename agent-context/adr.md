@@ -17,6 +17,19 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0056: AI apps can read the help articles
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+**Context:** Someone who uses an AI app with tbird also asks it how tbird works. It had nothing to look that up in, so it could only guess.
+
+**Decision:** Two more tools of the MCP server (ADR-0029): `list_help_articles` gives the ID, title, and first paragraph of each article, and `read_help_article` gives one as Markdown. The instructions of the server tell the model to look there before it answers. `HelpTools` in `HelpCenter` has both, and uses `HelpArticle.all`, so a new article is there without any other change.
+
+**Without the app:** The helper process answers these calls itself. The articles are part of the program and hold nothing private. So they work while tbird is closed, and while AI apps may not use documents.
+
+**Consequences:** The first paragraph of an article should say what it is about, because a model chooses by it.
+
 ## ADR-0055: Spoken words look as it was set when they were said
 
 - **Date:** 2026-12-29

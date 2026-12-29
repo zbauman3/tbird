@@ -1,5 +1,6 @@
 import AppKit
 import EditorCore
+import MCPServer
 import Testing
 @testable import EditorUI
 @testable import HelpCenter
@@ -67,4 +68,24 @@ import Testing
     // Clicking below the list chooses nothing. The article stays.
     controller.model.chosen = nil
     #expect(controller.reader?.session.document == articles[1].document)
+}
+
+/// A model picks an article by what the list says, and then asks for it by its ID.
+@Test func aiAppsCanFindAndReadEveryArticle() throws {
+    let list = try #require(HelpTools.call(ToolCall("list_help_articles")))
+    #expect(!list.isError)
+    for article in HelpArticle.all {
+        #expect(!article.opening.isEmpty && list.texts[0].contains("\(article.id): \(article.title)\n\(article.opening)"))
+        let answer = try #require(HelpTools.call(ToolCall("read_help_article", ["article": .string(article.id)])))
+        #expect(!answer.isError && answer.texts == [article.markdown] && article.markdown.hasPrefix("# \(article.title)"))
+    }
+}
+
+@Test func aiAppsHearWhichArticlesThereAre() throws {
+    for arguments in [[:], ["article": "nothing"], ["article": 3]] as [[String: JSON]] {
+        let answer = try #require(HelpTools.call(ToolCall("read_help_article", arguments)))
+        #expect(answer.isError && HelpArticle.all.allSatisfy { answer.texts[0].contains($0.id) })
+    }
+    #expect(HelpTools.call(ToolCall("read_document")) == nil, "Others answer that")
+    #expect(HelpTools.tools.allSatisfy { $0.isReadOnly && ($0.name == "read_help_article" || HelpTools.call(ToolCall($0.name)) != nil) })
 }
