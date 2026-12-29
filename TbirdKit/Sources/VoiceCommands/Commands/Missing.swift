@@ -69,6 +69,15 @@ extension MissingCommand {
             message: "I can’t move text. Say “cut”, go to the new place, and say “paste”.",
             includesListed: true
         ),
+        MissingCommand(
+            id: "paste-elsewhere",
+            phrases: ["at the end", "at the start", "at the beginning", "at the top", "at the bottom", "after the", "before the", "above the", "below the"].map {
+                "paste … \($0)"
+            },
+            mistakenFor: ["change.clipboard"],
+            message: "I can only paste at the cursor. Go to the place first, and then say “paste”.",
+            includesListed: true
+        ),
         // Not commands, but models hear one in them.
         MissingCommand(
             id: "not",

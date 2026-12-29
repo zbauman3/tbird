@@ -59,7 +59,7 @@ public struct CommandTree: Sendable {
                 var next = index
                 while next < texts.count, ["and", "then", "also"].contains(texts[next]) { next += 1 }
                 if isJoint || hasComma, next < texts.count,
-                   texts[index..<next].contains("then") || startsCommand(Array(texts[next...])) {
+                   texts[index..<next].contains("then") || startsCommand(Array(texts[next...])) && !(Self.names.contains(texts[next]) && endsInFreeText(texts[start..<index])) {
                     parts.append(part(to: index))
                     start = next
                     index = next
@@ -72,6 +72,19 @@ public struct CommandTree: Sendable {
             if start < end { parts.append(part(to: end)) }
             return parts
         }
+    }
+
+    /// Openings that nobody uses for something to do, unlike "center". In "select black and white", they go on with the words
+    /// to look for.
+    private static let names = Set(NamedColor.text.map { $0.name.lowercased() } + Words("""
+        title subtitle heading header body text list bullet bullets top bottom end start beginning left right up down back
+        """).texts)
+
+    /// Whether the last words of a command can be anything, as after "select" or "replace banana with".
+    private func endsInFreeText(_ words: ArraySlice<String>) -> Bool {
+        guard let verb = words.firstIndex(where: { ["select", "find", "replace", "swap"].contains($0) }) else { return false }
+        let rest = words[(verb + 1)...]
+        return ["replace", "swap"].contains(words[verb]) ? rest.contains("with") : !rest.isEmpty && TargetQuestions.vocabulary.isDisjoint(with: rest)
     }
 
     private func startsCommand(_ words: [String]) -> Bool {

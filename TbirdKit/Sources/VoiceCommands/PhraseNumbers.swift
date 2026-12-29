@@ -108,7 +108,11 @@ struct PhraseNumbers {
             return !isAllOfIt
         }
         if hasOtherUnit { return true }
-        return unitIndex >= 3 && isPlace(texts[unitIndex - 1]) && ["and", "or"].contains(texts[unitIndex - 2]) && isPlace(texts[unitIndex - 3])
+        // "The first and last word", "this and the next word", or "this sentence and the next one".
+        return texts.indices.contains { index in
+            guard ["and", "or"].contains(texts[index]), let next = texts[(index + 1)...].first(where: { $0 != "the" }) else { return false }
+            return isPlace(next) && texts[..<index].contains { isPlace($0) || ["this", "that", "current"].contains($0) }
+        }
     }
 
     /// Whether a place such as "third" belongs to something that cannot be counted, as in "the third row".
