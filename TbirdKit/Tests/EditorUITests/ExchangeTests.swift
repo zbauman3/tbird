@@ -54,6 +54,17 @@ private func sample() -> RichDocument {
     #expect(paragraphs[1].runs.map(\.format.bold) == [true])
 }
 
+/// Markers are typed text in these files, and macOS takes them out again.
+@MainActor
+@Test(arguments: [ListKind.bulleted, .numbered, .checklist])
+func tabsInListItemsAreNotMarkers(kind: ListKind) throws {
+    let format = ParagraphFormat(list: ListItem(kind)), texts = ["Name:\tJohn", "\tMilk", "a\tb\tc"]
+    let data = try #require(RichTextFile.data(for: RichDocument(texts.map { .paragraph(Paragraph($0, format: format)) })))
+    let paragraphs = try #require(try RichTextFile.converter.read?(data)).document.paragraphs.map(\.paragraph)
+    #expect(paragraphs.map(\.text) == texts)
+    #expect(paragraphs.map(\.format.list?.kind) == [kind, kind, kind])
+}
+
 @MainActor
 @Test func copyingAndPastingRichText() throws {
     let session = EditorSession(document: sample())

@@ -143,7 +143,7 @@ public enum RichTextFile {
         }
         let line = style.lineHeightMultiple == 0 ? 1 : style.lineHeightMultiple
         format.lineSpacing = abs(line - ParagraphFormat.defaultLineSpacing) < 0.01 ? nil : min(max(line, 0.5), 10)
-        var content = text
+        // When it reads the file, the system takes the marker out of the text.
         if let list = style.textLists.last {
             let kind: ListKind = switch list.markerFormat {
             case .box, .check: .checklist
@@ -152,19 +152,15 @@ public enum RichTextFile {
             }
             format.list = ListItem(kind, isChecked: list.markerFormat == .check)
             format.indent = min(style.textLists.count - 1, ParagraphFormat.maximumIndent)
-            if let marker = text.string.range(of: "^\\t?[^\\t]{1,12}\\t", options: .regularExpression) {
-                let end = NSRange(marker, in: text.string).upperBound
-                content = text.attributedSubstring(from: NSRange(location: end, length: text.length - end))
-            }
         }
         let usual = isInTable ? (before: 0, after: 0) : format.list == nil ? NamedStyle.normal.spacing : (before: 0, after: 2)
         format.spaceBefore = style.paragraphSpacingBefore == usual.before ? nil : style.paragraphSpacingBefore
         format.spaceAfter = style.paragraphSpacing == usual.after ? nil : style.paragraphSpacing
 
         var runs: [Run] = []
-        content.enumerateAttributes(in: innerRange(of: content.string as NSString)) { attributes, range, _ in
+        text.enumerateAttributes(in: innerRange(of: text.string as NSString)) { attributes, range, _ in
             if attributes[.attachment] != nil { return leftOut.add("Images") }
-            let part = (content.string as NSString).substring(with: range)
+            let part = (text.string as NSString).substring(with: range)
             runs.append(Run(part, textFormat(attributes, isChecked: format.list?.isChecked == true)))
         }
         return runs.lines.enumerated().map { Paragraph($1, format: $0 == 0 ? format : format.forLaterLines) }
