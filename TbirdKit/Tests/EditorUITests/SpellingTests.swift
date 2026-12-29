@@ -61,6 +61,22 @@ struct SpellingTests {
         try await expectMarks(["xanythingnobody", "lookng"])
     }
 
+    /// The system takes a single word for one of another language, such as "myy" for Finnish.
+    @Test(arguments: ["teh", "myy", "supermicro"]) func wordsAreCheckedInTheLanguageOfTheText(word: String) throws {
+        session.perform(.insertText("This is \(word) first test of the new system"))
+        let place = NSRange(location: 8, length: word.count), kinds = NSTextCheckingResult.CheckingType.spelling.rawValue
+        view.handleTextCheckingResults(
+            [.spellCheckingResult(range: place)], forRange: place, types: kinds, orthography: .defaultOrthography(forLanguage: "en"), wordCount: 1)
+        view.setSpellingState(NSAttributedString.SpellingState.spelling.rawValue, range: place)
+        // The system clears what it is about to check, which can be a part of the word.
+        view.setSpellingState(0, range: NSRange(location: 0, length: place.location + 2))
+        #expect(marked == [word])
+        // These results are too late.
+        view.handleTextCheckingResults(
+            [.spellCheckingResult(range: NSRange(location: 0, length: 4))], forRange: place, types: kinds, orthography: .defaultOrthography(forLanguage: "en"), wordCount: 1)
+        #expect(marked == [word])
+    }
+
     /// Checking takes a moment, and dictation moves the text meanwhile. Marks once ended up on other words.
     @Test(arguments: [0, 20, 60, 215]) func marksStayOnTheirWordsWhileDictating(pause: Int) async throws {
         for phrase in ["My first test with the new system", "\n\n", "For three decades, supermicro rose side by side", "\n\n", "It started supermicro that year in a garage"] {

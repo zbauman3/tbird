@@ -77,19 +77,17 @@ extension EditorTextView {
         }
     }
 
-    /// Whether a mistake that the system found is still there. The text can change before its results arrive.
-    private func isMistake(_ range: NSRange) -> Bool {
+    /// The whole words that are wrong in a range. For a word alone, the system guesses the language, and in some of
+    /// them even "teh" is right. So this looks at whole paragraphs.
+    private func mistakes(in range: NSRange) -> Set<NSRange> {
         let text = string as NSString
-        guard range.length > 0, NSMaxRange(range) <= text.length else { return false }
-        func isLetter(_ position: Int) -> Bool {
-            guard position >= 0, position < text.length else { return false }
-            return text.substring(with: text.rangeOfComposedCharacterSequence(at: position)).first?.isLetter == true
-        }
-        let cutsWord = isLetter(range.location - 1) && isLetter(range.location) || isLetter(NSMaxRange(range) - 1) && isLetter(NSMaxRange(range))
-        guard !cutsWord else { return false }
-        let found = NSSpellChecker.shared.checkSpelling(
-            of: text.substring(with: range), startingAt: 0, language: nil, wrap: false, inSpellDocumentWithTag: spellCheckerDocumentTag, wordCount: nil)
-        return found.location == 0
+        guard range.length > 0, NSMaxRange(range) <= text.length else { return [] }
+        let paragraphs = text.paragraphRange(for: range)
+        let results = NSSpellChecker.shared.check(
+            text.substring(with: paragraphs), range: NSRange(location: range.location - paragraphs.location, length: range.length),
+            types: NSTextCheckingResult.CheckingType.spelling.rawValue, options: nil, inSpellDocumentWithTag: spellCheckerDocumentTag,
+            orthography: nil, wordCount: nil)
+        return Set(results.map { NSRange(location: $0.range.location + paragraphs.location, length: $0.range.length) })
     }
 
     /// The system checks only the changed letters, so it may clear a part of a marked word. Then the
@@ -109,7 +107,7 @@ extension EditorTextView {
             let end = NSMaxRange(range)
             if range.length > 0, end < all.length,
                layoutManager?.temporaryAttribute(.spellingState, atCharacterIndex: end, longestEffectiveRange: &mark, in: all) as? Int ?? 0 != 0,
-               mark.location < end, isMistake(mark) {
+               mark.location < end, mistakes(in: mark).contains(mark) {
                 range.length = max(mark.location - range.location, 0)
             }
         }
@@ -156,7 +154,10 @@ extension EditorTextView {
         options: [NSSpellChecker.OptionKey: Any] = [:], orthography: NSOrthography, wordCount: Int
     ) {
         if isSubstituting { return substitute(results) }
-        guard composition?.isSpeech != true, results.allSatisfy({ $0.resultType != .spelling || isMistake($0.range) }) else {
+        // The text can change before the results arrive.
+        let words = results.filter { $0.resultType == .spelling }.map(\.range)
+        let stillWrong = words.isEmpty ? [] : mistakes(in: words.dropFirst().reduce(words[0]) { $0.union($1) })
+        guard composition?.isSpeech != true, stillWrong.isSuperset(of: words) else {
             let all = NSRange(location: 0, length: (string as NSString).length)
             return recheckSpelling(around: [NSIntersectionRange(range, all)])
         }
