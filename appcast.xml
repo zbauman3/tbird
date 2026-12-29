@@ -3,22 +3,23 @@
     <channel>
         <title>tbird</title>
         <item>
-            <title>0.3.0</title>
-            <pubDate>Tue, 29 Dec 2026 09:20:16 -0600</pubDate>
+            <title>0.4.0</title>
+            <pubDate>Tue, 29 Dec 2026 11:08:23 -0600</pubDate>
             <link>https://github.com/zbauman3/tbird</link>
-            <sparkle:version>0.3.0</sparkle:version>
-            <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+            <sparkle:version>0.4.0</sparkle:version>
+            <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.3</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[**Dictation only writes the punctuation you say.** Say "comma", "period", or "question mark". It no longer adds any by itself.
+            <description sparkle:format="markdown"><![CDATA[**Shortcut mode: one key does a whole job.** Choose your keys in tbird > Settings…, and then click the keyboard button at the top. Press B for bold, for example. Help > tbird Help has an article about it.
 
-- Voice commands understand more ways to say things, and ask "yes or no" less often.
-- You can say which one you mean, such as "delete the third word", or "delete the rest of the paragraph".
-- "Don't delete that" does nothing now. If one part of a command cannot work, none of it runs.
-- Zoom is in the bar at the top.
-- Help > tbird Help lists what you can say.
-- Fixes for two crashes, spelling marks, and pasted lists.
+- tbird has a Settings window now.
+- If you turn on bold while you dictate, only the words you say from then on turn bold.
+- AI apps such as Claude can read tbird's help, so you can ask them how something works.
+- Tables no longer miss some of their borders.
 ]]></description>
-            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.3.0/tbird-0.3.0.dmg" length="789297690" type="application/octet-stream" sparkle:edSignature="qehnuY+R5kBqMarBlBTWme62NwJGlCCPfBbEKdTgDKuWS/XCMyGxmUUNXZSanKh/87Ce6ySThoZYfnvb+ne7CA=="/>
+            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.4.0/tbird-0.4.0.dmg" length="789443574" type="application/octet-stream" sparkle:edSignature="TMRQqdjhJPZi8DVQWCGAo7j8jioJkn9MSXr5jR+2X68dtjoZwJopqDKtzr04qUTafSBtOslTuc07KD03uk96AQ=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.4.0/tbird0.4.0-0.3.0.delta" sparkle:deltaFrom="0.3.0" length="532318" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976512" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="gkt0vfz3upF/LTibTwwYBl6AqS3X+jemoCGJhjg6BfsgfZtsZQRgcEAHIBCsnK2MIyooAyVJJ9GNrcFWWXwQCw=="/>
+            </sparkle:deltas>
         </item>
     </channel>
 </rss>
