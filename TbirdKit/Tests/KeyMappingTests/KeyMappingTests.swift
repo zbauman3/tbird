@@ -29,18 +29,17 @@ private func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.Modifi
     #expect(!KeyCombination("a", command).writes && !KeyCombination("a", .control).writes)
 }
 
-@MainActor
-final class KeyMapTests {
-    private let name = "KeyMapTests-\(UUID())"
+/// One at a time, because they share a place to save.
+@MainActor @Suite(.serialized)
+struct KeyMapTests {
     private let store: UserDefaults
     private let map: KeyMap
 
     init() throws {
-        store = try #require(UserDefaults(suiteName: name))
+        store = try #require(UserDefaults(suiteName: "KeyMapTests"))
+        store.removePersistentDomain(forName: "KeyMapTests")
         map = KeyMap(store: store)
     }
-
-    deinit { UserDefaults.standard.removePersistentDomain(forName: name) }
 
     private func add(_ press: KeyCombination, _ action: String) {
         let id = map.add()
