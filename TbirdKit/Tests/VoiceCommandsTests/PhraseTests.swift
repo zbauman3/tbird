@@ -102,6 +102,22 @@ func selectingNamedTextNeedsNoModel(text: String) async throws {
     #expect(others.first?.path.first == "change")
 }
 
+/// People say why they want something, and then what.
+@Test(arguments: [
+    ("I'm not happy with this paragraph, remove it", ["change.delete | paragraph current"]),
+    ("not happy with it, remove it", ["change.delete"]), ("not happy with this, remove", ["change.delete"]),
+    // Said outright, or with more to it.
+    ("delete it, and delete it", ["change.delete", "change.delete"]),
+    ("I'm not happy with this paragraph, delete the next word", ["change.delete | paragraph current", "change.delete | word next"]),
+])
+func reasonsAreNotCommands(phrase: String, codes: [String]) async throws {
+    let isAboutParagraph = phrase.contains("paragraph")
+    let model = Stubborn(answers: ["command": "change", "command.change": "delete", "target.unit": isAboutParagraph ? "paragraph" : "", "target.position": "current"])
+    var tuning = VoiceTuning()
+    tuning.knowsOnlyListedWords = false
+    #expect(try await CommandReader(model: model, tuning: tuning).read(phrase).map(\.code) == codes)
+}
+
 /// Models only know what exists, so they take a request for something else for the closest command.
 @Test(arguments: [
     ("make that 3 points bigger", "size", "points", "refused missing.size-step"),

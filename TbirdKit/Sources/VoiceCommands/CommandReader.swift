@@ -14,7 +14,7 @@ public struct CommandTree: Sendable {
     init(_ branches: [CommandNode], missing: [MissingCommand] = []) {
         self.missing = missing
         root = .group("command", "Command", "Something a text editor can do", branches)
-        openings = Set(root.allPhrases).map(WordPattern.prepared).filter { $0.words.first.map { !TargetQuestions.vocabulary.contains($0) } ?? false }
+        openings = Set(root.allPhrases).map(WordPattern.prepared).filter { $0.words.first.map { !TargetQuestions.names.contains($0) } ?? false }
     }
 
     /// Every question the tree can ask, for training and testing models.
@@ -58,7 +58,7 @@ public struct CommandTree: Sendable {
                 let hasComma = words.original[words.words[index - 1].range.upperBound..<words.words[index].range.lowerBound].contains(",")
                 var next = index
                 while next < texts.count, ["and", "then", "also"].contains(texts[next]) { next += 1 }
-                if isJoint || hasComma, next < texts.count,
+                if isJoint || hasComma && !(next == index && isReason(texts[start..<index], for: texts[next...])), next < texts.count,
                    texts[index..<next].contains("then") || startsCommand(Array(texts[next...])) && !(Self.names.contains(texts[next]) && endsInFreeText(texts[start..<index])) {
                     parts.append(part(to: index))
                     start = next
@@ -72,6 +72,12 @@ public struct CommandTree: Sendable {
             if start < end { parts.append(part(to: end)) }
             return parts
         }
+    }
+
+    /// Whether the first words only say what the others are about, as in "the last word is wrong, delete it".
+    private func isReason(_ words: ArraySlice<String>, for command: ArraySlice<String>) -> Bool {
+        let polite = Self.interjections.union(["can", "could", "would", "you", "just"])
+        return !Set(command).isDisjoint(with: ["it", "that", "them"]) && !startsCommand(Array(words.drop(while: polite.contains)))
     }
 
     /// Openings that nobody uses for something to do, unlike "center". In "select black and white", they go on with the words
@@ -186,6 +192,8 @@ public struct CommandReader: Sendable {
             let listed = try await listedReading(of: part)
             let reading = if let listed { listed } else { try await readOne(part) }
             let missing = tree.missing.first { $0.explains(reading) }
+            // In "I’m not happy with this paragraph, remove it", the first part only says why, and what "it" is.
+            if missing == nil, let reason = result.last, !reason.isListed, reading.isListed, reason.path == reading.path, reading.details == Details() { continue }
             result.append(missing.map { Reading(missing: $0, phrase: part) } ?? reading)
         }
         return result

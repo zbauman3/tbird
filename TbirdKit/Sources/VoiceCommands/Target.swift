@@ -151,4 +151,6 @@ public enum TargetQuestions {
 
     public static let all = [unit, position, container]
     static let vocabulary = Set(all.flatMap(\.choices).flatMap(\.phrases).flatMap { WordPattern($0).words })
+    /// Those that never start a command, unlike the verbs of "select all" and "delete all".
+    static let names = vocabulary.subtracting(["select", "delete"])
 }

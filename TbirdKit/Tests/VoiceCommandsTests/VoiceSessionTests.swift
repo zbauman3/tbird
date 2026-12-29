@@ -239,6 +239,15 @@ private struct BrokenModel: DecisionModel {
         #expect(editor.document.text == "One two. Three four five.")
     }
 
+    @Test(arguments: ["delete everything", "select all and delete", "select everything, then delete it"])
+    func deletingEverythingIsConfirmed(phrase: String) async {
+        let before = editor.document.text
+        await say(phrase)
+        #expect(voice.feedback?.kind == .question && editor.document.text == before)
+        await say("yes")
+        #expect(editor.document.text.isEmpty)
+    }
+
     @Test func asksBeforeDeletingEverything() async {
         await say("delete everything")
         #expect(voice.feedback?.kind == .question)

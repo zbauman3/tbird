@@ -39,7 +39,7 @@ The first version is built. It covers Navigate, Select, Change, and History, as 
   - A phrase that fits a format runs right away. For any other phrase, the model only suggests the closest command, and the app asks "Did you mean…?". If nothing is close, it does nothing and says so
   - The cost: people have to learn the formats, a misheard word can break a match, and the app asks more often. In the tests of 2026-12-24, 46 of the 62 loose phrases that the model got right ran without asking
   - Base the formats on phrases from real use
-- [ ] Split commands better. "Paste just the words, no styling" is read as two commands. "I'm not happy with this paragraph, remove it" deletes twice, but asks first
+- [ ] Split commands better. "Paste just the words, no styling" is read as two commands
 
 #### 3. Running the model
 

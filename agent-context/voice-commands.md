@@ -162,4 +162,4 @@ Matched by plain code, so they work every time.
 
 In dictation mode, only the phrases in [While dictating](#while-dictating) and marks are special. Everything else is written.
 
-One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs. An interjection is not a part: "whoops, undo" is one command.
+One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs. An interjection is not a part: "whoops, undo" is one command. Neither is a reason: "the last word is wrong, delete it" deletes the last word, once. After words to look for, a color or another name goes on with them: "select black and white".

@@ -428,7 +428,9 @@ public final class VoiceSession {
             // Doing half of what was asked would be confusing, and so is asking about what cannot work.
             return Feedback(kind: .notUnderstood, message: "I didn’t understand that. Say “what can I say?” for ideas.")
         }
-        if isUnsure || readings.contains(where: \.deletesDocument) {
+        // "Delete everything", or "select all and delete"
+        let deletesDocument = readings.contains(where: \.deletesDocument) || zip(readings, readings.dropFirst()).contains { $0.selectsDocument && $1.deletesSelection }
+        if isUnsure || deletesDocument {
             pending = OpenQuestion(phrase: phrase, readings: readings, startsDictation: startsDictation)
             return Feedback(kind: .question, message: readings.map(\.summary).joined(separator: ", then ") + "? Say yes or no.")
         }
@@ -551,6 +553,8 @@ extension VoiceStep {
 extension Reading {
     /// Always worth asking about, however sure the model is.
     var deletesDocument: Bool { path == ["change", "delete"] && details.target?.unit == .document }
+    var selectsDocument: Bool { path == ["select", "unit"] && details.target?.unit == .document }
+    var deletesSelection: Bool { path == ["change", "delete"] && details.target == nil }
 }
 
 extension TextFormat {
