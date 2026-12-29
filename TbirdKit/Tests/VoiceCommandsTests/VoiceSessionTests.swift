@@ -428,7 +428,7 @@ private struct BrokenModel: DecisionModel {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
         var shown: [String?] = []
-        voice.showUnfinishedText = { text, _ in shown.append(text) }
+        voice.showUnfinishedText = { words, _ in shown.append(words.isEmpty ? nil : words.map(\.text).joined()) }
         voice.startListening()
         for words in ["six", "six seven"] { send?.yield(.unfinished(words)) }
         send?.yield(.phrase("Six seven."))
@@ -449,8 +449,8 @@ private struct BrokenModel: DecisionModel {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
         var shown = ""
-        voice.showUnfinishedText = { [editor] text, replaced in
-            shown = text.map { String(editor.document.text.dropLast(replaced)) + $0 } ?? editor.document.text
+        voice.showUnfinishedText = { [editor] words, replaced in
+            shown = String(editor.document.text.dropLast(replaced)) + words.map(\.text).joined()
         }
         voice.startListening()
         for words in ["six seven", "comma", "eight nine", "question mark", "new line", "ten"] {
@@ -560,7 +560,7 @@ private struct BrokenModel: DecisionModel {
         var send: AsyncThrowingStream<SpokenWords, any Error>.Continuation?
         let voice = VoiceSession(editor: editor) { AsyncThrowingStream { send = $0 } }
         var shown: [String] = []
-        voice.showUnfinishedText = { text, _ in if let text { shown.append(text) } }
+        voice.showUnfinishedText = { words, _ in if !words.isEmpty { shown.append(words.map(\.text).joined()) } }
         voice.mode = mode
         voice.pause()
         #expect(!voice.isPaused, "It is not listening yet")
@@ -720,7 +720,7 @@ private struct BrokenModel: DecisionModel {
     let editor = EditorSession(undoManager: UndoManager())
     #expect(editor.undoManager.groupsByEvent)
     let writer = DictationWriter(editor: editor)
-    for phrase in ["we ate period", "\n\n", "then we left"] { writer.write(MarkList.standard.text(from: phrase)) }
+    for phrase in ["we ate period", "\n\n", "then we left"] { writer.write(Dictation(phrase, marks: .standard)) }
     #expect(editor.document.text == "We ate.\n\nThen we left")
     editor.perform(.undo)
     #expect(editor.document.text == "We ate.\n\n", "Only the last phrase")

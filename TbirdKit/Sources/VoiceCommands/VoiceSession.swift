@@ -97,7 +97,8 @@ public final class VoiceSession {
             if oldValue == .dictation { keepUnfinishedWords() }
             // The text was selected to change it, not to replace it.
             if mode == .dictation, let lastChange, lastChange.moment == editor.moment { goOn(after: lastChange) }
-            show(unfinished: "")
+            startFollowingLooks()
+            show(unfinished: SaidWords(text: ""))
             recognitionChanged(recognition, isRunningControl)
         }
     }
@@ -119,7 +120,8 @@ public final class VoiceSession {
     /// The last thing heard.
     public private(set) var lastPhrase: String?
     /// What is being said right now. It can still change.
-    public private(set) var unfinishedWords: String?
+    public var unfinishedWords: String? { unfinished?.text }
+    private var unfinished: SaidWords?
 
     @ObservationIgnored public var reader: CommandReader
     /// Provides the reader to use, if it can change or takes time to load. Called when listening
@@ -130,9 +132,9 @@ public final class VoiceSession {
     /// Moves the cursor up or down by a line, as the arrow keys do. Returns whether it moved.
     @ObservationIgnored public var moveLine: (Direction) -> Bool = { _ in false }
 
-    /// Shows words at the cursor that are not in the document yet, or takes them away with `nil`. `replaced` is how many
+    /// Shows words at the cursor that are not in the document yet, or takes them away if there are none. `replaced` is how many
     /// characters before the cursor they are going to replace, such as the space before a comma.
-    @ObservationIgnored public var showUnfinishedText: (_ text: String?, _ replaced: Int) -> Void = { _, _ in }
+    @ObservationIgnored public var showUnfinishedText: (_ words: [Run], _ replaced: Int) -> Void = { _, _ in }
     /// Called when `recognition` may have changed, and with whether a phrase asked for it.
     @ObservationIgnored public var recognitionChanged: (_ recognition: VoiceMode, _ isSpoken: Bool) -> Void = { _, _ in }
 
@@ -153,6 +155,11 @@ public final class VoiceSession {
     /// Unfinished words that were written when voice was paused. Their phrase can still arrive.
     @ObservationIgnored private var keptWords: [String] = []
     @ObservationIgnored private var isRunningControl = false
+    /// How text at the cursor was going to look earlier, for words that arrive later than they were said.
+    @ObservationIgnored private var looks = TypingLooks()
+    /// The cursor, and the look of text typed there, as of the last event. Only while dictating.
+    @ObservationIgnored private var typing: (cursor: Range<Int>, look: TextFormat)?
+    @ObservationIgnored private var isWriting = false
     /// What commands changed last, such as making the selection bold.
     private struct Change {
         /// Any other moment means that something else happened since.
@@ -172,6 +179,7 @@ public final class VoiceSession {
         self.reader = reader
         self.source = source
         self.microphone = microphone
+        editor.observe { [weak self] _ in self?.followLook() }
     }
 
     // MARK: Listening
@@ -185,6 +193,7 @@ public final class VoiceSession {
         isPaused = false
         hasFailed = false
         feedback = nil
+        startFollowingLooks()
         let phrases = Self.merged([(source(), false)] + (isMicrophoneOn ? [microphone?()].compactMap { $0 }.map { ($0, true) } : []))
         report(.startedListening(withMicrophone: isMicrophoneOn))
         if prepareReader != nil { Task { [weak self] in await self?.getReady() } }
@@ -194,8 +203,8 @@ public final class VoiceSession {
                     guard let self, !Task.isCancelled else { return }
                     if isSpoken, !self.isPaused { self.heardSpeech() }
                     switch words {
-                    case .unfinished(let words): self.show(unfinished: self.withoutKeptWords(words) ?? "")
-                    case .phrase(let phrase): await self.receive(phrase, isSpoken: isSpoken)
+                    case .unfinished(let text, let starts): self.show(unfinished: self.withoutKeptWords(SaidWords(text: text, starts: starts)) ?? SaidWords(text: ""))
+                    case .phrase(let text, let starts): await self.receive(text, starts: starts, isSpoken: isSpoken)
                     }
                 }
                 if !Task.isCancelled { self?.finishListening() }
@@ -249,7 +258,7 @@ public final class VoiceSession {
             keptWords += Words(unfinishedWords ?? "").texts
             keepUnfinishedWords()
         }
-        show(unfinished: "")
+        show(unfinished: SaidWords(text: ""))
         lastPhrase = nil
         isPaused = true
         feedback = Feedback(kind: .info, message: "Say “resume listening” to go on.")
@@ -264,7 +273,7 @@ public final class VoiceSession {
     /// Puts `unfinishedText` into the document, unless nothing may change anymore because it is closing.
     public func stopListening(isClosing: Bool = false) {
         listening?.cancel()
-        if isClosing { show(unfinished: "") }
+        if isClosing { show(unfinished: SaidWords(text: "")) }
         finishListening()
     }
 
@@ -276,8 +285,9 @@ public final class VoiceSession {
         isPaused = false
         interrupt()
         if mode == .dictation { keepUnfinishedWords() }
-        show(unfinished: "")
+        show(unfinished: SaidWords(text: ""))
         keptWords = []
+        startFollowingLooks()
         if wasListening { report(.stoppedListening) }
     }
 
@@ -289,11 +299,15 @@ public final class VoiceSession {
 
     // MARK: Phrases
 
-    private func show(unfinished words: String) {
-        guard !isPaused, unfinishedWords ?? "" != words else { return }
-        unfinishedWords = words.isEmpty ? nil : words
-        let preview = unfinishedText.map { writer.preview(reader.marks.text(from: $0)) }
-        showUnfinishedText(preview?.text, preview?.replaced ?? 0)
+    private func show(unfinished words: SaidWords) {
+        guard !isPaused, unfinishedWords ?? "" != words.text else { return }
+        unfinished = words.text.isEmpty ? nil : words
+        showUnfinished()
+    }
+
+    private func showUnfinished() {
+        let preview = unfinishedDictation.map(writer.preview)
+        showUnfinishedText(preview?.runs ?? [], preview?.replaced ?? 0)
     }
 
     /// Words that are only on screen so far, and are going to be text.
@@ -303,34 +317,66 @@ public final class VoiceSession {
         return VoiceControl.matching(words, in: mode, isAsking: false) == nil ? words : nil
     }
 
+    private var unfinishedDictation: Dictation? { unfinishedText == nil ? nil : unfinished.map(dictation) }
+
     /// The document with `unfinishedText` in it, to save everything that was said. Changes nothing.
     public var documentOnScreen: RichDocument {
-        unfinishedText.map { writer.document(with: reader.marks.text(from: $0)) } ?? editor.document
+        unfinishedDictation.map(writer.document) ?? editor.document
     }
 
     /// Writes what is on screen but not final yet, so that it does not get lost when speech stops.
     private func keepUnfinishedWords() {
-        guard let words = unfinishedWords, VoiceControl.matching(words, in: .dictation, isAsking: false) == nil else { return }
-        show(unfinished: "")
-        writer.write(reader.marks.text(from: words))
+        guard let words = unfinished, VoiceControl.matching(words.text, in: .dictation, isAsking: false) == nil else { return }
+        show(unfinished: SaidWords(text: ""))
+        write(words)
+    }
+
+    private func dictation(_ words: SaidWords) -> Dictation {
+        Dictation(words.text, marks: reader.marks, looks: looks.looks(of: words, now: editor.directFormat))
+    }
+
+    private func write(_ words: SaidWords) {
+        isWriting = true
+        writer.write(dictation(words))
+        isWriting = false
+        looks.forget(through: words)
+        if typing != nil { typing = (editor.selection, editor.directFormat) }
+    }
+
+    private func startFollowingLooks() {
+        looks.forget()
+        typing = isListening && mode == .dictation ? (editor.selection, editor.directFormat) : nil
+    }
+
+    /// Notices when someone turns on bold, for example, in any way. As long as the cursor stays, words that were said
+    /// before that keep the look from before. Anywhere else, they look like the text there.
+    private func followLook() {
+        guard !isWriting, let last = typing else { return }
+        let now = (cursor: editor.selection, look: editor.directFormat)
+        typing = now
+        guard now.cursor == last.cursor, now.cursor.isEmpty else { return looks.forget() }
+        guard now.look != last.look else { return }
+        looks.add(before: last.look, wordsBefore: unfinished?.wordCount ?? 0)
+        guard unfinishedText != nil else { return }
+        // Every command takes the words away. The text view has to know about this one first.
+        Task { [weak self] in self?.showUnfinished() }
     }
 
     /// What is new in words that may start with some that were kept, or `nil` if nothing is.
-    private func withoutKeptWords(_ text: String) -> String? {
-        guard !keptWords.isEmpty else { return text }
-        let words = Words(text)
-        guard words.texts.starts(with: keptWords) else { return text }
-        return words.words.count > keptWords.count ? words.text(from: keptWords.count) : nil
+    private func withoutKeptWords(_ said: SaidWords) -> SaidWords? {
+        guard !keptWords.isEmpty else { return said }
+        let words = Words(said.text)
+        guard words.texts.starts(with: keptWords) else { return said }
+        return words.words.count > keptWords.count ? said.ending(with: words.text(from: keptWords.count)) : nil
     }
 
     /// Handles one finished phrase. Phrases have to come one after the other.
-    func receive(_ phrase: String, isSpoken: Bool = false) async {
+    func receive(_ phrase: String, starts: [WordStart] = [], isSpoken: Bool = false) async {
+        show(unfinished: SaidWords(text: ""))
         // A phrase can be a line break, and nothing else.
-        let phrase = phrase.trimmingCharacters(in: .whitespaces)
-        show(unfinished: "")
-        let new = withoutKeptWords(phrase)
+        let words = withoutKeptWords(SaidWords(text: phrase, starts: starts).trimmed)
         keptWords = []
-        guard let phrase = new, !phrase.isEmpty, !isPaused || VoiceControl.resumes(phrase) else { return }
+        guard let words, case let phrase = words.text, !phrase.isEmpty, !isPaused || VoiceControl.resumes(phrase) else { return }
         lastPhrase = phrase
         let start = ContinuousClock.now
         let spokenIn = mode, asked = pending
@@ -350,7 +396,7 @@ public final class VoiceSession {
             }
             result = run(control, phrase: phrase, count: control.count(in: Words(phrase).texts))
         } else if mode == .dictation {
-            writer.write(reader.marks.text(from: phrase))
+            write(words)
             outcome = .dictated
             result = Feedback(kind: .done, message: "Wrote “\(phrase.replacing("\n", with: "↵"))”")
         } else if let correction = VoiceControl.correction(for: phrase) {
@@ -508,7 +554,7 @@ public final class VoiceSession {
         case .write(let text):
             // Unlike typing, adding something is not meant to replace what is selected. "Replace that with" is.
             editor.perform(.collapseSelection(.forward))
-            writer.write(text)
+            writer.write(Dictation(text))
             return nil
         case .requireSelection: return editor.selection.isEmpty ? Refusals.nothingSelected : nil
         case .clipboard(let action):

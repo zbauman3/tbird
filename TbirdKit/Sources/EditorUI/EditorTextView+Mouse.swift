@@ -14,7 +14,7 @@ extension EditorTextView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        showSpeech(nil)
+        showSpeech([])
         let point = convert(event.locationInWindow, from: nil)
         if let edge = tableEdge(at: point) {
             press = MousePress(position: edge.position)

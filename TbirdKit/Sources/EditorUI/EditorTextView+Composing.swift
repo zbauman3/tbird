@@ -29,7 +29,7 @@ extension EditorTextView {
         // Someone starts an accent while words are being spoken. A place among those words means nothing without them.
         var replacementRange = replacementRange
         if composition?.isSpeech == true {
-            showSpeech(nil)
+            showSpeech([])
             replacementRange.location = NSNotFound
         }
         let replacesText = replacementRange.location != NSNotFound
@@ -61,17 +61,18 @@ extension EditorTextView {
     }
 
     /// Shows words at the cursor while they are being spoken. They are not part of the document, so
-    /// they are not saved or undone. `nil` takes them away. `replaced` is how many characters before the
+    /// they are not saved or undone. Without any, they go away. Each part has the look that it is going to have. `replaced` is how many characters before the
     /// cursor are hidden meanwhile, because the words are going to replace them.
-    func showSpeech(_ text: String?, replacing replaced: Int = 0) {
-        guard let text, !text.isEmpty else {
+    func showSpeech(_ parts: [(text: String, look: [NSAttributedString.Key: Any])], replacing replaced: Int = 0) {
+        let text = parts.map(\.text).joined()
+        guard !text.isEmpty else {
             if composition?.isSpeech == true { unmarkText() }
             return
         }
         // Someone may be typing an accent, or selecting text with the mouse.
         guard composition == nil || composition?.isSpeech == true, press == nil else { return }
         let selection = session.selection, range = max(selection.lowerBound - replaced, 0)..<selection.upperBound
-        if composition?.range != range { showSpeech(nil) }
+        if composition?.range != range { showSpeech([]) }
         let isFirst = composition == nil
         if isFirst {
             // What the words stand in for stays in the document.
@@ -86,7 +87,15 @@ extension EditorTextView {
             text, NSRange(location: (text as NSString).length, length: 0),
             replacing: isFirst && range != selection ? NSRange(range) : NSRange(location: NSNotFound, length: 0))
         // The system uses the color and the underline of normal composing, whatever the text has.
-        textStorage?.setAttributes(look.merging([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0]) { $1 }, range: markedRange())
+        var place = markedRange().location
+        for part in parts {
+            var attributes = part.look.merging([.foregroundColor: NSColor.secondaryLabelColor, .underlineStyle: 0]) { $1 }
+            // These belong to the paragraph.
+            for key in [NSAttributedString.Key.paragraphStyle, .listMarker] { attributes[key] = look[key] }
+            let length = (part.text as NSString).length
+            textStorage?.setAttributes(attributes, range: NSRange(location: place, length: length))
+            place += length
+        }
         keepLook([:])
         scrollRangeToVisible(selectedRange())
     }

@@ -103,6 +103,19 @@ final class Recognizer: @unchecked Sendable {
             return part
         }
 
+        /// When each word was said, for the text without white space around it. Line breaks stay.
+        func starts(since beginning: SuspendingClock.Instant?) -> [WordStart] {
+            guard let beginning else { return [] }
+            func isSpace(_ character: Character) -> Bool { character.isWhitespace && !character.isNewline }
+            var position = -text.prefix(while: isSpace).count, starts: [WordStart] = []
+            for word in words {
+                let space = word.text.prefix(while: isSpace).count
+                if space < word.text.count { starts.append(WordStart(position: position + space, time: beginning + .seconds(word.start))) }
+                position += word.text.count
+            }
+            return starts
+        }
+
         /// Adds commas where someone stopped for a moment, so that "select last word, bold" is two commands.
         mutating func markSilences(in sound: RecentSound) {
             for index in words.indices.dropFirst() where words[index].start - words[index - 1].end > QuickPhrases.shortGap {
@@ -147,7 +160,7 @@ final class Recognizer: @unchecked Sendable {
     ) async throws {
         let quickPhrases = QuickPhrases(settings.quickPhrases)
         let handovers = QuickPhrases(settings.handovers[style] ?? [], notAfter: style == .text ? settings.wordsBeforeNames : [])
-        var latest = "", ending: Task<Void, Never>?, handingOver: Task<Void, Never>?
+        var latest = "", arrivals = Arrivals(), ending: Task<Void, Never>?, handingOver: Task<Void, Never>?
         defer {
             ending?.cancel()
             handingOver?.cancel()
@@ -190,6 +203,7 @@ final class Recognizer: @unchecked Sendable {
                 }
                 if handover?.isApart == false { handover = nil }
                 latest = ""
+                arrivals = Arrivals()
                 let silence = style == .text ? settings.textGap : nil
                 var parts = if let handover {
                     quickPhrases.split(item.part(..<handover.words.lowerBound), atSilenceOf: silence) + [item.part(handover.words.lowerBound...)]
@@ -200,10 +214,12 @@ final class Recognizer: @unchecked Sendable {
                     let sound = progress.state.withLock { $0.sound }
                     for index in parts.indices { parts[index].markSilences(in: sound) }
                 }
-                let found = parts.map { clean($0.text) }.filter { !$0.isEmpty }
+                let beginning = progress.state.withLock { $0.sound.beginning }
+                // Commands need no times, and lose words that were said twice.
+                let found = parts.map { (text: clean($0.text), starts: style == .text ? $0.starts(since: beginning) : []) }.filter { !$0.text.isEmpty }
                 guard !Task.isCancelled else { continue }
                 if found.isEmpty { receive(.unfinished("")) }
-                for phrase in found { receive(.phrase(phrase)) }
+                for phrase in found { receive(.phrase(phrase.text, starts: phrase.starts)) }
                 // Last, because another recognizer can take over right after this.
                 progress.state.withLock { state in
                     state.lastWordEnd = isCut ? phraseEnd ?? item.lastWordEnd : item.lastWordEnd
@@ -213,7 +229,10 @@ final class Recognizer: @unchecked Sendable {
                 if isCut { return }
             } else if item.text != latest {
                 latest = item.text
-                if !Task.isCancelled { receive(.unfinished(clean(item.text))) }
+                if !Task.isCancelled {
+                    let beginning = progress.state.withLock { $0.sound.beginning }
+                    receive(.unfinished(clean(item.text), starts: style == .text ? arrivals.timed(item).starts(since: beginning) : []))
+                }
                 ending?.cancel()
                 progress.state.withLock { $0.unfinished = item }
                 if handovers.isIn(item.text) {
@@ -295,6 +314,34 @@ final class Recognizer: @unchecked Sendable {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+/// Finds out when unfinished words were said. The recognizer only knows when the first of them began, until they are
+/// final. But it shows a word about half a second after it began: 0.39 to 0.6 s for ten of eleven words that were measured,
+/// and once 1.05 s. That is good enough for words that are only on screen.
+struct Arrivals {
+    private static let delay = 0.5
+    /// How far the recognizer had listened when it showed each word first.
+    private var ends: [Double] = []
+
+    /// The same text, with a time for each word.
+    mutating func timed(_ heard: Recognizer.Heard) -> Recognizer.Heard {
+        var words: [Recognizer.Heard.Word] = []
+        for part in heard.words {
+            var rest = Substring(part.text)
+            while !rest.isEmpty {
+                let word = rest.prefix(while: \.isWhitespace).count + rest.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }.count
+                if words.count == ends.count { ends.append(heard.end) }
+                words.append(.init(text: String(rest.prefix(word)), start: max(part.start, ends[words.count] - Self.delay), end: part.end))
+                rest = rest.dropFirst(word)
+            }
+        }
+        // Words that went away can come back as others.
+        ends.removeSubrange(words.count...)
+        var result = heard
+        result.words = words
+        return result
     }
 }
 

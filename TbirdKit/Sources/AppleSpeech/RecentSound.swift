@@ -7,14 +7,20 @@ struct RecentSound {
     /// Loudness is measured in short steps, so that a silence of a tenth of a second shows.
     private static let step = 0.01
 
-    private var chunks: [(chunk: AVReadOnlyAudioPCMBuffer, start: Double)] = []
+    private var chunks: [(chunk: AVReadOnlyAudioPCMBuffer, start: Double, began: SuspendingClock.Instant)] = []
     private var time = 0.0
 
-    mutating func add(_ chunk: AVReadOnlyAudioPCMBuffer) {
-        chunks.append((chunk, time))
+    /// `now` is when the last of its sound was heard.
+    mutating func add(_ chunk: AVReadOnlyAudioPCMBuffer, at now: SuspendingClock.Instant = .now) {
+        let start = time
         time += Double(chunk.frameLength) / chunk.format.sampleRate
+        chunks.append((chunk, start, now - .seconds(time)))
         chunks.removeAll { $0.start < time - 5 }
     }
+
+    /// When time 0 was, or `nil` before there is any sound. Sound can arrive late, such as when it is heard again,
+    /// but never early.
+    var beginning: SuspendingClock.Instant? { chunks.map(\.began).min() }
 
     func after(_ time: Double) -> [AVReadOnlyAudioPCMBuffer] { chunks.compactMap { $0.chunk.after(time - $0.start) } }
 
@@ -51,7 +57,7 @@ struct RecentSound {
     }
 
     private func levels(in range: Range<Double>) -> [(time: Double, level: Float)] {
-        chunks.flatMap { chunk, start -> [(Double, Float)] in
+        chunks.flatMap { chunk, start, _ -> [(Double, Float)] in
             let rate = chunk.format.sampleRate, size = max(Int(rate * Self.step), 1)
             guard start < range.upperBound, start + Double(chunk.frameLength) / rate > range.lowerBound else { return [] }
             let buffer = AVAudioPCMBuffer(copying: chunk)

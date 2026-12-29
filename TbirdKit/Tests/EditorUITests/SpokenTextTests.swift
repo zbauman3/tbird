@@ -81,6 +81,22 @@ struct SpokenTextTests {
         try expectSameLook(start + 4..<start + 4, "Normal text after a heading")
     }
 
+    /// Someone turned on bold between two words.
+    @Test func partsCanLookDifferent() throws {
+        var bold = TextFormat()
+        bold.bold = true
+        controller.showSpeech([Run(" how"), Run(" are", bold), Run(" you")])
+        #expect(view.string == "Dear Sam how are you")
+        func isBold(_ position: Int) throws -> Bool {
+            let font = try #require(view.textStorage?.attribute(.font, at: position, effectiveRange: nil) as? NSFont)
+            return font.fontDescriptor.symbolicTraits.contains(.bold)
+        }
+        #expect(try [10, 14, 18].map(isBold) == [false, true, false])
+        #expect(session.document.text == "Dear Sam")
+        controller.showSpeech([])
+        #expect(view.string == "Dear Sam")
+    }
+
     @Test func finishedWordsReplaceThem() {
         controller.showSpeech(" how are you")
         session.perform(.insertText(" How are you?"))

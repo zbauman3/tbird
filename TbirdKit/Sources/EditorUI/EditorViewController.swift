@@ -36,10 +36,19 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         return session.selection != before
     }
 
-    /// Shows words at the cursor while they are being spoken, or takes them away with `nil`. The
+    /// Shows words at the cursor while they are being spoken, or takes them away if there are none. The
     /// document does not change. `replaced` is how many characters before the cursor they stand in for, such as the
     /// space before a comma.
-    public func showSpeech(_ text: String?, replacing replaced: Int = 0) { textView.showSpeech(text, replacing: replaced) }
+    public func showSpeech(_ words: [Run], replacing replaced: Int = 0) {
+        let paragraph = session.firstParagraph.paragraph.format, cell = firstCell
+        textView.showSpeech(words.map { ($0.text, renderer.typingAttributes($0.format, in: paragraph, cell: cell, marker: nil)) }, replacing: replaced)
+    }
+
+    /// The table cell that the selection starts in.
+    private var firstCell: CellFormat? {
+        guard case .cell(let block, let row, let column, _) = session.firstParagraph.location else { return nil }
+        return session.document.table(at: block)?.rows[row][column].format
+    }
 
     // The clipboard, for controls outside the text view, which select whole words. Each returns `false` if there is nothing to do.
 
@@ -222,18 +231,13 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         let item = session.firstParagraph
         let range = NSRange(session.selection)
         let isLast = item.end == session.document.length
-        let cell: CellFormat? = if case .cell(let block, let row, let column, _) = item.location {
-            session.document.table(at: block)?.rows[row][column].format
-        } else {
-            nil
-        }
         textView.isApplyingChange = true
         if textView.selectedRange() != range {
             textView.setSelectedRange(range)
             textView.scrollRangeToVisible(range)
         }
         let marker: ListMarker? = isLast ? shown?.markers.last ?? nil : nil
-        var attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: cell, marker: marker)
+        var attributes = renderer.typingAttributes(session.directFormat, in: item.paragraph.format, cell: firstCell, marker: marker)
         // Unfinished text looks like this too. It has to stay in its table cell and keep its list marker,
         // which the line break at the end of the paragraph has.
         if let storage = textView.textStorage, item.end < storage.length {

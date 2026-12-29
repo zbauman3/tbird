@@ -42,7 +42,7 @@ There are also actions for voice, such as starting to listen.
 
 - **These keys work as always,** unless you choose something else for them: the arrows, Return, Tab, and Delete.
 - **The usual shortcuts work, too,** such as Command-C to copy.
-- **Voice works as always.** You can dictate or say commands while your keys run shortcuts.
+- **Voice works as always.** You can dictate or say commands while your keys run shortcuts. If you turn on bold while you talk, it starts with the next word you say.
 - **You can still type in other places,** such as the box for the font, or the one for a link.
 
 ## If something does not work

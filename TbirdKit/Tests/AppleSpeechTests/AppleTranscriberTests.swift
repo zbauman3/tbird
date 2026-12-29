@@ -70,7 +70,7 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         defer { try? FileManager.default.removeItem(at: file) }
         var phrases: [String] = []
         for try await words in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
-            guard case .phrase(let phrase) = words else { continue }
+            guard case .phrase(let phrase, _) = words else { continue }
             phrases.append(plain(phrase))
             if phrases.count == 5 { break }
         }
@@ -84,7 +84,7 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         defer { try? FileManager.default.removeItem(at: file) }
         var codes: [String] = []
         for try await words in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
-            guard case .phrase(let phrase) = words else { continue }
+            guard case .phrase(let phrase, _) = words else { continue }
             codes += try await CommandReader().read(phrase).map(\.code)
             if codes.count == 5 { break }
         }
@@ -99,8 +99,8 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         var phrases: [String] = []
         var unfinished: [String] = []
         for try await words in transcriber.transcribe() {
-            guard case .phrase(let phrase) = words else {
-                if case .unfinished(let text) = words, phrases.isEmpty { unfinished.append(text) }
+            guard case .phrase(let phrase, _) = words else {
+                if case .unfinished(let text, _) = words, phrases.isEmpty { unfinished.append(text) }
                 continue
             }
             phrases.append(phrase)
@@ -154,9 +154,56 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         defer { try? FileManager.default.removeItem(at: file) }
         var text = ""
         for try await words in AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings).transcribe() {
-            if case .phrase(let phrase) = words { text += phrase }
+            if case .phrase(let phrase, _) = words { text += phrase }
         }
         #expect(text.filter { $0.isNewline }.count == 3, "\(text)")
+    }
+
+    @Test func wordsKnowWhenTheyWereSaid() {
+        let now = SuspendingClock.now
+        let starts = heard((" She ", 0, 0.5), ("left", 0.5, 1), ("\n", 1, 1.5), (" ", 1.5, 1.6), ("and ", 2, 2.5)).starts(since: now)
+        #expect(starts == [(0, 0), (4, 0.5), (8, 1), (10, 2)].map { WordStart(position: $0.0, time: now + .seconds($0.1)) }, "In “She left\n and”")
+        #expect(heard(("She", 0, 1)).starts(since: nil).isEmpty)
+    }
+
+    @Test func unfinishedWordsGetTimesWhenTheyArrive() {
+        var arrivals = Arrivals()
+        func starts(_ text: String, _ end: Double) -> [Double] { arrivals.timed(.init(text: text, isFinal: false, end: end, words: [.init(text: text, start: 1, end: end)])).words.map { ($0.start * 100).rounded() / 100 } }
+        #expect(starts(" I", 1.2) == [1], "Not before the first one began")
+        #expect(starts(" I was walking", 2) == [1, 1.5, 1.5])
+        #expect(starts(" I walked", 2.5) == [1, 1.5])
+        #expect(starts(" I walked home, slowly", 3) == [1, 1.5, 2.5, 2.5])
+    }
+
+    /// Someone who turns on bold means the words from then on, but words arrive up to 2 seconds late.
+    @Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
+    func timesAreThoseOfTheVoice() async throws {
+        let file = try Recording.saying("We had lunch [[slnc 2000]] banana [[slnc 2500]]")
+        defer { try? FileManager.default.removeItem(at: file) }
+        // Where the sound itself begins, and where it begins again after the pause.
+        let audio = try AVAudioFile(forReading: file), rate = audio.processingFormat.sampleRate
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: AVAudioFrameCount(audio.length)))
+        try audio.read(into: buffer)
+        let samples = try #require(buffer.floatChannelData?[0])
+        let loud = (0..<Int(buffer.frameLength)).filter { abs(samples[$0]) > 0.02 }.map { Double($0) / rate }
+        let again = try #require(zip(loud, loud.dropFirst()).first { $1 - $0 > 1 }).1
+        let pause = again - loud[0]
+
+        let start = SuspendingClock.now
+        var said: [String: Double] = [:], shown: [String: Double] = [:]
+        for try await words in AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings).transcribe() {
+            func times(_ text: String, _ starts: [WordStart]) -> [String: Double] {
+                Dictionary(starts.map { (plain(String(text.dropFirst($0.position).prefix { !$0.isWhitespace })), start.duration(to: $0.time) / .seconds(1)) }) { $1 }
+            }
+            switch words {
+            case .unfinished(let text, let starts): shown.merge(times(text, starts)) { $1 }
+            case .phrase(let text, let starts): said.merge(times(text, starts)) { $1 }
+            }
+        }
+        for (words, limit) in [(said, 0.3), (shown, 0.5)] {
+            #expect(Set(words.keys).isSuperset(of: ["we", "had", "lunch", "banana"]), "\(words)")
+            #expect(abs((words["banana"] ?? 0) - (words["we"] ?? 0) - pause) < limit, "\(words), and \(pause) s in the sound")
+        }
     }
 
     /// Three things that would get punctuation of their own from other settings: a long pause in a sentence,
@@ -167,7 +214,7 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         defer { try? FileManager.default.removeItem(at: file) }
         var phrases: [String] = []
         for try await words in AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings).transcribe() {
-            if case .phrase(let phrase) = words { phrases.append(phrase) }
+            if case .phrase(let phrase, _) = words { phrases.append(phrase) }
         }
         let text = phrases.joined(separator: " ")
         #expect(text.filter { $0.isPunctuation } == ",", "\(text)")
@@ -197,7 +244,7 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         defer { try? FileManager.default.removeItem(at: file) }
         var phrases: [String] = []
         for try await words in AppleTranscriber(audio: Recording(file: file), style: .commands, settings: settings).transcribe() {
-            guard case .phrase(let phrase) = words else { continue }
+            guard case .phrase(let phrase, _) = words else { continue }
             phrases.append(plain(phrase))
             if phrases.count == 4 { break }
         }
@@ -245,7 +292,7 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         let transcriber = AppleTranscriber(audio: Recording(file: file), style: .text, settings: settings)
         var phrases: [String] = []
         for try await words in transcriber.transcribe() {
-            guard case .phrase(let phrase) = words else { continue }
+            guard case .phrase(let phrase, _) = words else { continue }
             phrases.append(plain(phrase))
             if phrases.last == "command mode" { transcriber.change(to: .commands, isSpoken: true) }
             if phrases.last == "dictation mode" { transcriber.change(to: .text, isSpoken: true) }

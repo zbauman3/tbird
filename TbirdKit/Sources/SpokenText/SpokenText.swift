@@ -28,16 +28,19 @@ public struct SpokenText: Hashable, Sendable {
         public let touchesAfter: Bool
         /// Whether a space that is already there has to go, as before a comma.
         public let removesSpaceBefore: Bool
+        /// Where each part begins, in characters of `text`. The space before a word is not part of it.
+        public let starts: [Int]
     }
 
     /// `previous` is the character before the place, or `nil` at the start of a paragraph. If a
     /// sentence starts there, the first word gets a capital letter.
     public func written(after previous: Character?, startsSentence: Bool = false) -> Written {
-        var text = "", touches = true, needsCapital = startsSentence, before = Mark.Before.space
+        var text = "", starts: [Int] = [], touches = true, needsCapital = startsSentence, before = Mark.Before.space
         for part in parts {
             switch part {
             case .words(let words):
                 if !touches, let first = words.first, !Self.closing.contains(first) { text += " " }
+                starts.append(text.count)
                 let goesOn = (text.last { $0 != " " } ?? previous).map { $0.isLetter || $0.isNumber || " ,;".contains($0) } ?? false
                 text += needsCapital ? Self.capitalized(words) : goesOn ? Self.continued(words) : words
                 touches = false
@@ -50,12 +53,13 @@ public struct SpokenText: Hashable, Sendable {
                 }
                 if text.isEmpty { before = mark.before }
                 if !touches, mark.before == .space { text += " " }
+                starts.append(text.count)
                 text += mark.text
                 touches = mark.touchesAfter
                 if mark.endsSentence { needsCapital = true }
             }
         }
-        return Written(text: text, touchesBefore: before != .space, touchesAfter: touches, removesSpaceBefore: before == .hugs)
+        return Written(text: text, touchesBefore: before != .space, touchesAfter: touches, removesSpaceBefore: before == .hugs, starts: starts)
     }
 
     private static func capitalized(_ words: String) -> String {
@@ -93,24 +97,33 @@ extension MarkList {
     /// Finds the marks in dictated text.
     ///
     /// A name after "a" or "the" is an ordinary word, and so is one before "of": "a long period of time".
-    public func text(from phrase: String) -> SpokenText {
-        let words = Words(phrase)
-        if let mark = marks.first(where: { $0.wordingsAloneInText.contains { Words($0).texts == words.texts } }) { return SpokenText([.mark(mark)]) }
-        if let marks = marks(in: words, from: 0, allowsOtherWords: false) { return SpokenText(marks.map { .mark($0) }) }
+    public func text(from phrase: String) -> SpokenText { read(phrase).text }
 
-        var parts: [SpokenText.Part] = [], start = phrase.startIndex
+    /// The same, and where in the phrase each part begins. In a phrase of nothing but marks, that is the start of the phrase
+    /// for all of them.
+    public func read(_ phrase: String) -> (text: SpokenText, starts: [String.Index]) {
+        let words = Words(phrase)
+        if let mark = marks.first(where: { $0.wordingsAloneInText.contains { Words($0).texts == words.texts } }) { return (SpokenText([.mark(mark)]), [phrase.startIndex]) }
+        if let marks = marks(in: words, from: 0, allowsOtherWords: false) {
+            return (SpokenText(marks.map { .mark($0) }), marks.map { _ in phrase.startIndex })
+        }
+
+        var parts: [SpokenText.Part] = [], starts: [String.Index] = [], start = phrase.startIndex
         func addWords(to end: String.Index) {
             let text = SpokenText.withCurlyApostrophes(phrase[start..<end].trimmingCharacters(in: .whitespacesAndNewlines))
-            if !text.isEmpty { parts.append(.words(text)) }
+            guard !text.isEmpty else { return }
+            parts.append(.words(text))
+            starts.append(phrase[start..<end].firstIndex { !$0.isWhitespace } ?? start)
         }
         // A name can have a written mark inside it, such as a line break between its words.
         for (range, mark) in (named(in: words) + written(in: phrase)).sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) where range.lowerBound >= start {
             addWords(to: range.lowerBound)
             parts.append(.mark(mark))
+            starts.append(range.lowerBound)
             start = range.upperBound
         }
         addWords(to: phrase.endIndex)
-        return SpokenText(parts)
+        return (SpokenText(parts), starts)
     }
 
     /// Marks that are said by name.

@@ -17,6 +17,23 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0055: Spoken words look as it was set when they were said
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+**Context:** A phrase is final up to 2 seconds after it was said, and took the look that was set by then. Someone who turned on bold while talking, such as with shortcut mode, got bold words that they had said before.
+
+**Decision:** A change to the look of typed text counts from the next word on. A word that someone is in the middle of keeps the look from before. This is the same for any way to change it, and for several changes in one phrase. A phrase is still one step to undo.
+
+- **When words were said:** `SpokenWords` has a time for each word. `Recognizer` gets it from macOS, and `RecentSound` knows when that sound was heard.
+- **Which look:** `TypingLooks` in `VoiceCommands` remembers the looks from before each change, and `Dictation` says where in the phrase each one begins. The text on screen and a file that is saved meanwhile show the same.
+- **Unfinished words:** macOS has no times for them, so they are estimated from when they arrived. A word on screen can still change its look when the phrase is final. Sources without any times, such as Simulate Speech, count the words on screen instead.
+
+**Alternative:** Writing the unfinished words as soon as the look changes. They are half a second behind the voice and can still change, so words would be wrong or missing.
+
+**Consequences:** Once the cursor moves, late words look like the text there, as before.
+
 ## ADR-0054: Shortcut mode runs actions with single keys
 
 - **Date:** 2026-12-29
