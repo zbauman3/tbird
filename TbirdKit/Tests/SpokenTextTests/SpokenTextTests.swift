@@ -94,3 +94,43 @@ func quoteNeedsUnquote(phrase: String, text: String) {
     #expect(Set(marks.map(\.id)).count == marks.count)
     #expect(Set(wordings).count == wordings.count && Set(symbols).count == symbols.count)
 }
+
+@Test(arguments: [
+    // The names of some marks have others in them.
+    ("say quote well em dash no unquote now", "say “well—no” now"), ("quote this back slash that unquote", "“this\\that”"),
+    ("she likes the em dash", "she likes the em dash"), ("a forward slash is missing", "a forward slash is missing"),
+    // A line break in the middle of a name.
+    ("one new\nline two", "one\nTwo"),
+])
+func namesInNamesAreOneMark(phrase: String, text: String) {
+    #expect(MarkList.standard.text(from: phrase).written(after: "a").text == text)
+}
+
+/// Whatever someone says, there is some text for it, and none of the words get lost.
+@Test func anyPhraseCanBeWritten() {
+    var generator = SplitMix(state: 11)
+    let names = MarkList.standard.marks.flatMap { $0.wordings + $0.wordingsAlone + $0.wordingsAloneInText + $0.wordingsWhenClosed + $0.symbols }
+    let words = ["apple", "the", "a", "of", "Sam", "1", "iPhone", "don't", "é", "\n", " ", "“", "\"", "...", "–", ","]
+    for _ in 0..<800 {
+        let parts = (0..<Int.random(in: 1...9, using: &generator)).map { _ in (Bool.random(using: &generator) ? names : words).randomElement(using: &generator)! }
+        let phrase = parts.joined(separator: [" ", " ", "\n", ", ", ""].randomElement(using: &generator)!)
+        let text = MarkList.standard.text(from: phrase), written = text.written(after: ["a", " ", ".", nil].randomElement(using: &generator)!).text
+        #expect(written.count(of: "pple") >= phrase.count(of: "pple"), "\(phrase)")
+        _ = MarkList.standard.request(in: phrase)
+    }
+}
+
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+extension String {
+    fileprivate func count(of part: String) -> Int { ranges(of: part).count }
+}

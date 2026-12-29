@@ -96,7 +96,8 @@ extension MarkList {
             let text = phrase[start..<end].trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty { parts.append(.words(text)) }
         }
-        for (range, mark) in (named(in: words) + written(in: phrase)).sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) {
+        // A name can have a written mark inside it, such as a line break between its words.
+        for (range, mark) in (named(in: words) + written(in: phrase)).sorted(by: { $0.0.lowerBound < $1.0.lowerBound }) where range.lowerBound >= start {
             addWords(to: range.lowerBound)
             parts.append(.mark(mark))
             start = range.upperBound
@@ -115,15 +116,17 @@ extension MarkList {
                 // What is between them can hold marks, too.
                 let inner = Words(String(words.original[words.words[index].range.upperBound..<words.words[next].range.lowerBound]))
                 let offset = index + 1
-                for position in inner.words.indices {
-                    if let (mark, count) = mark(at: position, in: inner.texts, isAlone: false), !isOrdinary(position..<position + count, in: inner) {
-                        found.append((range(offset + position, count), mark))
-                    }
+                var position = 0
+                while position < inner.words.count {
+                    guard let (mark, count) = mark(at: position, in: inner.texts, isAlone: false) else { position += 1; continue }
+                    if !isOrdinary(position..<position + count, in: inner) { found.append((range(offset + position, count), mark)) }
+                    position += count
                 }
                 found.append((range(next, 1), closing))
                 index = next + 1
-            } else if let (mark, count) = mark(at: index, in: words.texts, isAlone: false), !isOrdinary(index..<index + count, in: words) {
-                found.append((range(index, count), mark))
+            } else if let (mark, count) = mark(at: index, in: words.texts, isAlone: false) {
+                if !isOrdinary(index..<index + count, in: words) { found.append((range(index, count), mark)) }
+                // All of it, because "the em dash" has another name in it.
                 index += count
             } else {
                 index += 1
@@ -166,8 +169,7 @@ extension MarkList {
 
     private static let otherWords: Set = ["a", "an", "the", "another", "1", "and", "then"]
     private static let verbs: Set = ["add", "insert", "type", "put", "enter", "write"]
-    /// Words after which the name of a mark is an ordinary word. Only those that cannot end a sentence.
-    /// Right after these, the name of a mark is an ordinary word.
+    /// Right after these, the name of a mark is an ordinary word. Only words that cannot end a sentence.
     public static let articles: Set = ["a", "an", "the", "my", "your", "our", "their", "every"]
 
     private func isOrdinary(_ range: Range<Int>, in words: Words) -> Bool {
