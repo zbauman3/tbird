@@ -148,7 +148,7 @@ Matched by plain code, so they work every time.
 
 | Phrase | What it does |
 |---|---|
-| "yes", "no" | Answers a question, while one is open |
+| "yes", "yes please", "okay", "no", "no thank you", "don't" | Answers a question, while one is open |
 | "cancel", "never mind" | Drops the question |
 | "again" | Repeats the last command |
 | "what can I say?" | Shows some examples |
@@ -157,4 +157,4 @@ Matched by plain code, so they work every time.
 
 In dictation mode, only the phrases in [While dictating](#while-dictating) and marks are special. Everything else is written.
 
-One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs.
+One phrase can hold several commands: "select the last sentence and make it bold". If any part is not understood, none of it runs. An interjection is not a part: "whoops, undo" is one command.

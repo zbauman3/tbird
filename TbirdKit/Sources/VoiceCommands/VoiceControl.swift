@@ -16,8 +16,9 @@ public enum VoiceControl: String, Hashable, Sendable, CaseIterable {
 
     var phrases: [String] {
         switch self {
-        case .yes: ["yes", "yeah", "yep", "correct", "do it", "go ahead"]
-        case .no: ["no", "nope", "no thanks", "wrong"]
+        // Only while there is a question.
+        case .yes: ["yes", "yes please", "yeah", "yep", "yup", "ok", "okay", "sure", "correct", "that's right", "do it", "yes do it", "go ahead"]
+        case .no: ["no", "nope", "no thanks", "no thank you", "wrong", "that's wrong", "don't", "don't do it", "don't do that"]
         case .cancel: ["cancel", "never mind", "nevermind", "forget it"]
         case .again: ["again", "do that again", "repeat that", "repeat", "one more time"]
         case .help: ["what can i say", "help", "show commands"]

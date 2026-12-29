@@ -38,7 +38,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 | The wrong command | Keywords: make the wording more specific. The earliest match wins, then the longest. Laya: add similar phrases to the training |
 | Words from the document are taken for a command, as in "select gold statue" | `firstWords` in `CommandNode.swift`, if the first word can only mean one branch. Then no model is asked |
 | The right command, but the wrong text ("word last") | `Target.swift`. It is shared, so this affects every command |
-| `refused`, because of a harmless word | Add the word to `fillers` in `VoiceTuning.swift` |
+| `refused`, because of a harmless word | Add the word to `fillers` in `VoiceTuning.swift`. If people pause after it, as after "whoops", also add it to `interjections` in `CommandReader.swift` |
 | It asks too often, or not often enough | `askBelow` in `VoiceTuning.swift` |
 | Understood, but the message does not help | `Refusals.swift` |
 | Two commands were read as one, or one as two | `CommandTree.split` in `CommandReader.swift` |

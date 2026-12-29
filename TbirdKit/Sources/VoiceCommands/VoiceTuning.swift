@@ -13,10 +13,10 @@ public struct VoiceTuning: Sendable {
     /// clear meaning, and finding it takes no time.
     public var takesListedWordingsDirectly = true
     /// The only other words that such a phrase may have.
-    public var plainWords = Set(Words("a an the that it this these them my me to of in and please").texts)
+    public var plainWords = Set(Words("a an the that it this these them my me to of in and please um uh er hmm ah oh ok okay").texts)
     /// Words that carry no meaning for commands.
     public var fillers = Set(Words("""
-        all a an the that it them those this these my i me we you your please just now can could would will should want need like to be so um uh okay ok hey \
+        all a an the that it them those this these my i me we you your please just now can could would will should want need like to be so um uh er hmm ah oh whoops okay ok hey \
         and then also of for in on at from with into as is are was here there one ones by than out up off down its thing things stuff part bit little some more really actually \
         way text selection selected again back times time once twice only s let lets get have do does did wrote said typed change mistake
         """).texts)

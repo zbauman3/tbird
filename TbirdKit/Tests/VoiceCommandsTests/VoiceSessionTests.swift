@@ -216,6 +216,14 @@ private struct BrokenModel: DecisionModel {
         #expect(voice.log.map(\.feedback.message) == ["Go to the end", "Go to the start of the paragraph"])
     }
 
+    @Test(arguments: ["Yes, please.", "Okay", "That's right", "Sure"], ["No, thank you.", "Don't", "Nope"])
+    func questionsTakeEverydayAnswers(yes: String, no: String) async {
+        await say("delete everything", no)
+        #expect(voice.feedback?.message == "Canceled." && editor.document.length == 25)
+        await say("delete everything", yes)
+        #expect(editor.document.text.isEmpty)
+    }
+
     @Test func asksWhenTheModelIsUnsure() async {
         voice.reader.model = UnsureModel()
         await say("delete the last word")

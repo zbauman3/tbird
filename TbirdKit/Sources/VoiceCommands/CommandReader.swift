@@ -25,8 +25,26 @@ public struct CommandTree: Sendable {
         return collect(root, []) + TargetQuestions.all
     }
 
+    /// What people say while they think, or about what just happened. It is never a command beside another one.
+    private static let interjections = Set(Words("""
+        um uh er hmm ah oh oops whoops ok okay alright no wait well so now sorry actually please hey thanks good great perfect
+        """).texts)
+
     /// Splits "select the last sentence, then make it bold and italic" into its commands.
     func split(_ phrase: String) -> [String] {
+        var parts: [String] = []
+        for part in separated(phrase) {
+            // "Whoops, undo" is one command. A model may know what the "whoops" is about.
+            if let last = parts.last, Words(last).texts.allSatisfy(Self.interjections.contains) {
+                parts[parts.count - 1] = last + ", " + part
+            } else {
+                parts.append(part)
+            }
+        }
+        return parts
+    }
+
+    private func separated(_ phrase: String) -> [String] {
         // A period inside a number does not end anything.
         phrase.split(separator: /[.;!?]+(?:\s+|$)|\n/).flatMap { sentence -> [String] in
             let words = Words(String(sentence)), texts = words.texts
