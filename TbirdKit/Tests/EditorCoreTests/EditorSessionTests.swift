@@ -403,6 +403,15 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(!s.canPerform(.find(FindQuery(""), .forward)))
     }
 
+    /// Recognizers write straight ones, and typing makes them curly.
+    @Test func theShapeOfQuotationMarksMakesNoDifference() {
+        let document = RichDocument(text: "I don’t know “why” she can't")
+        #expect(document.matches(for: FindQuery("don't")) == [2..<7])
+        #expect(document.matches(for: FindQuery("CAN’T")) == [23..<28])
+        #expect(document.matches(for: FindQuery("\"why\"")) == [13..<18])
+        #expect(document.matches(for: FindQuery("don't", matchesCase: true)).isEmpty)
+    }
+
     @Test func replacesAllInOneStepAndKeepsFormatting() {
         let s = session("a cat, a cat", 2..<5)
         s.perform(.toggle(.bold))

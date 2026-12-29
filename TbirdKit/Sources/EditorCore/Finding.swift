@@ -3,11 +3,23 @@ import Foundation
 /// Text to look for.
 public struct FindQuery: Hashable, Sendable {
     public var text: String
+    /// Otherwise, capital letters, accents, and the shape of quotation marks make no difference: "don't" finds
+    /// "Don’t".
     public var matchesCase: Bool
 
     public init(_ text: String, matchesCase: Bool = false) {
         self.text = text
         self.matchesCase = matchesCase
+    }
+
+    /// Some text the way it is compared. Every character stays in its place.
+    fileprivate func searched(_ text: String) -> NSString {
+        if matchesCase { return text as NSString }
+        let result = NSMutableString(string: text)
+        for (curly, straight) in [("\u{2018}", "'"), ("\u{2019}", "'"), ("\u{201C}", "\""), ("\u{201D}", "\"")] {
+            result.replaceOccurrences(of: curly, with: straight, options: .literal, range: NSRange(location: 0, length: result.length))
+        }
+        return result
     }
 }
 
@@ -23,12 +35,12 @@ extension RichDocument {
     /// Every place the query's text appears, in order. Matches never overlap.
     public func matches(for query: FindQuery) -> [Range<Int>] {
         guard !query.text.isEmpty else { return [] }
-        let text = text as NSString
+        let text = query.searched(text), wanted = query.searched(query.text) as String
         let options: NSString.CompareOptions = query.matchesCase ? [] : [.caseInsensitive, .diacriticInsensitive]
         var result: [Range<Int>] = []
         var start = 0
         while start < text.length {
-            let found = text.range(of: query.text, options: options, range: NSRange(location: start, length: text.length - start))
+            let found = text.range(of: wanted, options: options, range: NSRange(location: start, length: text.length - start))
             if found.location == NSNotFound || found.length == 0 { break }
             result.append(found.location..<NSMaxRange(found))
             start = NSMaxRange(found)
@@ -39,12 +51,12 @@ extension RichDocument {
     /// The closest match on one side of a range, or else the farthest one on the other side.
     func match(for query: FindQuery, _ direction: Direction, of range: Range<Int>) -> Range<Int>? {
         guard !query.text.isEmpty else { return nil }
-        let text = text as NSString
+        let text = query.searched(text), wanted = query.searched(query.text) as String
         var options: NSString.CompareOptions = query.matchesCase ? [] : [.caseInsensitive, .diacriticInsensitive]
         if direction == .backward { options.insert(.backwards) }
         let nearby = direction == .forward ? range.upperBound..<text.length : 0..<range.lowerBound
         for part in [nearby, 0..<text.length] {
-            let found = text.range(of: query.text, options: options, range: NSRange(part))
+            let found = text.range(of: wanted, options: options, range: NSRange(part))
             if found.location != NSNotFound, found.length > 0 { return found.location..<NSMaxRange(found) }
         }
         return nil

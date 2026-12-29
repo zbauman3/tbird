@@ -76,6 +76,13 @@ public struct SpokenText: Hashable, Sendable {
         "that", "the", "their", "then", "there", "they", "this", "to", "we", "what", "when", "where", "which", "while", "who", "with", "you", "your",
     ]
 
+    /// Recognizers write "don't", and typing makes that "don’t". "6'" is a length, and stays.
+    public static func withCurlyApostrophes(_ text: String) -> String {
+        text.replacing(/([0-9]?)'(\p{L}?)/) { match in
+            match.output.1.isEmpty || !match.output.2.isEmpty ? "\(match.output.1)’\(match.output.2)" : String(match.output.0)
+        }
+    }
+
     /// Punctuation that goes right after a word.
     fileprivate static let closing: Set<Character> = [".", ",", ";", ":", "!", "?", "…"]
 }
@@ -93,7 +100,7 @@ extension MarkList {
 
         var parts: [SpokenText.Part] = [], start = phrase.startIndex
         func addWords(to end: String.Index) {
-            let text = phrase[start..<end].trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = SpokenText.withCurlyApostrophes(phrase[start..<end].trimmingCharacters(in: .whitespacesAndNewlines))
             if !text.isEmpty { parts.append(.words(text)) }
         }
         // A name can have a written mark inside it, such as a line break between its words.

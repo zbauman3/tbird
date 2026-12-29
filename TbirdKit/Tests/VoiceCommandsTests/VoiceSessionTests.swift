@@ -53,6 +53,18 @@ private struct BrokenModel: DecisionModel {
         #expect(!editor.canPerform(.undo))
     }
 
+    @Test func apostrophesAreAsInTypedText() async {
+        editor.perform(.insertText(" I don’t."))
+        await say("select the word don't")
+        #expect(editor.selectedText == "don’t")
+        await say("replace four with it's")
+        #expect(editor.document.text == "One two. Three it’s five. I don’t.")
+        voice.mode = .dictation
+        editor.perform(.select(33..<33))
+        await say("I can't")
+        #expect(editor.document.text.hasSuffix("I don’t I can’t."))
+    }
+
     @Test func selectsThenActs() async {
         await say("select the last word", "make it bold")
         #expect(editor.selectedText == "five")

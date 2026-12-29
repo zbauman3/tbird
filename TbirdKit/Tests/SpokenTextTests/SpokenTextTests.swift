@@ -65,6 +65,13 @@ func quoteNeedsUnquote(phrase: String, text: String) {
     #expect(MarkList.standard.text(from: phrase).written(after: nil).text == text)
 }
 
+@Test(arguments: [
+    ("I don't know", "I don’t know"), ("the boys' car", "the boys’ car"), ("in the 1990's", "in the 1990’s"), ("it's 'cause he's 6' tall", "it’s ’cause he’s 6' tall"),
+])
+func apostrophesLookAsWhenTyped(phrase: String, text: String) {
+    #expect(MarkList.standard.text(from: phrase).written(after: "a").text == text)
+}
+
 @Test func nextLineOnlyCountsAloneInText() {
     #expect(MarkList.standard.text(from: "Next line.").marks.map(\.id) == ["new-line"])
     #expect(MarkList.standard.text(from: "the next line is long").marks.isEmpty)

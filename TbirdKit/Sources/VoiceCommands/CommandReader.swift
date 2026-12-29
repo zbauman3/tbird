@@ -266,7 +266,7 @@ public struct CommandReader: Sendable {
         guard let joint = words.texts.firstIndex(of: "with"), joint > 0,
               let after = node.textAfter.compactMap({ WordPattern.prepared($0).firstMatch(in: words.texts)?.upperBound }).max(), after <= joint
         else { return }
-        reading.details.replacement = cleaned(words.text(from: joint + 1))
+        reading.details.replacement = cleaned(words.text(from: joint + 1)).map(SpokenText.withCurlyApostrophes)
         guard after < joint else { return }
         let start = words.words[after].range.lowerBound, end = words.words[joint].range.lowerBound
         let subject = Words(String(words.original[start..<end]))
