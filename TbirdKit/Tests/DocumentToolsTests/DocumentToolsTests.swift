@@ -290,7 +290,7 @@ private func paragraph(_ runs: Run..., style: NamedStyle = .normal, change: (ino
     @Test func cellsThatAreNotThereAreRefused() async {
         let session = openTable(), before = session.document
         let bad: [[String: JSON]] = [
-            ["table": 2, "cell_color": "blue"], ["table": 0, "bold": true], ["row": 3, "bold": true], ["column": 9, "bold": true], ["text": "Stock", "cell_color": "blue"],
+            ["table": 2, "cell_color": "blue"], ["table": 0, "bold": true], ["table": .number(Double(Int.min)), "bold": true], ["row": 3, "bold": true], ["column": 9, "bold": true], ["text": "Stock", "cell_color": "blue"],
             ["paragraphs": "selection", "cell_color": "blue"], ["paragraphs": "selection", "row": 1, "bold": true], ["row": "1", "bold": true], ["row": 1],
         ]
         for properties in bad { #expect(await format(properties).isError, "\(properties)") }

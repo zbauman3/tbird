@@ -49,7 +49,7 @@ extension DocumentTools {
         guard number != nil || row != nil || column != nil else { return nil }
         let tables = tables(in: document)
         guard !tables.isEmpty else { throw Problem(message: "The document has no tables.") }
-        if let number, !tables.indices.contains(number - 1) { throw Problem(message: "There is no table \(number). The document has \(tables.count).") }
+        if let number, !(1...tables.count).contains(number) { throw Problem(message: "There is no table \(number). The document has \(tables.count).") }
         let chosen = number.map { [tables[$0 - 1]] } ?? tables
         let sizes = chosen.compactMap(document.table(at:))
         guard sizes.contains(where: { table in row.map { 1...table.rows.count ~= $0 } != false && column.map { 1...table.columnCount ~= $0 } != false }) else {
