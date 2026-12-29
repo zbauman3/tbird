@@ -85,7 +85,7 @@ prepare() {
     rm -rf "$build"
     # Without the base entitlements, nobody can attach a debugger to it.
     xcodebuild -project tbird.xcodeproj -scheme tbird -configuration Release -destination 'generic/platform=macOS' -derivedDataPath "$build" \
-        UPDATE_FEED="$feed" CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build > "$out/build.log" 2>&1 || fail "the build failed. See $out/build.log."
+        UPDATE_FEED="$feed" ASSETCATALOG_COMPILER_APPICON_NAME=AppIcon CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build > "$out/build.log" 2>&1 || fail "the build failed. See $out/build.log."
     cp -cR "$build/Build/Products/Release/tbird.app" "$out/app/"
     sign
     check_app
@@ -124,6 +124,7 @@ check_app() {
     done
     info="$app/Contents/Info.plist" record="$app/Contents/Resources/Build.plist"
     [ "$(plist CFBundleShortVersionString "$info") $(plist CFBundleVersion "$info")" = "$version $version" ] || fail "the app has the wrong version."
+    [ "$(plist CFBundleIconName "$info")" = AppIcon ] || fail "the app has the icon for development."
     [ "$(plist SUFeedURL "$info")" = "$feed" ] || fail "the app does not know where to look for updates."
     [ "$(plist SUPublicEDKey "$info")" = "$key" ] || fail "the app has the wrong key for updates."
     [ "$(plist Commit "$record")" = "$(git rev-parse --short=7 HEAD)" ] && [ "$(plist HasChanges "$record")" = false ] || fail "the app was not made from the last commit."

@@ -10,3 +10,7 @@ CODE_SIGN_IDENTITY = -
 // Where tbird looks for new versions. Only tools/release/release.sh sets this, so that a published version never
 // replaces a build for development.
 UPDATE_FEED =
+
+// The icon with a hammer, so that nobody takes a build for development for the published tbird. Only
+// tools/release/release.sh uses AppIcon.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon-Development

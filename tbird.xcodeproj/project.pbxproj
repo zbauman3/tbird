@@ -22,6 +22,7 @@
 		A1B1D0000000000000000087 /* KeyMapping in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000088 /* KeyMapping */; };
 		A1B1D0000000000000000077 /* SettingsWindow in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000078 /* SettingsWindow */; };
 		A1B1D0000000000000000056 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000055 /* AppIcon.icon */; };
+		A1B1D0000000000000000092 /* AppIcon-Development.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000091 /* AppIcon-Development.icon */; };
 		A1B1D0000000000000000045 /* VoiceModels in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000044 /* VoiceModels */; };
 		A1B1D0000000000000000032 /* WordFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000022 /* WordFormat */; };
 		A1B1D0000000000000000005 /* tbird.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = tbird.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -31,6 +32,7 @@
 		A1B1D0000000000000000046 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 		A1B1D00000000000000000A0 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
 		A1B1D0000000000000000055 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
+		A1B1D0000000000000000091 /* AppIcon-Development.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Development.icon"; sourceTree = "<group>"; };
 		A1B1D0000000000000000044 /* VoiceModels */ = {isa = PBXFileReference; lastKnownFileType = folder; path = VoiceModels; sourceTree = "<group>"; };
 		A1B1D0000000000000000040 /* Sources */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
 		A1B1D0000000000000000003 = {
@@ -47,6 +49,7 @@
 			children = (
 				A1B1D0000000000000000040,
 				A1B1D0000000000000000055,
+				A1B1D0000000000000000091,
 				A1B1D0000000000000000046,
 				A1B1D00000000000000000A0,
 				A1B1D0000000000000000041,
@@ -100,6 +103,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1B1D0000000000000000056 /* AppIcon.icon in Resources */,
+				A1B1D0000000000000000092 /* AppIcon-Development.icon in Resources */,
 				A1B1D0000000000000000045 /* VoiceModels in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -237,7 +241,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A1B1D00000000000000000A0 /* App.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/tbird.entitlements;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -257,7 +260,6 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A1B1D00000000000000000A0 /* App.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/tbird.entitlements;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;

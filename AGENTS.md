@@ -79,7 +79,7 @@ Large types are split by topic into files such as `EditorTextView+Clipboard.swif
 
 `tools/claude-extension/` is what tbird > AI Access > Add to Claude Desktop… installs. The app target lives in `App/`, and the package lives in `TbirdKit/`. `tools/voice-model/` trains the models for voice commands, and `tools/release/` publishes versions. Only `App/Sources/VoiceModels.swift` knows which models exist.
 
-`App/AppIcon.icon` is the app icon. Open it in Icon Composer to change it, then run `tools/export-logo.sh` for the README and the extension (ADR-0032).
+`App/AppIcon.icon` is the app icon. Open it in Icon Composer to change it, then run `tools/export-logo.sh` for the README, the extension, and the icon for development (ADR-0032). That one is `App/AppIcon-Development.icon`, which has a hammer. Every build has it, except published versions.
 
 ## Build, run, and test
 
@@ -177,7 +177,7 @@ TbirdKit/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account tbird -x ~
 
 On a new Mac, `-f` in place of `-x` puts it back. Never print the key, and never commit it.
 
-**Builds for development** have no Check for Updates…, so that a published version never replaces them. "With changes" after the commit in tbird > About tbird means that a build has edits that were never committed. Do not hand out such a build.
+**Builds for development** have no Check for Updates…, so that a published version never replaces them, and an icon with a hammer. "With changes" after the commit in tbird > About tbird means that a build has edits that were never committed. Do not hand out such a build.
 
 `App/Version.xcconfig` is the only place that sets the version. Every build also records its commit, and the About window shows both.
 

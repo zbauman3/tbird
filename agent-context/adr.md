@@ -372,6 +372,8 @@ Documents only set a label (`UTTypeIconText`). macOS then draws a page with the 
 
 **Consequences:** Xcode makes all sizes and the dark, clear, and tinted looks from this one file. The one separate image is `tools/claude-extension/icon.png`, for the README and the Claude Desktop extension. `tools/export-logo.sh` makes it again after a change.
 
+**Development (2026-12-29):** Builds that are not published have the same icon with a hammer across it, because the project owner uses both and has to tell them apart in the Dock. `tools/make-development-icon.py` makes it from the real one. `App/App.xcconfig` uses it for every build, and only `tools/release/release.sh` asks for the normal one, and checks that it got it.
+
 ## ADR-0031: Give the voice model a function for each input length
 
 - **Date:** 2026-12-24
