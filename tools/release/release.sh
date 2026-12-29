@@ -3,6 +3,7 @@
 #
 #   tools/release/release.sh 0.2.0              Needs tools/release/notes/0.2.0.md first
 #   tools/release/release.sh --prepare 0.2.0    Everything up to publishing
+#   tools/release/release.sh --no-deltas 0.2.0  Without small updates. Use it when the voice model changed
 #
 # It stops at the first problem. Run it again to go on: what is finished and still fits is not done twice. Installed
 # copies only hear about a version in the very last step, once its files are on GitHub. AGENTS.md explains the rest.
@@ -19,8 +20,15 @@ step() { printf '\n== %s\n' "$1"; }
 plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
 is_newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 
-only_prepare=false
-if [ "${1:-}" = --prepare ]; then only_prepare=true; shift; fi
+only_prepare=false deltas=3
+while :; do
+    case "${1:-}" in
+        --prepare) only_prepare=true ;;
+        --no-deltas) deltas=0 ;;
+        *) break ;;
+    esac
+    shift
+done
 version="${1:-}"
 echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || fail "say which version, such as: tools/release/release.sh 0.2.0"
 tag="v$version"
@@ -130,13 +138,13 @@ check_app() {
 }
 
 # Lists only this version, because everyone goes straight to the newest one. Copies of the last versions get a small
-# update with only what changed. All others download everything.
+# update with only what changed. All others download everything, and so does everyone with --no-deltas.
 make_appcast() {
     work="$out/work"
     mkdir "$work"
     cp -c "$image" "$work/"
     cp "$notes" "$work/tbird-$version.md"
-    for old in $(gh release list --repo "$repository" --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' | sed -n 's/^v\([0-9.]*\)$/\1/p' | sort -Vr | head -3); do
+    [ "$deltas" = 0 ] || for old in $(gh release list --repo "$repository" --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' | sed -n 's/^v\([0-9.]*\)$/\1/p' | sort -Vr | head -3); do
         [ "$old" != "$version" ] || continue
         file="build/releases/$old/files/tbird-$old.dmg"
         if [ ! -f "$file" ]; then
@@ -153,7 +161,7 @@ make_appcast() {
     cache="$HOME/Library/Caches/Sparkle_generate_appcast"
     [ -e "$cache" ] && had_cache=true || had_cache=false
     "$sparkle/generate_appcast" --account tbird --download-url-prefix "$downloads" --link "https://github.com/$repository" \
-        --embed-release-notes --maximum-versions 1 --maximum-deltas 3 "$work" > "$out/appcast.log" 2>&1 || { cat "$out/appcast.log"; fail "the update could not be signed."; }
+        --embed-release-notes --maximum-versions 1 --maximum-deltas "$deltas" "$work" > "$out/appcast.log" 2>&1 || { cat "$out/appcast.log"; fail "the update could not be signed."; }
     $had_cache || rm -rf "$cache"
     for delta in "$work"/*.delta; do [ ! -f "$delta" ] || mv "$delta" "$out/files/"; done
     mv "$work/appcast.xml" "$out/appcast.xml"

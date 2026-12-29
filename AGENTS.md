@@ -154,6 +154,7 @@ tools/release/release.sh 0.2.0
 - It uploads about 800 MB, because of the voice model, so run it in the background.
 - macOS may ask whether `generate_appcast` can use the key for updates. Only the owner can answer. "Always Allow" stops it from asking again, until Sparkle is updated.
 - `--prepare` before the version stops before anything is published. The files are in `build/releases/`.
+- `--no-deltas` before the version skips the small updates, so everyone downloads all of tbird. Use it when the voice model changed since the last version: comparing two models takes about 45 minutes for each older version. The script does not check this itself. Files that are ready already are used as they are, with or without small updates.
 
 **When something goes wrong**
 
