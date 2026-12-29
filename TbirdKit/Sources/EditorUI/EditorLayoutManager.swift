@@ -73,11 +73,13 @@ final class EditorLayoutManager: NSLayoutManager {
         return extraLineFragmentUsedRect.offsetBy(dx: container.lineFragmentPadding, dy: 0)
     }
 
-    /// The text view asks what is in the part that it has to draw, and draws nothing if there is no text. While scrolling
-    /// slowly, that part is thin, and can be all space in a row of a table. The borders beside it still have to be drawn.
+    /// The text view asks what is in the part that it has to draw. The system only looks at text there, and only at what is
+    /// laid out so far. So it can miss a row of a table, or some of its cells, when the part has none of their text. Their
+    /// borders still have to be drawn.
     override func glyphRange(forBoundingRect bounds: NSRect, in container: NSTextContainer) -> NSRange {
         let glyphs = super.glyphRange(forBoundingRect: bounds, in: container)
-        return glyphs.length > 0 ? glyphs : glyphsOfTableRows(in: bounds) ?? glyphs
+        guard let rows = glyphsOfTableRows(in: bounds) else { return glyphs }
+        return glyphs.length > 0 ? glyphs.union(rows) : rows
     }
 
     /// Where the text container is being drawn, which differs between the window and paper.

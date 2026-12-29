@@ -46,7 +46,7 @@ extension EditorLayoutManager {
 
     private static let widestBorder: CGFloat = 10
 
-    /// The glyphs of the table rows in a part that has no text, or `nil` if there is no table either.
+    /// The glyphs of the whole table rows at the edges of a part and between them, or `nil` if there are none.
     func glyphsOfTableRows(in part: NSRect) -> NSRange? {
         // Half of a border is outside of its row.
         let rows = [part.minY - Self.widestBorder, part.midY, part.maxY + Self.widestBorder].compactMap { tableRow(at: NSPoint(x: part.midX, y: $0)) }

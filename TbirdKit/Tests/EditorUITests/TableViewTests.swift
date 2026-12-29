@@ -107,6 +107,35 @@ private func longTable() throws -> (EditorSession, EditorViewController, EditorT
     withExtendedLifetime(controller) {}
 }
 
+/// Text is laid out no further than it is needed. The first row then lacked the borders of all cells but the first, when
+/// drawing ended in it.
+@MainActor
+@Test(arguments: [1, 3, 8]) func aTableStartsWithAllOfItsBorders(partHeight: Int) throws {
+    let words = Paragraph(String(repeating: "Some words before the table. ", count: 30))
+    let table = Table(cells: [["one", "two", "three"], ["four", "five", "six"]].map { $0.map { Cell([Paragraph($0)]) } })
+    func draw(_ y: CGFloat, finishingLayout: Bool) throws -> (picture: NSBitmapImageRep, top: CGFloat) {
+        let controller = EditorViewController(session: EditorSession(document: RichDocument([.paragraph(words), .table(table), .paragraph(words)])))
+        let view = controller.textView
+        view.setFrameSize(NSSize(width: 640, height: 600))
+        let manager = try #require(view.layoutManager as? EditorLayoutManager), container = try #require(view.textContainer)
+        if finishingLayout { manager.ensureLayout(for: container) } else { manager.invalidateLayout(forCharacterRange: NSRange(location: 0, length: view.string.utf16.count), actualCharacterRange: nil) }
+        let picture = try #require(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 640, pixelsHigh: partHeight, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        view.cacheDisplay(in: NSRect(x: 0, y: y, width: 640, height: CGFloat(partHeight)), to: picture)
+        manager.ensureLayout(for: container)
+        let first = try #require(manager.tableRow(at: NSPoint(x: 40, y: manager.usedRect(for: container).midY)))
+        withExtendedLifetime(controller) {}
+        return (picture, first.rect.minY + view.textContainerOrigin.y)
+    }
+    let top = try draw(0, finishingLayout: true).top.rounded(.down)
+    for y in stride(from: top - 40, to: top + 60, by: 1) {
+        let finished = try draw(y, finishingLayout: true).picture, unfinished = try draw(y, finishingLayout: false).picture
+        #expect(memcmp(finished.bitmapData, unfinished.bitmapData, finished.bytesPerRow * partHeight) == 0, "At \(y), with the table at \(top)")
+    }
+}
+
 @MainActor
 @Test func cellsAreFoundAnywhereInALongTable() throws {
     let (session, controller, view) = try longTable()
