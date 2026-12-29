@@ -3,18 +3,22 @@
     <channel>
         <title>tbird</title>
         <item>
-            <title>0.2.1</title>
-            <pubDate>Mon, 28 Dec 2026 14:59:52 -0600</pubDate>
+            <title>0.3.0</title>
+            <pubDate>Tue, 29 Dec 2026 09:20:16 -0600</pubDate>
             <link>https://github.com/zbauman3/tbird</link>
-            <sparkle:version>0.2.1</sparkle:version>
-            <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
+            <sparkle:version>0.3.0</sparkle:version>
+            <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>27.3</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- Windows no longer turn a little gray after you use a menu or switch between apps.
+            <description sparkle:format="markdown"><![CDATA[**Dictation only writes the punctuation you say.** Say "comma", "period", or "question mark". It no longer adds any by itself.
+
+- Voice commands understand more ways to say things, and ask "yes or no" less often.
+- You can say which one you mean, such as "delete the third word", or "delete the rest of the paragraph".
+- "Don't delete that" does nothing now. If one part of a command cannot work, none of it runs.
+- Zoom is in the bar at the top.
+- Help > tbird Help lists what you can say.
+- Fixes for two crashes, spelling marks, and pasted lists.
 ]]></description>
-            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.2.1/tbird-0.2.1.dmg" length="789245204" type="application/octet-stream" sparkle:edSignature="IRIX2E0xCloXJXrHGLuD/IPCUQ3A8bOBIoDUCef1big2/qGE+dwXQbDx1LKT3s0cquJRvR4Ml4aBLK0u1S/dCg=="/>
-            <sparkle:deltas>
-                <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.2.1/tbird0.2.1-0.2.0.delta" sparkle:deltaFrom="0.2.0" length="224774" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976512" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="voMHwLZJ6nUIiKEuH0ty/poaSqDdN/3vRtd45BktsD4YVS+3x6N1uICuad+QgoEYTBAkTCXUtbF7X0MJPqxOBw=="/>
-            </sparkle:deltas>
+            <enclosure url="https://github.com/zbauman3/tbird/releases/download/v0.3.0/tbird-0.3.0.dmg" length="789297690" type="application/octet-stream" sparkle:edSignature="qehnuY+R5kBqMarBlBTWme62NwJGlCCPfBbEKdTgDKuWS/XCMyGxmUUNXZSanKh/87Ce6ySThoZYfnvb+ne7CA=="/>
         </item>
     </channel>
 </rss>
