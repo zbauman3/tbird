@@ -23,7 +23,8 @@ public struct PhraseExample: Hashable, Sendable {
     /// Whether readings mean what the example says. How a phrase is refused does not matter, because
     /// models may see different reasons.
     public func matches(_ readings: [Reading]) -> Bool {
-        let found = readings.contains { !$0.isUnderstood } ? [] : readings.map(\.code)
+        // Nothing happens for what does not exist, either.
+        let found = readings.contains { !$0.isUnderstood || codes.isEmpty && $0.path.first == "missing" } ? [] : readings.map(\.code)
         return found.count == codes.count && zip(found, codes).allSatisfy { found, expected in
             found == expected || (found.hasPrefix("refused") && expected.hasPrefix("refused"))
         }

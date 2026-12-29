@@ -29,7 +29,7 @@ struct PhraseNumbers {
         return used.contains(index) ? nil : Words.number(texts[index]) ?? tuning.amounts[texts[index]].map(Double.init)
     }
 
-    /// "The third word", "the second to last word", or "word 3". "The first word" is up to the model, like "the last word".
+    /// "The third word", "the second to last word", "the word before last", or "word 3". "The first word" is up to the model, like "the last word".
     mutating func place(of unit: TextUnit) -> Target.Place? {
         index(of: unit.rawValue).flatMap { place(ofUnitAt: $0) }
     }
@@ -47,10 +47,14 @@ struct PhraseNumbers {
         guard texts[unitIndex] != "document" else { return nil }
         let isFromEnd = unitIndex > 0 && texts[unitIndex - 1] == "last"
         let skipped = isFromEnd ? ["last", "to", "from", "the"] : ["whole", "entire", "full"]
-        if let index = texts[..<unitIndex].lastIndex(where: { !skipped.contains($0) }), let number = Words.ordinal(texts[index]), number > 1 {
-            used.insert(index)
-            return Target.Place(position: isFromEnd ? .last : .first, number: number)
+        if let index = texts[..<unitIndex].lastIndex(where: { !skipped.contains($0) }) {
+            if let number = Words.ordinal(texts[index]), number > 1 {
+                used.insert(index)
+                return Target.Place(position: isFromEnd ? .last : .first, number: number)
+            }
+            if isFromEnd, texts[index...].starts(with: ["next", "to"]) { return Target.Place(position: .last, number: 2) }
         }
+        if texts[(unitIndex + 1)...].starts(with: ["before", "last"]) { return Target.Place(position: .last, number: 2) }
         // "Make the paragraph 18 points", and "make this word 18", are about something else.
         let before = unitIndex > 0 ? texts[unitIndex - 1] : "", next = texts[(unitIndex + 1)...].firstIndex { $0 != "number" }
         guard !tuning.wordsBeforeNamedUnit.contains(before), !texts[unitIndex].hasSuffix("s"), let next, next - unitIndex <= 2,
@@ -88,6 +92,23 @@ struct PhraseNumbers {
             guard let unit, let index = index(of: unit) else { return false }
             return ["every", "each", "all"].contains(texts[..<index].last { !["the", "single", "empty"].contains($0) })
         }
+    }
+
+    /// Whether the phrase names more than one place, such as "the first and last word", or "the last word and the next sentence".
+    func hasOtherPlaces(besides target: Target) -> Bool {
+        guard let unit = target.textUnit, unit != .document, let unitIndex = index(of: unit.rawValue) else { return false }
+        let container = target.container.flatMap { index(of: $0.rawValue, from: unitIndex + 1) }
+        let units = TextUnit.allCases.filter { $0 != .document }.map(\.rawValue) + ["letter"]
+        func isPlace(_ text: String) -> Bool { ["last", "next", "previous"].contains(text) || Words.ordinal(text) != nil }
+        let hasOtherUnit = texts.indices.contains { index in
+            guard index != unitIndex, index != container, units.contains(where: { texts[index] == $0 || texts[index] == $0 + "s" }) else { return false }
+            // "The letters of the next word" are the word.
+            let isAllOfIt = index < unitIndex && texts[index].hasSuffix("s") && ["of", "in"].contains(texts[index + 1])
+                && (index == 0 || !isPlace(texts[index - 1]) && amount(at: index - 1) == nil)
+            return !isAllOfIt
+        }
+        if hasOtherUnit { return true }
+        return unitIndex >= 3 && isPlace(texts[unitIndex - 1]) && ["and", "or"].contains(texts[unitIndex - 2]) && isPlace(texts[unitIndex - 3])
     }
 
     /// Whether a place such as "third" belongs to something that cannot be counted, as in "the third row".

@@ -18,7 +18,7 @@ Say one command, and stop for a moment. Most commands work on the text that is s
 | Select more | “add the next word”<br>“select to the end of the paragraph” | Keeps what is selected already. |
 | Select everything, or nothing | “select all”<br>“deselect” | |
 | **Changing words** | | |
-| Delete | “delete”<br>“delete the last sentence” | Deletes what is selected. If nothing is, it deletes one character. To delete a certain word, select it first. |
+| Delete | “delete”<br>“delete the last sentence”<br>“delete the rest of the paragraph” | Deletes what is selected. If nothing is, it deletes one character. To delete a certain word, select it first. |
 | Replace | “replace good with great”<br>“replace all cats with dogs”<br>“replace that with apple” | The first one changes only the next place. “Replace that” needs selected text. |
 | Cut, copy, and paste | “copy that”<br>“cut that”<br>“paste”<br>“paste without styles” | Cut and copy need selected text. “Without styles” leaves out fonts, colors, and the like. |
 | Capital letters | “uppercase”<br>“lowercase”<br>“title case” | Needs selected text. Title Case Looks Like This. |

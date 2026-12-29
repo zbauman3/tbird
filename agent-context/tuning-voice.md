@@ -41,6 +41,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 | A number is missing, or counts the wrong thing | `PhraseNumbers.swift`. Number words, such as "couple", are in `VoiceTuning.swift`, or in `Words.swift` if they mean the same everywhere |
 | `refused`, because of a harmless word | Add the word to `fillers` in `VoiceTuning.swift`. If people pause after it, as after "whoops", also add it to `interjections` in `CommandReader.swift` |
 | It asks too often, or not often enough | `askBelow` in `VoiceTuning.swift` |
+| Something happens for a phrase that is no command, or asks for what does not exist | `Commands/Missing.swift`. It refuses "don’t delete that" and "how do I delete a row", for every model |
 | Understood, but the message does not help | `Refusals.swift` |
 | Two commands were read as one, or one as two | `CommandTree.split` in `CommandReader.swift` |
 

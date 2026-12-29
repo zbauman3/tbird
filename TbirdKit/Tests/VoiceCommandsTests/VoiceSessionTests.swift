@@ -62,16 +62,25 @@ private struct BrokenModel: DecisionModel {
         ("delete the first word of the previous paragraph", "Two. Three four.\nSix. Seven eight nine.\nTen eleven."),
         ("delete the last couple of words", "One two. Three four.\nSix. Seven.\nTen eleven."),
         ("delete paragraph 3", "One two. Three four.\nSix. Seven eight nine.\n"),
+        ("delete the word before last", "One two. Three four.\nSix. Seven nine.\nTen eleven."),
+        // The cursor is inside "eight".
+        ("delete the rest of the sentence", "One two. Three four.\nSix. Seven ei\nTen eleven."),
+        ("delete from here to the end", "One two. Three four.\nSix. Seven ei"),
+        ("delete everything before the cursor", "ght nine.\nTen eleven."),
         // None of these may do something else instead.
-        ("delete the seventh word", nil), ("delete the third paragraph of the paragraph", "One two. Three four.\nSix. Seven eight nine.\n"),
+        ("delete the seventh word", nil), ("delete the third paragraph of the paragraph", nil),
         ("delete the last few words", nil), ("delete the first word of each paragraph", nil), ("delete the fourth row", nil),
+        ("delete the first and last word", nil), ("delete words 2 through 4", nil), ("delete the rest of the next sentence", nil),
+        ("don’t delete this sentence", nil), ("delete everything except this word", nil), ("move this sentence up", nil),
     ] as [(String, String?)])
     func numbersFindTheRightText(phrase: String, text: String?) async {
         let before = "One two. Three four.\nSix. Seven eight nine.\nTen eleven."
         editor.perform(.selectAll)
         editor.perform(.insertPlainText(before, matchingDestination: true, addingSpaces: false))
-        editor.perform(.select(31..<31))
+        editor.perform(.select(34..<34))
         await say(phrase)
+        // Such a large part is not deleted without asking.
+        if voice.feedback?.kind == .question { await say("yes") }
         #expect(editor.document.text.lowercased() == (text ?? before).lowercased(), "\(voice.feedback?.message ?? "")")
         #expect(voice.feedback?.kind == (text == nil ? .refused : .done))
     }

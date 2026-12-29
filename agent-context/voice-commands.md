@@ -87,7 +87,8 @@ Navigate, Select, and Change all use this to say which text is meant.
 - **First and last** count within something larger. "Last word" is the last word of the sentence, unless the phrase says more, such as "last word of the paragraph". In the same way, "last sentence" is the last one of the paragraph, and "last paragraph" the last one of the document.
 - **Numbered ones** count in the same way: "the third word" is the third one of the sentence.
 - **What it is in** can be somewhere else, too: "the last word of the next paragraph". That paragraph is selected first, as its own step.
-- **Plain code finds all numbers** (`PhraseNumbers`), whatever the model is. A number that counts nothing, as in "the second row", is refused. So are "a few words", because nobody knows how many, and "every paragraph", because commands change one place at a time.
+- **A part of it** goes from the cursor to one side: "the rest of the paragraph", "to the start of the sentence", "everything after this", "from here to the end".
+- **Plain code finds all numbers** (`PhraseNumbers`), whatever the model is. A number that counts nothing, as in "the second row", is refused. So are "a few words", because nobody knows how many, and "every paragraph", "the first and last word", and "everything except this", because commands change one place at a time.
 - **Asking for more than there are** takes all there are. If there are none, the user gets feedback.
 
 - **Lines** are refused with a suggestion, because they depend on the width of the window.

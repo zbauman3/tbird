@@ -23,6 +23,9 @@ public struct Target: Hashable, Sendable {
     /// Where that is, if it is not the one with the cursor: "the last word of the next paragraph".
     public var containerPlace: Place?
 
+    /// Only the part of the unit on one side of the cursor: "the rest of the paragraph", or "up to the start of the sentence".
+    public var rest: Direction?
+
     /// One of several units.
     public struct Place: Hashable, Sendable {
         public var position: Position
@@ -59,6 +62,7 @@ public struct Target: Hashable, Sendable {
 
     func steps(countingFrom side: Position) -> [VoiceStep] {
         guard let textUnit else { return [refusal] }
+        if let rest { return [.run(.moveToEdge(rest, textUnit, extending: true)), .requireSelection] }
         let step = VoiceStep.run(.selectUnit(textUnit, unit == .document ? .current : choice(countingFrom: side)))
         guard let container, let containerPlace, let outer = Unit(rawValue: container.rawValue) else { return [step] }
         return Target(unit: outer, position: containerPlace.position, number: containerPlace.number).steps(countingFrom: .next) + [step]
@@ -68,6 +72,7 @@ public struct Target: Hashable, Sendable {
     var refusal: VoiceStep { unit == .named ? Self.namedRefusal : Self.linesRefusal }
 
     static let placeRefusal = VoiceStep.refuse("I can only find words, sentences, and paragraphs by number, as in “select the third word”.")
+    static let restRefusal = VoiceStep.refuse("I can only do that from the cursor to the start or end of what it is in, as in “delete the rest of the paragraph”.")
     static let eachRefusal = VoiceStep.refuse("I can only change one place at a time. For the whole document, say “select all” first.")
     static let vagueRefusal = VoiceStep.refuse("How many? Say a number, as in “3 words” or “3 times”.")
     static let namedRefusal = VoiceStep.refuse("I can only do that with selected text. Say “select” and the words first.")
@@ -75,12 +80,13 @@ public struct Target: Hashable, Sendable {
 
     /// A short, stable form for tests and logs, such as "word last 3 of paragraph" and "word first number 3".
     var code: String {
-        [unit.rawValue, position?.rawValue, count.map(String.init), number.map { "number \($0)" },
+        [unit.rawValue, rest.map { $0 == .forward ? "to end" : "to start" }, position?.rawValue, count.map(String.init), number.map { "number \($0)" },
          container.map { "of \($0.rawValue)" }, containerPlace?.position.rawValue, containerPlace?.number.map { "number \($0)" }].compactMap { $0 }.joined(separator: " ")
     }
 
     var description: String {
         if unit == .named { return "the named text" }
+        if let rest { return "to the \(rest == .forward ? "end" : "start") of the \(unit.rawValue)" }
         let name = unit.rawValue, outer = containerPlace.map { Self.name($0) + " " } ?? "", container = container.map { " of the \(outer)\($0.rawValue)" } ?? ""
         if let position, number != nil { return "the \(Self.name(Place(position: position, number: number))) \(name)\(container)" }
         let number = count.map { $0 == 1 ? "" : "\($0) " } ?? ""
@@ -90,6 +96,24 @@ public struct Target: Hashable, Sendable {
 }
 
 extension Target {
+    /// How people name the part of a unit after or before the cursor.
+    private static let restPhrases: [(Direction, [String])] = [
+        (.forward, ["rest of", "to the end", "until the end", "till the end", "through the end", "from here on"] + around(["after", "below", "following"])),
+        (.backward, ["to the start", "to the beginning", "until the start", "until the beginning"] + around(["before", "above"])),
+    ]
+
+    /// "Everything after the second paragraph" is another place, so only the cursor counts here.
+    private static func around(_ words: [String]) -> [String] {
+        words.flatMap { word in ["everything", "all", "all the text", "the text"].flatMap { all in ["this", "that", "here", "it", "the cursor"].map { "\(all) \(word) \($0)" } } }
+    }
+
+    static let restVocabulary = Set(restPhrases.flatMap(\.1).flatMap { WordPattern.prepared($0).words } + ["from"])
+
+    /// The side of the cursor that a phrase is about, if it says so.
+    static func rest(in words: Words) -> Direction? {
+        restPhrases.first { $0.1.contains { WordPattern.prepared($0).firstMatch(in: words.texts) != nil } }?.0
+    }
+
     /// "next", "3rd", or "2nd to last"
     private static func name(_ place: Place) -> String {
         guard let number = place.number.map(Words.ordinal) else { return place.position.rawValue }

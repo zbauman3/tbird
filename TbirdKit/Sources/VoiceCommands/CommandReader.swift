@@ -170,8 +170,8 @@ public struct CommandReader: Sendable {
         var result: [Reading] = []
         for part in tree.split(phrase) {
             let part = VoiceHints.misheardCommands[Words(part).texts] ?? part
-            if let listed = try await listedReading(of: part) { result.append(listed); continue }
-            let reading = try await readOne(part)
+            let listed = try await listedReading(of: part)
+            let reading = if let listed { listed } else { try await readOne(part) }
             let missing = tree.missing.first { $0.explains(reading) }
             result.append(missing.map { Reading(missing: $0, phrase: part) } ?? reading)
         }
@@ -213,7 +213,8 @@ public struct CommandReader: Sendable {
             reading.path.append(node.id)
         }
         // The unknown words of "select the word banana" are what to look for.
-        if tuning.knowsOnlyListedWords, let sibling = parent.child(node.searchSibling), !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
+        if tuning.knowsOnlyListedWords, let sibling = parent.child(node.searchSibling), Target.rest(in: words) == nil,
+           !unknownWords(in: words, known.union(TargetQuestions.vocabulary)).isEmpty {
             node = sibling
             isDirect = false
             reading.path[reading.path.count - 1] = node.id
@@ -226,14 +227,19 @@ public struct CommandReader: Sendable {
             if !node.textAfter.isEmpty { reading.details.text = capturedText(node.textAfter, words) }
             let rest = node.phrasesNameTarget ? words : words.without(node.phrases)
             var numbers = PhraseNumbers(rest, tuning)
-            if node.usesTarget { reading.details.target = try await target(in: tuning.knowsOnlyListedWords ? rest.original : phrase, &numbers, &reading) }
+            if node.usesTarget {
+                reading.details.target = try await target(in: tuning.knowsOnlyListedWords ? rest.original : phrase, &numbers, side: Target.rest(in: rest), &reading)
+            }
             if node.textAfter.isEmpty {
                 reading.details.number = numbers.other
                 // Doing something with another number, or in another place, would be wrong.
                 if numbers.isVague { reading.steps = [Target.vagueRefusal]; return reading }
-                if let target = reading.details.target, numbers.isEach(target) { reading.steps = [Target.eachRefusal]; return reading }
+                if let target = reading.details.target, numbers.isEach(target) || numbers.hasOtherPlaces(besides: target) {
+                    reading.steps = [Target.eachRefusal]
+                    return reading
+                }
                 if numbers.hasUnusedPlace { reading.steps = [Target.placeRefusal]; return reading }
-                if reading.details.target != nil { known.formUnion(TargetQuestions.vocabulary) }
+                if let target = reading.details.target { known.formUnion(target.rest == nil ? TargetQuestions.vocabulary : TargetQuestions.vocabulary.union(Target.restVocabulary)) }
                 if tuning.knowsOnlyListedWords, let unknown = unknownWords(in: words, known).first {
                     reading.steps = [.refuse("I don’t know what “\(unknown)” means here.")]
                     return reading
@@ -245,6 +251,20 @@ public struct CommandReader: Sendable {
             if isUp != isDown { reading.details.upOrDown = isUp ? .backward : .forward }
         }
         reading.steps = node.build?(reading.details) ?? []
+        if let target = reading.details.target, target.rest != nil, target.position != nil || target.count != nil { reading.steps = [Target.restRefusal] }
+        // For "select to the end of the sentence", the node itself is about the end.
+        if var target = reading.details.target, target.rest != nil {
+            target.rest = nil
+            var details = reading.details
+            details.target = target
+            if node.build?(details) == reading.steps { reading.details = details }
+        }
+        // The number of "words 2 through 4" would have no effect. Some nodes have theirs in the name, such as "heading2".
+        if let number = reading.details.number, reading.details.target != nil, !node.id.hasSuffix(number.formatted(.number.grouping(.never))) {
+            var details = reading.details
+            details.number = nil
+            if node.build?(details) == reading.steps { reading.steps = [Target.eachRefusal] }
+        }
         if reading.isUnderstood, reading.details.target?.number != nil, !reading.steps.contains(where: \.usesNumber) { reading.steps = [Target.placeRefusal] }
         // Words to look for can be anything.
         let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || PhraseNumbers.canCount($0, tuning) }
@@ -271,9 +291,14 @@ public struct CommandReader: Sendable {
 
     // MARK: Details
 
-    private func target(in text: String, _ numbers: inout PhraseNumbers, _ reading: inout Reading) async throws -> Target? {
-        guard let unit = try await ask(TargetQuestions.unit, about: text, &reading).flatMap(Target.Unit.init) else { return nil }
+    private func target(in text: String, _ numbers: inout PhraseNumbers, side: Direction? = nil, _ reading: inout Reading) async throws -> Target? {
+        // "Delete from here to the end" names no unit.
+        guard let unit = try await ask(TargetQuestions.unit, about: text, &reading).flatMap(Target.Unit.init) ?? side.map({ _ in .document }) else { return nil }
         var target = Target(unit: unit)
+        if let side, unit != .named {
+            target.rest = side
+            if unit == .document { return target }
+        }
         if unit == .document || unit == .named { return target }
         if let place = target.textUnit.flatMap({ numbers.place(of: $0) }) {
             (target.position, target.number) = (place.position, place.number)
@@ -281,6 +306,7 @@ public struct CommandReader: Sendable {
             target.count = numbers.count(of: unit)
             target.position = try await ask(TargetQuestions.position, about: text, &reading).flatMap(Target.Position.init)
         }
+        if target.rest != nil, target.position == .current { target.position = nil }
         if target.position == .first || target.position == .last {
             let container = try await ask(TargetQuestions.container, about: text, &reading).flatMap(TextUnit.init)
             // "The end of the last sentence" does not mean "of the sentence".

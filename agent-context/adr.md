@@ -17,7 +17,7 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
-## ADR-0051: Plain code finds all numbers in voice commands
+## ADR-0051: Plain code finds numbers and limits in voice commands
 
 - **Date:** 2026-12-29
 - **Status:** Accepted
@@ -25,6 +25,8 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 **Context:** The model picks the command and the kind of text, but not numbers. Numbers it did not mention were dropped or misread, and tbird did something else without asking: "delete the third word" deleted the current one, "delete the 3rd word" the next three, "the last couple of words" only one, and "the last word of the next paragraph" one in the current paragraph.
 
 **Decision:** `PhraseNumbers` finds every number and what it counts, for every model: amounts ("3", "a couple of", "two hundred"), places ("third", "3rd", "paragraph 3", "second to last"), and the place of what is around the text ("of the next paragraph"). The editor can select a numbered unit (`UnitChoice.number`). Whatever is left over, such as "the second row", "a few words", or "every paragraph", is refused with a reason.
+
+The same idea covers other phrases where a wrong guess does harm. "The rest of the sentence" and "from here to the end" go from the cursor to one side (`Target.rest`). Before, all of the sentence was deleted. "Don’t delete that", "how do I delete a row", and "everything except the last word" are refused (`Commands/Missing.swift`), and so is a phrase that names several places.
 
 **Consequences:** No new training is needed, and phrases with these words are quicker, because they count as listed wordings. Rows, headings, and list items cannot be numbered yet.
 
