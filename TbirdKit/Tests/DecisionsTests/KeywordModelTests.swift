@@ -13,6 +13,8 @@ import Testing
     ("one thousand two hundred thirty four", ["1234"]), ("a hundred and more", ["a", "100", "and", "more"]),
     ("one two three", ["1", "2", "3"]), ("twenty twenty", ["20", "20"]), ("20 1", ["20", "1"]), ("ten and five", ["10", "and", "5"]),
     ("the 3rd or twenty-first word", ["the", "3rd", "or", "21st", "word"]), ("the second", ["the", "second"]), ("18pt", ["18", "pt"]),
+    ("one point five", ["1.5"]), ("size twelve point two five", ["size", "12.25"]), ("ten and a half", ["10.5"]), ("12 point font", ["12", "point", "font"]),
+    ("the third point five", ["the", "third", "point", "5"]),
 ])
 func numbersAreOneWord(text: String, words: [String]) {
     #expect(Words(text).texts == words)

@@ -34,6 +34,8 @@ public struct CommandNode: Sendable {
     private(set) var textAfter: [String] = []
     /// Takes two texts, with "with" between them.
     private(set) var hasReplacement = false
+    /// A word at the end that belongs to the command, and not to the replacement: "replace A with B everywhere".
+    private(set) var ending: String?
     /// The sibling that takes over when the phrase has words that nobody knows, as in "go to the word banana".
     private(set) var searchSibling: String?
 
@@ -64,7 +66,7 @@ public struct CommandNode: Sendable {
     /// Something to do. The closure turns what else the phrase says into steps.
     static func action(
         _ id: String, _ title: String, _ meaning: String, _ phrases: [String],
-        usesTarget: Bool = false, phrasesNameTarget: Bool = false, textAfter: [String] = [], hasReplacement: Bool = false, searchSibling: String? = nil, readsUpOrDown: Bool = false, isUntrained: Bool = false,
+        usesTarget: Bool = false, phrasesNameTarget: Bool = false, textAfter: [String] = [], ending: String? = nil, hasReplacement: Bool = false, searchSibling: String? = nil, readsUpOrDown: Bool = false, isUntrained: Bool = false,
         _ build: @escaping @Sendable (Details) -> [VoiceStep]
     ) -> CommandNode {
         var node = CommandNode(id: id, title: title, meaning: meaning, phrases: phrases)
@@ -72,6 +74,7 @@ public struct CommandNode: Sendable {
         node.usesTarget = usesTarget
         node.phrasesNameTarget = phrasesNameTarget
         node.textAfter = textAfter
+        node.ending = ending
         node.hasReplacement = hasReplacement
         node.searchSibling = searchSibling
         node.readsUpOrDown = readsUpOrDown

@@ -133,8 +133,8 @@ Turning something on or off is always explicit, never a toggle. "Bold" makes tex
 | Paragraph style | "make this a heading", "title" | The paragraph with the cursor |
 | Alignment, spacing, indent | "center this", "double space", "indent" | The paragraph with the cursor |
 | Lists | "make this a bulleted list", "check this off" | The paragraph with the cursor. Checking off gives **feedback** outside a checklist |
-| Cut, copy, paste | "copy that", "copy without styles", "paste", "paste without styles" | Paste works. Cut and copy give **feedback** |
-| Replace | "replace banana with apple", "replace all cats with dogs", "replace that with apple" | The last form gives **feedback** |
+| Cut, copy, paste | "copy that", "copy without styles", "paste", "paste 3 times", "paste without styles" | Paste works. Cut and copy give **feedback** |
+| Replace | "replace banana with apple", "replace all cats with dogs", "replace cats with dogs everywhere", "replace that with apple" | The last form gives **feedback** |
 | Links | "remove the link" | The link at the cursor |
 | Table | "delete this row", "add a column" | The cell with the cursor. **Feedback** outside a table |
 

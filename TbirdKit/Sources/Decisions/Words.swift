@@ -28,8 +28,18 @@ public struct Words: Hashable, Sendable {
         words = found
     }
 
-    /// The number that some words start with, such as "two hundred and five" or "twenty first", and how many words that is.
+    /// The number that some words start with, such as "two hundred and five", "twenty first", or "one point five", and how
+    /// many words that is.
     private static func spelledNumber(_ words: ArraySlice<Word>) -> (text: String, count: Int)? {
+        let whole = wholeNumber(words), isWhole = whole.map { Int($0.text) != nil } ?? words.first.map { Int($0.text) != nil } ?? false
+        guard isWhole, let first = words.first else { return whole }
+        let (text, count) = whole ?? (first.text, 1), rest = words.dropFirst(count).map(\.text)
+        if rest.starts(with: ["and", "a", "half"]) { return (text + ".5", count + 3) }
+        let decimals = rest.first == "point" ? rest.dropFirst().map { ones[$0] ?? Int($0) }.prefix { $0.map { 0...9 ~= $0 } == true }.compactMap(\.self) : []
+        return decimals.isEmpty ? whole : (text + "." + decimals.map(String.init).joined(), count + 1 + decimals.count)
+    }
+
+    private static func wholeNumber(_ words: ArraySlice<Word>) -> (text: String, count: Int)? {
         // `room` is how much can still be added: less than 10 after "twenty".
         var thousands = 0, rest = 0, room = 0, count = 0
         for (index, word) in words.enumerated() {

@@ -28,8 +28,9 @@ extension CommandTree {
     }
 
     private static let replace = CommandNode.group("replace", "Replace", "Replace words with other words", [
-        .action("all", "Replace all", "Everywhere in the document", ["replace all", "replace every", "swap all", "replace everywhere"],
-                textAfter: ["replace all", "replace every", "swap all", "replace everywhere"], hasReplacement: true) { details in
+        .action("all", "Replace all", "Everywhere in the document",
+                ["replace all", "replace every", "swap all", "replace everywhere", "replace … with … everywhere", "swap … with … everywhere"],
+                textAfter: ["replace all", "replace every", "swap all", "replace everywhere", "replace", "swap"], ending: "everywhere", hasReplacement: true) { details in
             guard let text = details.text, let replacement = details.replacement else { return [replaceHint] }
             return [.run(.replaceAll(FindQuery(text), with: replacement))]
         },
@@ -53,9 +54,9 @@ extension CommandTree {
         .action("copy-plain", "Copy without styles", "Copy only the text", looks.map { "copy … without … \($0)" } + ["copy … plain"], usesTarget: true, isUntrained: true) {
             $0.selectingTarget + [.requireSelection, .clipboard(.copyPlain)]
         },
-        .action("paste", "Paste", "Paste from the clipboard", ["paste"]) { _ in [.clipboard(.paste)] },
-        .action("plain", "Paste without styles", "Paste only the text", looks.map { "paste … without … \($0)" } + ["paste … plain", "paste … match style"]) { _ in
-            [.clipboard(.pastePlain)]
+        .action("paste", "Paste", "Paste from the clipboard", ["paste"]) { Array(repeating: .clipboard(.paste), count: $0.times) },
+        .action("plain", "Paste without styles", "Paste only the text", looks.map { "paste … without … \($0)" } + ["paste … plain", "paste … match style"]) {
+            Array(repeating: .clipboard(.pastePlain), count: $0.times)
         },
     ])
 
@@ -179,7 +180,7 @@ extension CommandTree {
     private static let lineSpacing = CommandNode.group("line-spacing", "Line spacing", "Change the space between lines", [
         paragraph("single", "Single spacing", "No extra space", ["single space", "single spaced", "single spacing"], .lineSpacing(1)),
         paragraph("half", "1.5 spacing", "Half a line extra", ["1.5 spacing", "1.5 spaced", "1.5 line spacing", "one and a half spacing", "one and a half spaced"], .lineSpacing(1.5)),
-        paragraph("double", "Double spacing", "A whole line extra", ["double space", "double spaced", "double spacing"], .lineSpacing(2)),
+        paragraph("double", "Double spacing", "A whole line extra", ["double space", "double spaced", "double spacing", "twice the space between … lines", "twice the room between … lines"], .lineSpacing(2)),
         paragraph("normal", "Normal line spacing", "The usual spacing", ["normal line spacing", "default line spacing", "normal spacing", "default spacing", "reset … line spacing"], .lineSpacing(nil)),
         .action("exact", "Line spacing", "A number of lines", ["line spacing"], usesTarget: false) { details in
             guard let number = details.number, number > 0 else { return [.refuse("Say how much, such as “double spacing” or “line spacing 1.5”.")] }

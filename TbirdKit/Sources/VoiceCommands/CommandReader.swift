@@ -259,11 +259,17 @@ public struct CommandReader: Sendable {
             details.target = target
             if node.build?(details) == reading.steps { reading.details = details }
         }
-        // The number of "words 2 through 4" would have no effect. Some nodes have theirs in the name, such as "heading2".
-        if let number = reading.details.number, reading.details.target != nil, !node.id.hasSuffix(number.formatted(.number.grouping(.never))) {
+        if let number = reading.details.number, node.textAfter.isEmpty {
             var details = reading.details
             details.number = nil
-            if node.build?(details) == reading.steps { reading.steps = [Target.eachRefusal] }
+            if node.build?(details) == reading.steps {
+                // "One more column" is a column. The number of "words 2 through 4" would have no effect, but some wordings have
+                // one that belongs to them, such as "heading 2".
+                let isPartOfName = !node.vocabulary.isDisjoint(with: [number.formatted(.number.grouping(.never)), "twice"].filter(words.texts.contains))
+                if number == 1 || isPartOfName { reading.details = details } else {
+                    reading.steps = [.refuse("I don’t know what the \(number.formatted()) is for. Try it without the number.")]
+                }
+            }
         }
         if reading.isUnderstood, reading.details.target?.number != nil, !reading.steps.contains(where: \.usesNumber) { reading.steps = [Target.placeRefusal] }
         // Words to look for can be anything.
@@ -324,7 +330,9 @@ public struct CommandReader: Sendable {
         guard let joint = words.texts.firstIndex(of: "with"), joint > 0,
               let after = node.textAfter.compactMap({ WordPattern.prepared($0).firstMatch(in: words.texts)?.upperBound }).max(), after <= joint
         else { return }
-        reading.details.replacement = cleaned(words.text(from: joint + 1)).map(SpokenText.withCurlyApostrophes)
+        let isEnding = node.ending != nil && words.texts.last == node.ending && words.words.count > joint + 2
+        let replacement = isEnding ? String(words.text(from: joint + 1).dropLast(words.text(from: words.words.count - 1).count)) : words.text(from: joint + 1)
+        reading.details.replacement = cleaned(replacement).map(SpokenText.withCurlyApostrophes)
         guard after < joint else { return }
         let start = words.words[after].range.lowerBound, end = words.words[joint].range.lowerBound
         let subject = Words(String(words.original[start..<end]))
