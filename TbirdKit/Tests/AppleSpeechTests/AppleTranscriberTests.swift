@@ -112,7 +112,9 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
             == ["we had a wonderful time at the lake", ",", "and then we left", "scratch that", "start commands", "select last word", "unbold"])
     }
 
-    private func heard(_ words: (String, Double, Double)...) -> Recognizer.Heard {
+    private func heard(_ words: (String, Double, Double)...) -> Recognizer.Heard { heardWords(words) }
+
+    private func heardWords(_ words: [(String, Double, Double)]) -> Recognizer.Heard {
         .init(text: words.map(\.0).joined(), isFinal: true, end: words.last?.2 ?? 0, words: words.map { .init(text: $0.0, start: $0.1, end: $0.2) })
     }
 
@@ -175,6 +177,25 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         #expect(starts(" I walked home, slowly", 3) == [1, 1.33, 2.33, 2.55])
     }
 
+    /// Otherwise, a word that looked bold on screen would lose that when the phrase is final.
+    @Test func finalWordsKeepTheTimesTheyHadOnScreen() {
+        /// The words with their times on screen, and then the same for the final text.
+        func times(_ shown: [(String, Double)], _ final: (String, Double, Double)...) -> [String] {
+            var arrivals = Arrivals(), item = heardWords(final)
+            for (text, end) in shown { _ = arrivals.timed(.init(text: text, isFinal: false, end: end, words: [.init(text: text, start: 1, end: end)])) }
+            arrivals.keepTimes(in: &item)
+            let beginning = SuspendingClock.now
+            return item.starts(since: beginning).map { "\($0.position) \((beginning.duration(to: $0.time) / .seconds(1) * 100).rounded() / 100)" }
+        }
+        let shown = [(" I", 1.2), (" I walk", 2), (" I walk home", 3)]
+        #expect(times(shown, ("I ", 1, 1.3), ("walk ", 1.6, 2), ("home", 2.6, 3)) == ["0 1.0", "2 1.33", "7 2.33"])
+        #expect(times(shown, ("I ", 1, 1.3), ("walked ", 1.6, 2), ("home", 2.6, 3)) == ["0 1.0", "2 1.33", "9 2.33"], "A word can change")
+        #expect(times(shown, ("I walk ", 1, 2), ("home", 2.6, 3)) == ["0 1.0", "2 1.33", "7 2.33"], "Several words can have one time")
+        #expect(times(shown, ("I ", 1, 1.3), ("walk", 1.6, 2), (", ", 2.1, 2.4), ("home", 2.6, 3)) == ["0 1.0", "2 1.33", "6 1.33", "8 2.33"], "A comma belongs to its word")
+        #expect(times(shown, ("I ", 1, 1.3), ("walk ", 1.6, 2), ("home ", 2.6, 3), ("now", 3.1, 3.4)) == ["0 1.0", "2 1.33", "7 2.33", "12 3.1"], "The last word was not on screen")
+        #expect(times([], ("I ", 1, 1.3), ("walk", 1.6, 2)) == ["0 1.0", "2 1.6"], "Nothing was on screen")
+    }
+
     /// Someone who turns on bold means the words from then on, but words arrive up to 2 seconds late.
     @Test(.enabled("The speech files are not installed") { await canRecognizeSpeech() })
     func timesAreThoseOfTheVoice() async throws {
@@ -200,10 +221,9 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
             case .phrase(let text, let starts): said.merge(times(text, starts)) { $1 }
             }
         }
-        for (words, limit) in [(said, 0.3), (shown, 0.5)] {
-            #expect(Set(words.keys).isSuperset(of: ["we", "had", "lunch", "banana"]), "\(words)")
-            #expect(abs((words["banana"] ?? 0) - (words["we"] ?? 0) - pause) < limit, "\(words), and \(pause) s in the sound")
-        }
+        #expect(Set(said.keys).isSuperset(of: ["we", "had", "lunch", "banana"]), "\(said)")
+        #expect(abs((said["banana"] ?? 0) - (said["we"] ?? 0) - pause) < 0.5, "\(said), and \(pause) s in the sound")
+        for (word, time) in said { #expect(shown[word].map { abs($0 - time) < 0.001 } == true, "\(word) had another time on screen: \(shown), \(said)") }
     }
 
     /// Three things that would get punctuation of their own from other settings: a long pause in a sentence,

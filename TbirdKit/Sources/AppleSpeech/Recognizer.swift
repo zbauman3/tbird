@@ -85,6 +85,9 @@ final class Recognizer: @unchecked Sendable {
             let text: String
             let start: Double
             let end: Double
+            /// The times that this text had on screen, and from which of its characters on. They count instead of `start` for
+            /// how it looks. Empty if it was never on screen.
+            var shownStarts: [(offset: Int, time: Double)] = []
         }
 
         var text: String
@@ -103,14 +106,19 @@ final class Recognizer: @unchecked Sendable {
             return part
         }
 
-        /// When each word was said, for the text without white space around it. Line breaks stay.
+        /// When each word was said, for the text without white space around it. Line breaks stay. Words that were on screen
+        /// keep the times that they had there.
         func starts(since beginning: SuspendingClock.Instant?) -> [WordStart] {
             guard let beginning else { return [] }
             func isSpace(_ character: Character) -> Bool { character.isWhitespace && !character.isNewline }
             var position = -text.prefix(while: isSpace).count, starts: [WordStart] = []
             for word in words {
                 let space = word.text.prefix(while: isSpace).count
-                if space < word.text.count { starts.append(WordStart(position: position + space, time: beginning + .seconds(word.start))) }
+                if space < word.text.count {
+                    for (offset, time) in word.shownStarts.isEmpty ? [(space, word.start)] : word.shownStarts {
+                        starts.append(WordStart(position: position + offset, time: beginning + .seconds(time)))
+                    }
+                }
                 position += word.text.count
             }
             return starts
@@ -160,6 +168,8 @@ final class Recognizer: @unchecked Sendable {
     ) async throws {
         let quickPhrases = QuickPhrases(settings.quickPhrases)
         let handovers = QuickPhrases(settings.handovers[style] ?? [], notAfter: style == .text ? settings.wordsBeforeNames : [])
+        // The same for a whole phrase. What is known about it gets better with time, but words must not move on screen.
+        var beginning: SuspendingClock.Instant?
         var latest = "", arrivals = Arrivals(), ending: Task<Void, Never>?, handingOver: Task<Void, Never>?
         defer {
             ending?.cancel()
@@ -175,7 +185,9 @@ final class Recognizer: @unchecked Sendable {
                 let text = text.trimmingCharacters(in: .whitespaces)
                 return style == .commands ? withoutRepeatedWords(text) : text
             }
+            beginning = beginning ?? progress.state.withLock { $0.sound.beginning }
             if item.isFinal {
+                defer { beginning = nil }
                 ending?.cancel()
                 handingOver?.cancel()
                 handingOver = nil
@@ -203,6 +215,7 @@ final class Recognizer: @unchecked Sendable {
                 }
                 if handover?.isApart == false { handover = nil }
                 latest = ""
+                if style == .text { arrivals.keepTimes(in: &item) }
                 arrivals = Arrivals()
                 let silence = style == .text ? settings.textGap : nil
                 var parts = if let handover {
@@ -214,7 +227,6 @@ final class Recognizer: @unchecked Sendable {
                     let sound = progress.state.withLock { $0.sound }
                     for index in parts.indices { parts[index].markSilences(in: sound) }
                 }
-                let beginning = progress.state.withLock { $0.sound.beginning }
                 // Commands need no times, and lose words that were said twice.
                 let found = parts.map { (text: clean($0.text), starts: style == .text ? $0.starts(since: beginning) : []) }.filter { !$0.text.isEmpty }
                 guard !Task.isCancelled else { continue }
@@ -230,7 +242,6 @@ final class Recognizer: @unchecked Sendable {
             } else if item.text != latest {
                 latest = item.text
                 if !Task.isCancelled {
-                    let beginning = progress.state.withLock { $0.sound.beginning }
                     receive(.unfinished(clean(item.text), starts: style == .text ? arrivals.timed(item).starts(since: beginning) : []))
                 }
                 ending?.cancel()
@@ -318,26 +329,37 @@ final class Recognizer: @unchecked Sendable {
 }
 
 /// Estimates when unfinished words were said. The recognizer only knows when the first of them began, until they are
-/// final. The estimate is within about 0.1 s for most words. That is good enough for words that are only on screen.
+/// final. The estimate is within about 0.1 s for most words. The final words then keep the estimates, even though their real
+/// times are known: whether a word looks bold must not change once it is on screen.
 struct Arrivals {
     /// A word shows up this long after its beginning, and later still the longer nothing else showed up before it: it is a long
     /// word then, or the first one after a pause. Measured with recordings of computer voices, against the times in the final text.
     private static func delay(after quiet: Double) -> Double { 0.45 + 0.45 * min(quiet, 0.5) }
     /// How far the recognizer had listened when it showed each word first.
     private var ends: [Double] = []
+    /// The latest unfinished words, one for each of `ends`.
+    private var words: [Recognizer.Heard.Word] = []
+
+    /// Splits text into words that keep the white space before them.
+    private static func split(_ text: String) -> [String] {
+        var rest = Substring(text), words: [String] = []
+        while !rest.isEmpty {
+            let length = rest.prefix(while: \.isWhitespace).count + rest.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }.count
+            words.append(String(rest.prefix(length)))
+            rest = rest.dropFirst(length)
+        }
+        return words
+    }
 
     /// The same text, with a time for each word.
     mutating func timed(_ heard: Recognizer.Heard) -> Recognizer.Heard {
-        var words: [Recognizer.Heard.Word] = []
+        words = []
         for part in heard.words {
-            var rest = Substring(part.text)
-            while !rest.isEmpty {
-                let word = rest.prefix(while: \.isWhitespace).count + rest.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }.count
+            for word in Self.split(part.text) {
                 if words.count == ends.count { ends.append(heard.end) }
                 let shown = ends[words.count], previous = words.isEmpty ? part.start : ends[words.count - 1]
                 let start = max(words.last?.start ?? part.start, shown - Self.delay(after: shown - previous))
-                words.append(.init(text: String(rest.prefix(word)), start: start, end: part.end))
-                rest = rest.dropFirst(word)
+                words.append(.init(text: word, start: start, end: part.end))
             }
         }
         // Words that went away can come back as others.
@@ -345,6 +367,47 @@ struct Arrivals {
         var result = heard
         result.words = words
         return result
+    }
+
+    /// Gives final words the times that they had on screen. Words can still have changed, so the ones between two that
+    /// stayed the same are matched in order.
+    func keepTimes(in heard: inout Recognizer.Heard) {
+        guard !words.isEmpty else { return }
+        // Said punctuation can be a word of its own now, but was part of the one before it on screen.
+        let after = Self.split(heard.words.map(\.text).joined())
+        func plain(_ text: String) -> String { text.lowercased().filter { !$0.isWhitespace && !$0.isPunctuation } }
+        let changes = after.map(plain).difference(from: words.map { plain($0.text) })
+        var removed: Set<Int> = [], added: Set<Int> = []
+        for change in changes {
+            switch change {
+            case .remove(let offset, _, _): removed.insert(offset)
+            case .insert(let offset, _, _): added.insert(offset)
+            }
+        }
+        let same = zip(words.indices.filter { !removed.contains($0) }, after.indices.filter { !added.contains($0) })
+
+        // Without a match, a word was not on screen, and has its real time.
+        var times = [Double?](repeating: nil, count: after.count), old = 0, new = 0
+        for (nextOld, nextNew) in Array(same) + [(words.count, after.count)] {
+            for index in new..<nextNew where old < nextOld { times[index] = words[min(old + index - new, nextOld - 1)].start }
+            if nextNew < after.count { times[nextNew] = words[nextOld].start }
+            (old, new) = (nextOld + 1, nextNew + 1)
+        }
+
+        var beginnings: [(position: Int, time: Double?)] = [], length = 0
+        for (word, time) in zip(after, times) {
+            beginnings.append((length + word.prefix { $0.isWhitespace && !$0.isNewline }.count, time))
+            length += word.count
+        }
+        var position = 0
+        for index in heard.words.indices {
+            let word = heard.words[index], range = position..<position + word.text.count
+            var starts = beginnings.filter { range.contains($0.position) }.map { ($0.position - position, $0.time ?? word.start) }
+            // The rest of a word that began before looks like its beginning.
+            if starts.isEmpty, let time = beginnings.last(where: { $0.position < range.lowerBound })?.time { starts = [(0, time)] }
+            heard.words[index].shownStarts = starts
+            position = range.upperBound
+        }
     }
 }
 

@@ -28,7 +28,8 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 - **When words were said:** `SpokenWords` has a time for each word. `Recognizer` gets it from macOS, and `RecentSound` knows when that sound was heard.
 - **Which look:** `TypingLooks` in `VoiceCommands` remembers the looks from before each change, and `Dictation` says where in the phrase each one begins. The text on screen and a file that is saved meanwhile show the same.
-- **Unfinished words:** macOS has no times for them, so they are estimated from when they arrived: a word arrives about half a second after it began, and later after a long word or a pause. With six sentences read by computer voices, the word that someone was in the middle of looked wrong until the phrase was final in about 1 of 12 cases, and the next word in about 1 of 7. The text itself is always right, because final words have times. Sources without any times, such as Simulate Speech, count the words on screen instead.
+- **Unfinished words:** macOS has no times for them, so they are estimated from when they arrived: a word arrives about half a second after it began, and later after a long word or a pause. With six sentences read by computer voices, the word that someone was in the middle of looked different from what the rule says in about 1 of 12 cases, and the next word in about 1 of 7. Sources without any times, such as Simulate Speech, count the words on screen instead.
+- **Final words:** They keep the times that they had on screen (`Arrivals.keepTimes`), although macOS knows the real ones by then. The project owner prefers a look that is now and then one word off to one that changes when the phrase is final.
 
 **Alternative:** Writing the unfinished words as soon as the look changes. They are half a second behind the voice and can still change, so words would be wrong or missing.
 
