@@ -20,12 +20,13 @@ extension EditorTextView {
 
     /// Keeps what gets deleted. Pressing the keys again right away adds to it.
     private func kill(_ delete: () -> Void) {
-        let old = session.document, place = ObjectIdentifier(session)
+        let old = session.document, cursor = session.selection.lowerBound, place = ObjectIdentifier(session)
         let goesOn = Self.killed.place == place && Self.killed.moment == session.moment
         delete()
         let start = session.selection.lowerBound, count = old.length - session.document.length
         guard count > 0 else { return }
         let deleted = old.content(in: start..<start + count).text
-        Self.killed = ((goesOn ? Self.killed.text : "") + deleted, place, session.moment)
+        let before = goesOn ? Self.killed.text : ""
+        Self.killed = (start < cursor ? deleted + before : before + deleted, place, session.moment)
     }
 }
