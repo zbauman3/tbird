@@ -317,11 +317,12 @@ final class Recognizer: @unchecked Sendable {
     }
 }
 
-/// Finds out when unfinished words were said. The recognizer only knows when the first of them began, until they are
-/// final. But it shows a word about half a second after it began: 0.39 to 0.6 s for ten of eleven words that were measured,
-/// and once 1.05 s. That is good enough for words that are only on screen.
+/// Estimates when unfinished words were said. The recognizer only knows when the first of them began, until they are
+/// final. The estimate is within about 0.1 s for most words. That is good enough for words that are only on screen.
 struct Arrivals {
-    private static let delay = 0.5
+    /// A word shows up this long after its beginning, and later still the longer nothing else showed up before it: it is a long
+    /// word then, or the first one after a pause. Measured with recordings of computer voices, against the times in the final text.
+    private static func delay(after quiet: Double) -> Double { 0.45 + 0.45 * min(quiet, 0.5) }
     /// How far the recognizer had listened when it showed each word first.
     private var ends: [Double] = []
 
@@ -333,7 +334,9 @@ struct Arrivals {
             while !rest.isEmpty {
                 let word = rest.prefix(while: \.isWhitespace).count + rest.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }.count
                 if words.count == ends.count { ends.append(heard.end) }
-                words.append(.init(text: String(rest.prefix(word)), start: max(part.start, ends[words.count] - Self.delay), end: part.end))
+                let shown = ends[words.count], previous = words.isEmpty ? part.start : ends[words.count - 1]
+                let start = max(words.last?.start ?? part.start, shown - Self.delay(after: shown - previous))
+                words.append(.init(text: String(rest.prefix(word)), start: start, end: part.end))
                 rest = rest.dropFirst(word)
             }
         }

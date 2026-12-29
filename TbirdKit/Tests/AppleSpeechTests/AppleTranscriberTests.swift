@@ -170,9 +170,9 @@ private func plain(_ phrase: String) -> String { phrase.lowercased().filter { $0
         var arrivals = Arrivals()
         func starts(_ text: String, _ end: Double) -> [Double] { arrivals.timed(.init(text: text, isFinal: false, end: end, words: [.init(text: text, start: 1, end: end)])).words.map { ($0.start * 100).rounded() / 100 } }
         #expect(starts(" I", 1.2) == [1], "Not before the first one began")
-        #expect(starts(" I was walking", 2) == [1, 1.5, 1.5])
-        #expect(starts(" I walked", 2.5) == [1, 1.5])
-        #expect(starts(" I walked home, slowly", 3) == [1, 1.5, 2.5, 2.5])
+        #expect(starts(" I was walking", 2) == [1, 1.33, 1.55], "The first new one took a while, so it began earlier")
+        #expect(starts(" I walked", 2.5) == [1, 1.33])
+        #expect(starts(" I walked home, slowly", 3) == [1, 1.33, 2.33, 2.55])
     }
 
     /// Someone who turns on bold means the words from then on, but words arrive up to 2 seconds late.
