@@ -151,12 +151,12 @@ tools/release/release.sh 0.2.0
 3. Write `tools/release/notes/0.2.0.md`, a few lines of Markdown about what is new. tbird shows them in the update window, so write for the person who uses it, not for developers.
 4. Commit and push everything. It only works from a clean `main`.
 
-**What it does:** It checks all of the above, runs all tests, sets the version, builds, signs, and packs tbird. It then makes a small update for each of the last three versions, and checks that installed copies will accept the files. Then it tags the commit, uploads to a draft, compares the uploaded files with the ones here, and publishes. Last of all it commits `appcast.xml`. That file is what installed copies read, so nobody hears about a version before it is complete.
+**What it does:** It checks all of the above, runs all tests, sets the version, builds, signs, and packs tbird. It then makes a small update for each of the last three versions that have the same voice model, and checks that installed copies will accept the files. Then it tags the commit, uploads to a draft, compares the uploaded files with the ones here, and publishes. Last of all it commits `appcast.xml`. That file is what installed copies read, so nobody hears about a version before it is complete.
 
 - It uploads about 800 MB, because of the voice model, so run it in the background.
 - macOS may ask whether `generate_appcast` can use the key for updates. Only the owner can answer. "Always Allow" stops it from asking again, until Sparkle is updated.
 - `--prepare` before the version stops before anything is published. The files are in `build/releases/`.
-- `--no-deltas` before the version skips the small updates, so everyone downloads all of tbird. Use it when the voice model changed since the last version: comparing two models takes about 45 minutes for each older version. The script does not check this itself. Files that are ready already are used as they are, with or without small updates.
+- Versions with another voice model get no small update, because comparing two models takes about 45 minutes. `--no-deltas` before the version skips the small updates for all versions, so everyone downloads all of tbird. Files that are ready already are used as they are, with or without small updates.
 
 **When something goes wrong**
 

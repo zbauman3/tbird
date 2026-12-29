@@ -3,7 +3,7 @@
 #
 #   tools/release/release.sh 0.2.0              Needs tools/release/notes/0.2.0.md first
 #   tools/release/release.sh --prepare 0.2.0    Everything up to publishing
-#   tools/release/release.sh --no-deltas 0.2.0  Without small updates. Use it when the voice model changed
+#   tools/release/release.sh --no-deltas 0.2.0  Without small updates, so everyone downloads all of tbird
 #
 # It stops at the first problem. Run it again to go on: what is finished and still fits is not done twice. Installed
 # copies only hear about a version in the very last step, once its files are on GitHub. AGENTS.md explains the rest.
@@ -138,7 +138,7 @@ check_app() {
 }
 
 # Lists only this version, because everyone goes straight to the newest one. Copies of the last versions get a small
-# update with only what changed. All others download everything, and so does everyone with --no-deltas.
+# update with only what changed, if they have the same voice model. All others download everything, and so does everyone with --no-deltas.
 make_appcast() {
     work="$out/work"
     mkdir "$work"
@@ -146,6 +146,8 @@ make_appcast() {
     cp "$notes" "$work/tbird-$version.md"
     [ "$deltas" = 0 ] || for old in $(gh release list --repo "$repository" --limit 100 --exclude-drafts --json tagName --jq '.[].tagName' | sed -n 's/^v\([0-9.]*\)$/\1/p' | sort -Vr | head -3); do
         [ "$old" != "$version" ] || continue
+        # Comparing two voice models takes about 45 minutes, and the update would not be much smaller.
+        [ "$(git show "v$old:tools/voice-model/release.txt" 2> /dev/null | sed -n 3p)" = "$model" ] || { echo "No small update for $old, which has another voice model"; continue; }
         file="build/releases/$old/files/tbird-$old.dmg"
         if [ ! -f "$file" ]; then
             echo "Getting $old, to find out what changed since"
