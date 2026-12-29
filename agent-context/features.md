@@ -8,7 +8,6 @@ A place to collect features and ideas before they are explored. When we want to 
 
 ## Tweaks requested by users
 
-- UI for window zoom levels
 
 ## Bug report feature
 

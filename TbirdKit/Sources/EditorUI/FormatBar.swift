@@ -14,12 +14,14 @@ enum BarControl {
     case menu(CommandList, symbol: String)
     /// Menus whose pictures show the color that the text has.
     case textColor, highlight
+    /// How large the document looks. This changes nothing in it.
+    case zoom
 
     /// The controls that belong together, and the space between them at the smallest size.
     struct Group {
         var spacing: CGFloat = 1
         let controls: [BarControl]
-        /// Only buttons get a common background. The boxes for the style, font, and size have their own.
+        /// Only buttons get a common background. Boxes, such as the one for the font, have their own.
         var isShaded: Bool { !controls.contains(where: \.hasBackground) }
     }
 
@@ -53,6 +55,7 @@ enum BarControl {
             .menu(CommandMenus.capitalization(), symbol: "characters.uppercase"),
         ]),
         Group(controls: [.button("Clear Styles", symbol: "paintbrush.slash", .formatText(.clear))]),
+        Group(controls: [.zoom]),
     ]
 
     @MainActor static var all: [BarControl] { groups.flatMap(\.controls) }
@@ -62,7 +65,7 @@ enum BarControl {
         switch self {
         case .toggle(_, _, let toggle): .toggle(toggle)
         case .button(_, _, let command): command
-        case .paragraphStyle, .font, .fontSize, .menu, .action, .textColor, .highlight: nil
+        case .paragraphStyle, .font, .fontSize, .menu, .action, .textColor, .highlight, .zoom: nil
         }
     }
 
@@ -71,13 +74,13 @@ enum BarControl {
         case .menu(let list, _): list
         case .textColor: CommandMenus.textColor()
         case .highlight: CommandMenus.highlight()
-        case .paragraphStyle, .font, .fontSize, .toggle, .button, .action: nil
+        case .paragraphStyle, .font, .fontSize, .toggle, .button, .action, .zoom: nil
         }
     }
 
     private var hasBackground: Bool {
         switch self {
-        case .paragraphStyle, .font, .fontSize: true
+        case .paragraphStyle, .font, .fontSize, .zoom: true
         case .toggle, .button, .action, .menu, .textColor, .highlight: false
         }
     }
@@ -85,7 +88,7 @@ enum BarControl {
     var symbol: String? {
         switch self {
         case .toggle(_, let symbol, _), .button(_, let symbol, _), .action(_, let symbol, _), .menu(_, let symbol): symbol
-        case .paragraphStyle, .font, .fontSize, .textColor, .highlight: nil
+        case .paragraphStyle, .font, .fontSize, .textColor, .highlight, .zoom: nil
         }
     }
 }
@@ -138,6 +141,7 @@ private struct BarControlView: View {
         case .menu(let list, let symbol): CommandMenu(model: model, list: list) { Image(systemName: symbol) }
         case .textColor: TextColorMenu(model: model)
         case .highlight: HighlightMenu(model: model)
+        case .zoom: ZoomField(model: model).frame(width: scale(96))
         }
     }
 }
@@ -160,6 +164,19 @@ private struct FontSizeField: View {
         ChoiceField(
             label: "Font Size", value: model.fontSize, choices: FormatBarModel.sizes,
             isChosen: model.isCurrentSize, choose: model.chooseSize, cancel: model.focusText
+        )
+    }
+}
+
+private struct ZoomField: View {
+    let model: FormatBarModel
+
+    var body: some View {
+        StepField(
+            label: "Zoom", value: model.zoomText,
+            less: .init(label: "Zoom Out", isEnabled: model.zoom > FormatBarModel.zoomLimits.lowerBound) { model.stepZoom(.backward) },
+            more: .init(label: "Zoom In", isEnabled: model.zoom < FormatBarModel.zoomLimits.upperBound) { model.stepZoom(.forward) },
+            choose: model.chooseZoom, cancel: model.focusText
         )
     }
 }

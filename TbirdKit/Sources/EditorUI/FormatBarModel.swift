@@ -21,6 +21,11 @@ final class FormatBarModel {
     private(set) var active: Set<EditorCommand> = []
     /// The buttons that do not apply right now.
     private(set) var unavailable: Set<EditorCommand> = []
+    /// How large the document looks, in percent.
+    private(set) var zoom = 100
+
+    /// The same as in the View menu.
+    static let zoomLimits = percent(EditorViewController.zoomLevels.first!)...percent(EditorViewController.zoomLevels.last!)
 
     /// Commands with a button of their own. Menus look when they open.
     static let buttons = BarControl.all.compactMap(\.command)
@@ -39,6 +44,8 @@ final class FormatBarModel {
         session = editor.session
         session.observe { [weak self] _ in self?.update() }
         update()
+        editor.zoomChanged = { [weak self] in self?.updateZoom() }
+        updateZoom()
     }
 
     // MARK: State
@@ -48,6 +55,15 @@ final class FormatBarModel {
     func updateIfNeeded() {
         if session.moment != shown { update() }
     }
+
+    private func updateZoom() {
+        guard let editor, Self.percent(editor.zoom) != zoom else { return }
+        zoom = Self.percent(editor.zoom)
+    }
+
+    private static func percent(_ zoom: CGFloat) -> Int { Int((zoom * 100).rounded()) }
+
+    var zoomText: String { (Double(zoom) / 100).formatted(.percent) }
 
     private func update() {
         shown = session.moment
@@ -159,6 +175,25 @@ final class FormatBarModel {
         if let size = try? Double(text, format: .number), size > 0 { change(.fontSize(size)) } else { NSSound.beep() }
         editor?.focusText()
         return fontSize
+    }
+
+    /// With or without a percent sign. What is too much or too little becomes the nearest limit.
+    func chooseZoom(_ text: String) -> String {
+        let number = text.replacing("%", with: "").trimmingCharacters(in: .whitespaces)
+        if let percent = try? Double(number, format: .number), percent > 0 { setZoom(percent) } else { NSSound.beep() }
+        editor?.focusText()
+        return zoomText
+    }
+
+    /// Goes to the next 10 percent, so 113% becomes 120% or 110%.
+    func stepZoom(_ direction: Direction) {
+        editor?.focusText()
+        setZoom(Double(direction == .forward ? (zoom / 10 + 1) * 10 : ((zoom + 9) / 10 - 1) * 10))
+    }
+
+    private func setZoom(_ percent: Double) {
+        let percent = min(max(percent.rounded(), Double(Self.zoomLimits.lowerBound)), Double(Self.zoomLimits.upperBound))
+        if Int(percent) != zoom { editor?.zoom = percent / 100 }
     }
 
     /// The boxes also send what they already show, and then the text keeps following its style.

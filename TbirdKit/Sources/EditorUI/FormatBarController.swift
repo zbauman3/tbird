@@ -6,6 +6,8 @@ import SwiftUI
 public final class FormatBarController: NSTitlebarAccessoryViewController {
     /// Room for the widest controls. In a window this narrow, the bar has several rows.
     static let minimumWidth: CGFloat = 420
+    /// For new windows: at the smallest size, everything fits in one row, with room for the controls for voice.
+    public static let usualWidth: CGFloat = 1220
 
     let model: FormatBarModel
     private weak var editor: EditorViewController?
@@ -52,7 +54,7 @@ public final class FormatBarController: NSTitlebarAccessoryViewController {
     }
 
     public override func loadView() {
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 1120, height: 36))
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: Self.usualWidth, height: 36))
         container.setAccessibilityElement(true)
         container.setAccessibilityRole(.toolbar)
         container.setAccessibilityLabel("Format")

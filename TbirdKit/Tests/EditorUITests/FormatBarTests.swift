@@ -99,6 +99,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
             case .menu(let list, _): [list.title]
             case .textColor: ["Text Color"]
             case .highlight: ["Highlight"]
+            case .zoom: ["Zoom Out", "Zoom", "Zoom In"]
             }
         }
         #expect(found.sorted() == expected.sorted())
@@ -132,6 +133,49 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
         model.run(.formatText(.clear))
         #expect(!session.isOn(.superscript))
         #expect(model.active.isEmpty)
+    }
+
+    @Test func zoomsInTensAndByTyping() {
+        let saved = EditorSettings.store.object(forKey: "Zoom")
+        defer { EditorSettings.store.set(saved, forKey: "Zoom") }
+        editor.zoom = 1
+        #expect(model.zoomText == "100%")
+        model.stepZoom(.forward)
+        #expect(editor.zoom == 1.1 && model.zoomText == "110%")
+        model.stepZoom(.backward)
+        model.stepZoom(.backward)
+        #expect(editor.zoom == 0.9)
+        for (typed, shown) in [("90", "90%"), ("125 %", "125%"), ("75%", "75%"), ("abc", "75%"), ("", "75%"), ("0", "75%"), ("9999", "400%"), ("3", "50%"), ("1e99", "400%")] {
+            #expect(model.chooseZoom(typed) == shown, "\(typed)")
+        }
+        // From the View menu, or a trackpad.
+        editor.zoom = 1.128
+        #expect(model.zoomText == "113%")
+        model.stepZoom(.backward)
+        #expect(model.zoom == 110)
+        for _ in 0..<50 { model.stepZoom(.forward) }
+        #expect(editor.zoom == EditorViewController.zoomLevels.last && model.zoom == FormatBarModel.zoomLimits.upperBound)
+        for _ in 0..<50 { model.stepZoom(.backward) }
+        #expect(editor.zoom == EditorViewController.zoomLevels.first && model.zoom == FormatBarModel.zoomLimits.lowerBound)
+    }
+
+    /// Closing a window and opening another one, or starting tbird again, keeps the zoom.
+    @Test func newWindowsKeepTheZoomFromTheBar() async throws {
+        let saved = EditorSettings.store.object(forKey: "Zoom")
+        defer { EditorSettings.store.set(saved, forKey: "Zoom") }
+        for typed in ["130", "70"] {
+            _ = model.chooseZoom(typed)
+            let other = EditorViewController(session: EditorSession(document: RichDocument(text: "three")))
+            let otherBar = FormatBarController(editor: other, size: size) { EmptyView() }
+            let window = NSWindow(contentViewController: other)
+            window.isReleasedWhenClosed = false
+            otherBar.add(to: window)
+            window.orderFront(nil)
+            defer { window.close() }
+            for _ in 0..<100 where otherBar.model.zoomText != typed + "%" { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(otherBar.model.zoomText == typed + "%")
+            #expect(abs(other.zoom * 100 - Double(typed)!) < 0.01)
+        }
     }
 
     @Test func showsTheParagraphStyle() {
@@ -275,16 +319,25 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
 
     /// Typing into the field, as people do.
     @Test func fieldsInTheWindowWork() async throws {
+        let saved = EditorSettings.store.object(forKey: "Zoom")
+        defer { EditorSettings.store.set(saved, forKey: "Zoom") }
         let window = window(width: 1120)
         defer { window.close() }
         try await Task.sleep(for: .milliseconds(200))
         let fields = descendants(NSTextField.self, of: bar.view).filter(\.isEditable)
-        #expect(fields.map(\.stringValue) == [FormatBarModel.systemFontName, "14"])
+        #expect(fields.map(\.stringValue) == [FormatBarModel.systemFontName, "14", model.zoomText])
         session.perform(.selectAll)
-        let size = try #require(fields.last)
-        func type(_ text: String, then key: String, _ code: UInt16) async throws {
-            window.makeFirstResponder(size)
-            let typing = try #require(size.currentEditor() as? NSTextView)
+        try #require(fields.count == 3)
+        let size = fields[1], zoom = fields[2]
+        // SwiftUI takes the keyboard away once while a window is new. That can be late when other tests run, too.
+        var held = 0
+        for _ in 0..<200 where held < 15 {
+            if size.currentEditor() == nil { window.makeFirstResponder(size); held = 0 } else { held += 1 }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        func type(_ text: String, into field: NSTextField, then key: String, _ code: UInt16, shows expected: String) async throws {
+            window.makeFirstResponder(field)
+            let typing = try #require(field.currentEditor() as? NSTextView)
             typing.selectAll(nil)
             typing.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
             let event = try #require(NSEvent.keyEvent(
@@ -293,17 +346,23 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
             ))
             window.sendEvent(event)
             // SwiftUI takes a moment, and longer while other tests run.
-            for _ in 0..<200 where window.firstResponder !== editor.textView || size.stringValue != "32" {
+            for _ in 0..<200 where window.firstResponder !== editor.textView || field.stringValue != expected {
                 try await Task.sleep(for: .milliseconds(20))
             }
         }
-        try await type("32", then: "\r", 36)
+        try await type("32", into: size, then: "\r", 36, shows: "32")
         #expect(session.visibleFormat.fontSize == 32)
         #expect(window.firstResponder === editor.textView)
         for (text, key, code) in [("nonsense", "\r", UInt16(36)), ("50", "\u{1B}", 53)] {
-            try await type(text, then: key, code)
+            try await type(text, into: size, then: key, code, shows: "32")
             #expect(session.visibleFormat.fontSize == 32)
             #expect(size.stringValue == "32")
+            #expect(window.firstResponder === editor.textView)
+        }
+        for (text, key, code) in [("90", "\r", UInt16(36)), ("nonsense", "\r", 36), ("200", "\u{1B}", 53)] {
+            try await type(text, into: zoom, then: key, code, shows: "90%")
+            #expect(editor.zoom == 0.9)
+            #expect(zoom.stringValue == "90%")
             #expect(window.firstResponder === editor.textView)
         }
     }
@@ -351,7 +410,7 @@ private func accessible(_ element: Any) -> [(role: String, name: String)] {
                 #expect(bar.fullScreenMinHeight == bar.view.frame.height)
                 #expect(content.editor.view.safeAreaLayoutGuide.frame.height >= DocumentViewController.minimumTextHeight, "\(choice) at \(width)")
                 let boxes = descendants(NSTextField.self, of: bar.view).filter(\.isEditable)
-                #expect(boxes.count == 2)
+                #expect(boxes.count == 3)
                 for view in descendants(NSView.self, of: bar.view) where view !== bar.view && view.subviews.isEmpty && view.frame.width > 0 {
                     let frame = view.convert(view.bounds, to: bar.view)
                     #expect(bar.view.bounds.insetBy(dx: -1, dy: -1).contains(frame), "\(type(of: view)) \(frame) in \(choice) at \(width)")

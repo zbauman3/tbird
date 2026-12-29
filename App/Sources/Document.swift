@@ -63,7 +63,7 @@ final class Document: NSDocument {
             VoiceControls(voice: voice) { self?.toggleListening(nil) }
         }
         bar.add(to: window)
-        window.setContentSize(NSSize(width: 1120, height: 720))
+        window.setContentSize(NSSize(width: FormatBarController.usualWidth, height: 720))
         window.center()
         // A new window goes below and beside the one in front, so that it does not hide it.
         if let front = NSApp.orderedDocuments.lazy.compactMap(\.windowForSheet).first(where: \.isVisible), !front.styleMask.contains(.fullScreen) {

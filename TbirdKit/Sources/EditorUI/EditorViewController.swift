@@ -93,6 +93,9 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     static let zoomLevels: [CGFloat] = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4]
     private static let zoomSetting = "Zoom"
 
+    /// Called whenever `zoom` is different, however that happened.
+    var zoomChanged: () -> Void = {}
+
     /// How large the document looks. This never changes the document itself.
     var zoom: CGFloat {
         get { scrollView.magnification }
@@ -108,6 +111,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
     @objc private func rememberZoom() {
         fitTextToWindow()
         EditorSettings.store.set(Double(zoom), forKey: Self.zoomSetting)
+        zoomChanged()
     }
 
     /// The scroll view only does this when the window changes its size, not when the zoom changes.
@@ -128,6 +132,7 @@ public final class EditorViewController: NSViewController, NSMenuItemValidation 
         if saved > 0, zoom == 1 {
             scrollView.magnification = saved
             fitTextToWindow()
+            zoomChanged()
         }
         // Until all text has a layout, nobody knows how tall it is, and scrolling would stop too early.
         if let container = textView.textContainer { textView.layoutManager?.ensureLayout(for: container) }

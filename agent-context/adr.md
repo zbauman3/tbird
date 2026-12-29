@@ -17,6 +17,19 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0050: Zoom from the format bar
+
+- **Date:** 2026-12-28
+- **Status:** Accepted
+
+**Context:** Zoom was only in the View menu, by shortcut, and by pinching. Users asked for something visible.
+
+**Decision:** The last group of the format bar has a minus button, a field with the percentage, and a plus button (`StepField`). The buttons go to the next 10 percent, and repeat while they are held down. Return uses what was typed, with or without "%". The limits are those of the View menu, 50% and 400%, and anything beyond becomes the nearest one. The View menu keeps its own, larger steps.
+
+All ways to zoom set `EditorViewController.zoom`, which remembers it. New windows, and tbird after it was closed, start at the zoom that was used last. Windows that are open keep their own.
+
+**Consequences:** The bar is wider, so new windows are, too (`FormatBarController.usualWidth`).
+
 ## ADR-0049: Write only the punctuation that is said
 
 - **Date:** 2026-12-28
