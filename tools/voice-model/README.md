@@ -16,7 +16,7 @@ The first one is only needed once and gets about 3 GB. The second one trains (ab
 
 To continue from the last model instead of starting over, run `laya/train.py` with `work/checkpoint` in place of `work/base`, a new output folder, and `--epochs 2`. Add `--held-out work/held-out.jsonl`, as in `build.sh`: the wordings in there are not learned, but decide how sure the model may be of its answers. Without them it is too sure of itself, and asks too rarely.
 
-To try a model beside the current one, give it a name: `build.sh "Laya 5"`. Both then show up in Help > Developer Tools > Voice Model, and the highest number is used unless another one was chosen. Give every model that others will use its own number, because the About window shows the name.
+To try a model beside the current one, give it a name: `build.sh "Laya 5"`. Both then show up in Settings > Voice, and the highest number is used unless another one was chosen. Give every model that others will use its own number, because the About window shows the name.
 
 ## Keep a model on GitHub
 

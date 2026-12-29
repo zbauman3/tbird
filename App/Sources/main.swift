@@ -19,7 +19,7 @@ let updater = SoftwareUpdater { error in
     Diagnostics.shared.log.add(AppEvent(title: "Update failed", message: error.localizedDescription, isError: true))
 }
 MainMenu.install(
-    in: app, appName: "tbird", about: about, updateItem: updater?.menuItem(), appItems: [AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
+    in: app, appName: "tbird", about: about, updateItem: updater?.menuItem(), appItems: [AppSettings.window.menuItem(), AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
     clipboardItems: Formats.clipboardItems(), voiceItems: VoiceMenu.items(),
     helpItems: [HelpWindow(appName: "tbird").menuItem(), .separator(), Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )

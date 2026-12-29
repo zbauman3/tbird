@@ -19,6 +19,7 @@
 		A1B1D0000000000000000051 /* DocumentTools in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000053 /* DocumentTools */; };
 		A1B1D0000000000000000057 /* SoftwareUpdate in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000058 /* SoftwareUpdate */; };
 		A1B1D0000000000000000067 /* HelpCenter in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000068 /* HelpCenter */; };
+		A1B1D0000000000000000077 /* SettingsWindow in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000078 /* SettingsWindow */; };
 		A1B1D0000000000000000056 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000055 /* AppIcon.icon */; };
 		A1B1D0000000000000000045 /* VoiceModels in Resources */ = {isa = PBXBuildFile; fileRef = A1B1D0000000000000000044 /* VoiceModels */; };
 		A1B1D0000000000000000032 /* WordFormat in Frameworks */ = {isa = PBXBuildFile; productRef = A1B1D0000000000000000022 /* WordFormat */; };
@@ -88,6 +89,7 @@
 				A1B1D0000000000000000051 /* DocumentTools in Frameworks */,
 				A1B1D0000000000000000057 /* SoftwareUpdate in Frameworks */,
 				A1B1D0000000000000000067 /* HelpCenter in Frameworks */,
+				A1B1D0000000000000000077 /* SettingsWindow in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -166,6 +168,7 @@
 				A1B1D0000000000000000053 /* DocumentTools */,
 				A1B1D0000000000000000058 /* SoftwareUpdate */,
 				A1B1D0000000000000000068 /* HelpCenter */,
+				A1B1D0000000000000000078 /* SettingsWindow */,
 			);
 			productName = tbird;
 			productReference = A1B1D0000000000000000005;
@@ -348,6 +351,10 @@
 		A1B1D0000000000000000068 /* HelpCenter */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = HelpCenter;
+		};
+		A1B1D0000000000000000078 /* SettingsWindow */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SettingsWindow;
 		};
 	};
 	rootObject = A1B1D0000000000000000001 /* Project object */;

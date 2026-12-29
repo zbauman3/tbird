@@ -1,14 +1,15 @@
 import DiagnosticLog
 import Foundation
 import LayaModel
+import Observation
 import VoiceCommands
 
 /// The models that can understand voice commands. This is the only place that lists them.
 ///
 /// Trained models are in the app's `VoiceModels` folder, and each one there becomes a choice in
-/// Help > Developer Tools > Voice Model. To support another kind of model, add its file extension to
+/// Settings > Voice. To support another kind of model, add its file extension to
 /// `load`. `tools/voice-model/README.md` explains how to make one.
-@MainActor
+@MainActor @Observable
 final class VoiceModels {
     struct Model {
         let id: String
@@ -20,7 +21,7 @@ final class VoiceModels {
     private static let setting = "VoiceModel"
 
     let all: [Model]
-    private var loading: (id: String, task: Task<CommandReader, any Error>)?
+    @ObservationIgnored private var loading: (id: String, task: Task<CommandReader, any Error>)?
 
     private init() {
         let folder = Bundle.main.url(forResource: "VoiceModels", withExtension: nil)
@@ -49,12 +50,14 @@ final class VoiceModels {
 
     /// The model in use: the chosen one, or the newest trained one.
     var chosen: Model {
+        access(keyPath: \.chosen)
         let id = UserDefaults.standard.string(forKey: Self.setting)
         return all.first { $0.id == id } ?? all[0]
     }
 
     func choose(_ id: String) {
-        UserDefaults.standard.set(id, forKey: Self.setting)
+        guard id != chosen.id else { return }
+        withMutation(keyPath: \.chosen) { UserDefaults.standard.set(id, forKey: Self.setting) }
         Task { _ = try? await reader() }
     }
 

@@ -3,7 +3,7 @@ import VoiceUI
 
 /// Tools for working on tbird, in Help > Developer Tools. To add one, add an item here.
 @MainActor
-final class DeveloperTools: NSObject, NSMenuItemValidation {
+final class DeveloperTools: NSObject {
     static let shared = DeveloperTools()
 
     private let speechSimulator = SpeechSimulator {
@@ -19,31 +19,10 @@ final class DeveloperTools: NSObject, NSMenuItemValidation {
         simulate.target = self
         let log = NSMenuItem(title: "Debug Log", action: #selector(showLog(_:)), keyEquivalent: "")
         log.target = self
-        let models = NSMenuItem(title: "Voice Model", action: nil, keyEquivalent: "")
-        let menu = NSMenu(title: "Voice Model")
-        menu.items = VoiceModels.shared.all.map { model in
-            let item = NSMenuItem(title: model.title, action: #selector(chooseVoiceModel(_:)), keyEquivalent: "")
-            item.representedObject = model.id
-            item.target = self
-            return item
-        }
-        models.submenu = menu
-        return [simulate, log, models]
-    }
-
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(chooseVoiceModel(_:)) {
-            item.state = item.representedObject as? String == VoiceModels.shared.chosen.id ? .on : .off
-        }
-        return true
+        return [simulate, log]
     }
 
     @objc private func simulateSpeech(_ sender: Any?) { speechSimulator.show() }
 
     @objc private func showLog(_ sender: Any?) { Diagnostics.shared.showLog() }
-
-    @objc private func chooseVoiceModel(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        VoiceModels.shared.choose(id)
-    }
 }

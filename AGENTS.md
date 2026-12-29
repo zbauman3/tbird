@@ -67,6 +67,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `DocumentTools`: the tools that let AI apps read and change open documents, and `FormatMerge`, which keeps what Markdown cannot show
 - `VoiceUI`: the microphone and pause buttons, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
 - `HelpCenter`: the window of Help > tbird Help, and its articles, which are Markdown files in `Articles/`. `HelpArticle.all` lists them (ADR-0048)
+- `SettingsWindow`: the window of tbird > Settings…, made from a list of pages. Knows nothing about them. Only `App/Sources/AppSettings.swift` knows which pages exist (ADR-0053)
 - `SoftwareUpdate`: finds and installs new versions with Sparkle. Knows nothing about tbird
 
 - `Benchmark`: a command line program that measures the speed of everything above

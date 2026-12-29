@@ -23,6 +23,7 @@ let package = Package(
         .library(name: "DocumentTools", targets: ["DocumentTools"]),
         .library(name: "HelpCenter", targets: ["HelpCenter"]),
         .library(name: "SoftwareUpdate", targets: ["SoftwareUpdate"]),
+        .library(name: "SettingsWindow", targets: ["SettingsWindow"]),
         .executable(name: "voice-model", targets: ["VoiceModelTool"]),
         .executable(name: "benchmark", targets: ["Benchmark"]),
     ],
@@ -49,6 +50,7 @@ let package = Package(
         .target(name: "DocumentTools", dependencies: ["EditorCore", "MCPServer"]),
         .target(name: "HelpCenter", dependencies: ["EditorCore", "EditorUI", "MarkdownFormat"], resources: [.copy("Articles")]),
         .target(name: "SoftwareUpdate", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
+        .target(name: "SettingsWindow"),
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
         .executableTarget(name: "Benchmark", dependencies: [
             "EditorCore", "EditorUI", "WordFormat", "MarkdownFormat", "HTMLFormat", "DocumentTools", "MCPServer", "SpeechInput", "SpokenText", "VoiceCommands",
@@ -71,6 +73,7 @@ let package = Package(
         .testTarget(name: "DocumentToolsTests", dependencies: ["DocumentTools", "MCPServer", "EditorCore", "MarkdownFormat"]),
         .testTarget(name: "HelpCenterTests", dependencies: ["HelpCenter", "EditorCore", "EditorUI", "VoiceCommands"]),
         .testTarget(name: "SoftwareUpdateTests", dependencies: ["SoftwareUpdate"]),
+        .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow"]),
         .testTarget(name: "VoiceUITests", dependencies: ["VoiceUI", "VoiceCommands", "DiagnosticLog", "Decisions", "EditorCore", "SpeechInput"]),
     ],
     swiftLanguageModes: [.v6]

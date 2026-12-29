@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0053: A Settings window
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+**Context:** tbird had no Settings. The voice model could only be chosen in Help > Developer Tools, where nobody looks for it.
+
+**Decision:** tbird > Settings… (Command-comma) opens the usual window of Mac apps: a button for each page at the top, and changes that count right away. The `SettingsWindow` module makes it from a list of SwiftUI pages, and knows nothing about them. `App/Sources/AppSettings.swift` lists the pages. The first one, Voice, has the voice model, which is no longer in Developer Tools.
+
+**Consequences:** A new setting is a page or a row in `AppSettings.swift`. Appearance and button size stay in the View menu.
+
 ## ADR-0052: Laya 6 understands voice commands
 
 - **Date:** 2026-12-29
