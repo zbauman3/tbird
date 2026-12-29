@@ -96,6 +96,9 @@ extension Details {
         if !extending, let position = target.position, position != .current {
             return target.steps(countingFrom: .next) + [.run(.collapseSelection(direction))]
         }
+        guard target.position == nil || target.position == .current else {
+            return [.refuse("I can only select to the start or end of what the cursor is in, as in “select to the end of the paragraph”.")]
+        }
         return [.run(.moveToEdge(direction, unit, extending: extending))]
     }
 }

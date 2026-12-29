@@ -13,7 +13,7 @@ Say one command, and stop for a moment. Most commands work on the text that is s
 | Go to certain words | “go to banana” | Finds the next place with that word, and starts again from the top if needed. |
 | Go to a heading | “next heading”<br>“previous heading” | Only finds text that has a heading style. |
 | **Selecting text** | | |
-| Select a word, sentence, or paragraph | “select last word”<br>“select this sentence”<br>“select the next 3 words” | “Last word” is the last one in the sentence. “Previous word” is the one before the cursor. |
+| Select a word, sentence, or paragraph | “select last word”<br>“select this sentence”<br>“select the next 3 words”<br>“select the third sentence” | “Last word” is the last one in the sentence. “Previous word” is the one before the cursor. |
 | Select certain words | “select banana” | Selects the next place with those words. Say it again for the one after that. |
 | Select more | “add the next word”<br>“select to the end of the paragraph” | Keeps what is selected already. |
 | Select everything, or nothing | “select all”<br>“deselect” | |

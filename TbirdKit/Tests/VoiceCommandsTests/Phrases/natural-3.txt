@@ -2,7 +2,7 @@
 # choose what to train on. Compare new models by this one. The same rules apply: never train on these.
 
 # Navigate
-hop back a couple of words => navigate.step.back | word
+hop back a couple of words => navigate.step.back | word 2
 slide ahead two words => navigate.step.forward | word 2
 return to where the paragraph begins => navigate.edge.start | paragraph
 get me to the finish of this sentence => navigate.edge.end | sentence current

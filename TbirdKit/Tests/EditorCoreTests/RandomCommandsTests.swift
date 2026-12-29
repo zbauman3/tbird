@@ -134,7 +134,7 @@ private struct RandomContent {
         case 7: return .selectAll
         case 8:
             let larger = any(TextUnit.allCases)
-            return .selectUnit(unit, any([.current, .previous(count), .next(count), .first(count, of: larger), .last(count, of: larger)]))
+            return .selectUnit(unit, any([.current, .previous(count), .next(count), .first(count, of: larger), .last(count, of: larger), .number(count, of: larger, fromEnd: count % 2 == 0)]))
         case 9: return .move(direction, unit, extending: one(in: 2))
         case 10: return .moveToEdge(direction, unit, extending: one(in: 2))
         case 11: return any([.moveToHeading(direction), .collapseSelection(direction), .moveToCell(direction)])

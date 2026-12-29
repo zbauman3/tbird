@@ -22,6 +22,16 @@ public struct VoiceTuning: Sendable {
         """).texts)
     /// After these, "one" stands for a thing: "this one", "the usual one".
     public var wordsBeforePronounOne = Set(Words("this that the which each other another usual normal last next previous first").texts)
+    /// Words that stand for a number.
+    public var amounts = ["couple": 2, "pair": 2]
+    /// Words that stand for some number, but nobody knows which. The user is asked for one.
+    public var vagueAmounts = Set(Words("few several some many").texts)
+    /// What such words count.
+    public var counted = ["character", "letter", "word", "sentence", "paragraph", "line", "time", "change", "step", "thing", "level"]
+    /// After these, a unit and a number do not belong together. "Paragraph 18" is a place, but "this paragraph 18" is about a size.
+    public var wordsBeforeNamedUnit = Set(Words("the a an this that my current first last next previous whole entire every each all").texts)
+    /// Numbers before these measure something.
+    public var measures = Set(Words("point points pt times time percent level levels step steps").texts)
 
     public init() {}
 }

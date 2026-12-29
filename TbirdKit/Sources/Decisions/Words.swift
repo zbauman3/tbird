@@ -15,24 +15,60 @@ public struct Words: Hashable, Sendable {
 
     public init(_ original: String) {
         self.original = original
-        var found: [Word] = []
-        for match in original.matches(of: /[0-9]+(?:\.[0-9]+)?|[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/) {
-            let text = original[match.range].lowercased().replacing(/['’]/, with: "")
-            if let ones = Self.ones[text], let last = found.last, Self.tens.values.contains(last.text),
-               original[last.range].first?.isNumber == false, ones < 10, ones > 0 {
-                // "Twenty one" is one number.
-                found[found.count - 1] = Word(text: String((Int(last.text) ?? 0) + ones), range: last.range.lowerBound..<match.range.upperBound)
-            } else {
-                found.append(Word(text: Self.ones[text].map(String.init) ?? Self.tens[text] ?? text, range: match.range))
-            }
+        let all = original.matches(of: /[0-9]+(?:st|nd|rd|th)\b|[0-9]+(?:\.[0-9]+)?|[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/.ignoresCase()).map {
+            Word(text: original[$0.range].lowercased().replacing(/['’]/, with: ""), range: $0.range)
+        }
+        var found: [Word] = [], position = 0
+        while position < all.count {
+            // "Twenty one" is one number.
+            let number = Self.spelledNumber(all[position...]), end = position + (number?.count ?? 1)
+            found.append(Word(text: number?.text ?? all[position].text, range: all[position].range.lowerBound..<all[end - 1].range.upperBound))
+            position = end
         }
         words = found
+    }
+
+    /// The number that some words start with, such as "two hundred and five" or "twenty first", and how many words that is.
+    private static func spelledNumber(_ words: ArraySlice<Word>) -> (text: String, count: Int)? {
+        // `room` is how much can still be added: less than 10 after "twenty".
+        var thousands = 0, rest = 0, room = 0, count = 0
+        for (index, word) in words.enumerated() {
+            let text = word.text
+            if text == "and", index == count, room >= 100 { continue }
+            if let number = ones[text] ?? tens[text], count == 0 || 1..<max(room, 1) ~= number {
+                rest += number
+                room = tens[text] == nil ? 0 : 10
+            } else if let place = ordinals[text], 1..<max(room, 1) ~= place {
+                return (ordinal(thousands + rest + place), index + 1)
+            } else if let times = multiples[text], index == count, count == 0 || 1..<times ~= rest {
+                rest = max(rest, 1) * times
+                room = times == 12 ? 0 : times
+                if times == 1000 { (thousands, rest) = (rest, 0) }
+            } else if count == 0, let digits = Int(text), let next = words.dropFirst().first, multiples[next.text] != nil {
+                rest = digits
+            } else {
+                break
+            }
+            count = index + 1
+        }
+        return count == 0 ? nil : (String(thousands + rest), count)
     }
 
     public var texts: [String] { words.map(\.text) }
 
     /// The number that a word stands for. Only digits count: "nan" and "infinity" are ordinary words.
     public static func number(_ text: String) -> Double? { text.utf8.allSatisfy { (48...57).contains($0) || $0 == 46 } ? Double(text) : nil }
+
+    /// The place that a word stands for, such as 3 for "third" and "3rd".
+    public static func ordinal(_ text: String) -> Int? {
+        ordinals[text] ?? (text.wholeMatch(of: /([0-9]+)(?:st|nd|rd|th)/)?.1).flatMap { Int($0) }
+    }
+
+    /// "3rd"
+    public static func ordinal(_ number: Int) -> String {
+        let ending = 11...13 ~= number % 100 ? "th" : [1: "st", 2: "nd", 3: "rd"][number % 10] ?? "th"
+        return "\(number)\(ending)"
+    }
 
     /// The original text from one word to the end.
     public func text(from index: Int) -> String {
@@ -44,8 +80,13 @@ public struct Words: Hashable, Sendable {
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
     ].enumerated().map { ($1, $0) })
     private static let tens = [
-        "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
+        "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
     ]
+    private static let multiples = ["dozen": 12, "hundred": 100, "thousand": 1000]
+    private static let ordinals: [String: Int] = Dictionary(uniqueKeysWithValues: [
+        "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth",
+        "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth", "eighteenth", "nineteenth", "twentieth",
+    ].enumerated().map { ($1, $0 + 1) })
 }
 
 /// A wording to look for. An ellipsis stands for any words, or none: "take … out" matches "take it out".

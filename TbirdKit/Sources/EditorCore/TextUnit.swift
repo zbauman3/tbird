@@ -79,6 +79,10 @@ public struct TextNavigator {
         case .next(let count): found = complete(unit, .forward, from: selection.upperBound, count: count)
         case .first(let count, let container): found = Array(units(unit, in: surrounding(container, selection)).prefix(max(count, 0)))
         case .last(let count, let container): found = Array(units(unit, in: surrounding(container, selection)).suffix(max(count, 0)))
+        case .number(let number, let container, let isFromEnd):
+            let all = units(unit, in: surrounding(container, selection))
+            guard 1...max(all.count, 1) ~= number, !all.isEmpty else { return nil }
+            found = [all[isFromEnd ? all.count - number : number - 1]]
         }
         guard let first = found.first, let last = found.last else { return nil }
         return first.lowerBound..<last.upperBound
@@ -86,8 +90,10 @@ public struct TextNavigator {
 
     /// The unit around the cursor, or all units the selection touches.
     private func surrounding(_ unit: TextUnit, _ selection: Range<Int>) -> Range<Int> {
-        let first = self.unit(unit, at: selection.lowerBound)
-        let last = selection.isEmpty ? first : self.unit(unit, at: selection.upperBound)
+        let last = self.unit(unit, at: selection.upperBound)
+        guard !selection.isEmpty else { return last }
+        // Where units touch, as the letters of a word do, the one before the selection does not count.
+        let start = selection.lowerBound, first = units(unit, in: document.paragraph(at: start)).first { $0.contains(start) } ?? self.unit(unit, at: start)
         return first.lowerBound..<max(first.upperBound, last.upperBound)
     }
 

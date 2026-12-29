@@ -17,6 +17,17 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0051: Plain code finds all numbers in voice commands
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+**Context:** The model picks the command and the kind of text, but not numbers. Numbers it did not mention were dropped or misread, and tbird did something else without asking: "delete the third word" deleted the current one, "delete the 3rd word" the next three, "the last couple of words" only one, and "the last word of the next paragraph" one in the current paragraph.
+
+**Decision:** `PhraseNumbers` finds every number and what it counts, for every model: amounts ("3", "a couple of", "two hundred"), places ("third", "3rd", "paragraph 3", "second to last"), and the place of what is around the text ("of the next paragraph"). The editor can select a numbered unit (`UnitChoice.number`). Whatever is left over, such as "the second row", "a few words", or "every paragraph", is refused with a reason.
+
+**Consequences:** No new training is needed, and phrases with these words are quicker, because they count as listed wordings. Rows, headings, and list items cannot be numbered yet.
+
 ## ADR-0050: Zoom from the format bar
 
 - **Date:** 2026-12-28

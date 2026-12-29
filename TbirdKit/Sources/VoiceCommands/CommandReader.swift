@@ -225,9 +225,14 @@ public struct CommandReader: Sendable {
         } else {
             if !node.textAfter.isEmpty { reading.details.text = capturedText(node.textAfter, words) }
             let rest = node.phrasesNameTarget ? words : words.without(node.phrases)
-            if node.usesTarget { reading.details.target = try await target(in: tuning.knowsOnlyListedWords ? rest.original : phrase, &reading) }
+            var numbers = PhraseNumbers(rest, tuning)
+            if node.usesTarget { reading.details.target = try await target(in: tuning.knowsOnlyListedWords ? rest.original : phrase, &numbers, &reading) }
             if node.textAfter.isEmpty {
-                reading.details.number = number(in: rest, target: &reading.details.target)
+                reading.details.number = numbers.other
+                // Doing something with another number, or in another place, would be wrong.
+                if numbers.isVague { reading.steps = [Target.vagueRefusal]; return reading }
+                if let target = reading.details.target, numbers.isEach(target) { reading.steps = [Target.eachRefusal]; return reading }
+                if numbers.hasUnusedPlace { reading.steps = [Target.placeRefusal]; return reading }
                 if reading.details.target != nil { known.formUnion(TargetQuestions.vocabulary) }
                 if tuning.knowsOnlyListedWords, let unknown = unknownWords(in: words, known).first {
                     reading.steps = [.refuse("I don’t know what “\(unknown)” means here.")]
@@ -240,8 +245,9 @@ public struct CommandReader: Sendable {
             if isUp != isDown { reading.details.upOrDown = isUp ? .backward : .forward }
         }
         reading.steps = node.build?(reading.details) ?? []
+        if reading.isUnderstood, reading.details.target?.number != nil, !reading.steps.contains(where: \.usesNumber) { reading.steps = [Target.placeRefusal] }
         // Words to look for can be anything.
-        let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || Words.number($0) != nil }
+        let hasOnlyKnownWords = reading.details.text != nil || words.texts.allSatisfy { known.contains($0) || tuning.plainWords.contains($0) || PhraseNumbers.canCount($0, tuning) }
         reading.isListed = isDirect && reading.isUnderstood && !reading.isRefused && reading.confidence == 1 && hasOnlyKnownWords
         return reading
     }
@@ -265,16 +271,24 @@ public struct CommandReader: Sendable {
 
     // MARK: Details
 
-    private func target(in text: String, _ reading: inout Reading) async throws -> Target? {
+    private func target(in text: String, _ numbers: inout PhraseNumbers, _ reading: inout Reading) async throws -> Target? {
         guard let unit = try await ask(TargetQuestions.unit, about: text, &reading).flatMap(Target.Unit.init) else { return nil }
         var target = Target(unit: unit)
         if unit == .document || unit == .named { return target }
-        target.position = try await ask(TargetQuestions.position, about: text, &reading).flatMap(Target.Position.init)
+        if let place = target.textUnit.flatMap({ numbers.place(of: $0) }) {
+            (target.position, target.number) = (place.position, place.number)
+        } else {
+            target.count = numbers.count(of: unit)
+            target.position = try await ask(TargetQuestions.position, about: text, &reading).flatMap(Target.Position.init)
+        }
         if target.position == .first || target.position == .last {
             let container = try await ask(TargetQuestions.container, about: text, &reading).flatMap(TextUnit.init)
             // "The end of the last sentence" does not mean "of the sentence".
             let sizes = TextUnit.allCases
-            if let container, let own = target.textUnit, sizes.firstIndex(of: container)! > sizes.firstIndex(of: own)! { target.container = container }
+            if let container, let own = target.textUnit, sizes.firstIndex(of: container)! > sizes.firstIndex(of: own)! {
+                target.container = container
+                target.containerPlace = numbers.place(of: container, around: own)
+            }
         }
         return target
     }
@@ -289,8 +303,8 @@ public struct CommandReader: Sendable {
         let start = words.words[after].range.lowerBound, end = words.words[joint].range.lowerBound
         let subject = Words(String(words.original[start..<end]))
         if unknownWords(in: subject, TargetQuestions.vocabulary).isEmpty {
-            reading.details.target = try await target(in: subject.original, &reading)
-            _ = number(in: subject, target: &reading.details.target)
+            var numbers = PhraseNumbers(subject, tuning)
+            reading.details.target = try await target(in: subject.original, &numbers, &reading)
             // Words such as "that" stand for the selection.
             if reading.details.target != nil || subject.texts.allSatisfy(tuning.fillers.contains) { return }
         }
@@ -298,23 +312,7 @@ public struct CommandReader: Sendable {
     }
 
     private func unknownWords(in words: Words, _ known: Set<String>) -> [String] {
-        words.texts.filter { !tuning.fillers.contains($0) && !known.contains($0) && Words.number($0) == nil }
-    }
-
-    /// Finds the count of the target, and returns the first other number.
-    private func number(in words: Words, target: inout Target?) -> Double? {
-        let texts = words.texts
-        var numbers = texts.indices.filter { index in
-            // The "one" of "make this one bold" is not a number.
-            let isPronoun = index > 0 && texts[index] == "1" && tuning.wordsBeforePronounOne.contains(texts[index - 1])
-            return Words.number(texts[index]) != nil && !isPronoun
-        }
-        if let unit = target?.unit.rawValue, let position = texts.firstIndex(where: { $0.hasPrefix(unit) || (unit == "character" && $0.hasPrefix("letter")) }),
-           let index = numbers.last(where: { $0 < position && position - $0 <= 2 }), let count = Int(texts[index]) {
-            target?.count = count
-            numbers.removeAll { $0 == index }
-        }
-        return numbers.first.flatMap { Words.number(texts[$0]) } ?? (texts.contains("twice") ? 2 : nil)
+        words.texts.filter { !tuning.fillers.contains($0) && !known.contains($0) && !PhraseNumbers.canCount($0, tuning) }
     }
 
     private func capturedText(_ openings: [String], _ words: Words) -> String? {
@@ -331,6 +329,11 @@ public struct CommandReader: Sendable {
             .trimmingCharacters(in: CharacterSet(charactersIn: " \t\n.,;!?\"“”‘’'"))
         return text.isEmpty ? nil : text
     }
+}
+
+extension VoiceStep {
+    /// Whether it is about one of several units, such as the third word.
+    fileprivate var usesNumber: Bool { if case .run(.selectUnit(_, .number), _) = self { true } else { false } }
 }
 
 extension Words {

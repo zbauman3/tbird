@@ -38,6 +38,7 @@ Files without a module are in `TbirdKit/Sources/VoiceCommands/`.
 | The wrong command | Keywords: make the wording more specific. The earliest match wins, then the longest. Laya: add similar phrases to the training |
 | Words from the document are taken for a command, as in "select gold statue" | `firstWords` in `CommandNode.swift`, if the first word can only mean one branch. Then no model is asked |
 | The right command, but the wrong text ("word last") | `Target.swift`. It is shared, so this affects every command |
+| A number is missing, or counts the wrong thing | `PhraseNumbers.swift`. Number words, such as "couple", are in `VoiceTuning.swift`, or in `Words.swift` if they mean the same everywhere |
 | `refused`, because of a harmless word | Add the word to `fillers` in `VoiceTuning.swift`. If people pause after it, as after "whoops", also add it to `interjections` in `CommandReader.swift` |
 | It asks too often, or not often enough | `askBelow` in `VoiceTuning.swift` |
 | Understood, but the message does not help | `Refusals.swift` |
@@ -56,7 +57,7 @@ Prefer a general rule or a plain wording over a special case for one phrase. Whe
 ## Wordings
 
 - "…" stands for any words in between: "make … bold" matches "make the last word bold".
-- Case, punctuation, and number words do not matter. "Three" and "3" are the same.
+- Case, punctuation, and number words do not matter. "Three" and "3" are the same, and so are "twenty first" and "21st".
 - A test checks that every wording in the tree reaches its own node, so clashes show up at once.
 
 ## Adding a command

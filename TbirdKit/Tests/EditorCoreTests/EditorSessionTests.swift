@@ -251,10 +251,22 @@ private func session(_ text: String, _ selection: Range<Int>? = nil) -> EditorSe
         #expect(selected(.sentence, .last(of: .paragraph)) == "Three four five.")
         #expect(selected(.sentence, .previous()) == "One two.")
         #expect(selected(.paragraph, .next()) == "Six seven.")
+        #expect(selected(.word, .number(3, of: .paragraph)) == "Three")
+        #expect(selected(.word, .number(3, of: .document, fromEnd: true)) == "five")
+        #expect(selected(.word, .number(4, of: .sentence)) == nil && selected(.word, .number(0, of: .sentence)) == nil)
         // Asking for too many selects all there are, and asking for none that exist does nothing.
         #expect(selected(.word, .last(9, of: .sentence)) == "Three four five")
         #expect(selected(.paragraph, .previous()) == nil)
         #expect(s.selection == 16..<16)
+    }
+
+    @Test func theLetterBeforeTheSelectionDoesNotCount() {
+        let s = session("日本語。英語。", 1..<2)
+        s.perform(.selectUnit(.character, .current))
+        #expect(s.selectedText == "本")
+        s.perform(.select(4..<7))
+        s.perform(.selectUnit(.sentence, .current))
+        #expect(s.selectedText == "英語。")
     }
 
     @Test func movesToEdgesAndStaysThere() {

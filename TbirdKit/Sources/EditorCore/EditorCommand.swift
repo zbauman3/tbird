@@ -11,6 +11,8 @@ public enum UnitChoice: Hashable, Sendable {
     /// Counted from the start or end of the larger unit with the cursor, such as the last word of
     /// the sentence.
     case first(Int = 1, of: TextUnit), last(Int = 1, of: TextUnit)
+    /// A single one, counted in the same way: the third word of the sentence, or the second to last one.
+    case number(Int, of: TextUnit, fromEnd: Bool = false)
 }
 
 public enum TableEdge: String, Hashable, Sendable, CaseIterable {

@@ -1,3 +1,4 @@
+import Decisions
 import EditorCore
 
 /// Why a command does not apply right now, and what to say instead. Every refusal is shown to the
@@ -11,6 +12,7 @@ enum Refusals {
         case .redo: "There is nothing to redo."
         case .selectUnit(let unit, .previous): "There is no \(unit.rawValue) before the cursor."
         case .selectUnit(let unit, .next): "There is no \(unit.rawValue) after the cursor."
+        case .selectUnit(let unit, .number(let number, _, let isFromEnd)): "There is no \(Words.ordinal(number)) \(isFromEnd ? "to last " : "")\(unit.rawValue) here."
         case .selectUnit(let unit, _): "There is no \(unit.rawValue) here."
         case .moveToHeading(.forward): "There is no heading after the cursor."
         case .moveToHeading(.backward): "There is no heading before the cursor."

@@ -16,8 +16,19 @@ public struct Target: Hashable, Sendable {
     public var unit: Unit
     public var position: Position?
     public var count: Int?
+    /// Which one, counted from the first or last one: 3 for "the third word". Then `position` says from where.
+    public var number: Int?
     /// For the first and last ones: what they are part of.
     public var container: TextUnit?
+    /// Where that is, if it is not the one with the cursor: "the last word of the next paragraph".
+    public var containerPlace: Place?
+
+    /// One of several units.
+    public struct Place: Hashable, Sendable {
+        public var position: Position
+        /// See `Target.number`.
+        public var number: Int?
+    }
 
     /// `nil` for lines, which depend on the width of the window. The view moves the cursor by lines, and nothing else works with them.
     var textUnit: TextUnit? { TextUnit(rawValue: unit.rawValue) }
@@ -34,6 +45,7 @@ public struct Target: Hashable, Sendable {
 
     /// Which units are meant. A count alone, as in "3 words", goes by `side`.
     func choice(countingFrom side: Position) -> UnitChoice {
+        if let number { return .number(number, of: container ?? usualContainer, fromEnd: position == .last) }
         let count = min(max(count ?? 1, 1), 10_000)
         let position = position ?? (self.count == nil ? .current : side)
         return switch position == .current && count > 1 ? side : position {
@@ -47,26 +59,41 @@ public struct Target: Hashable, Sendable {
 
     func steps(countingFrom side: Position) -> [VoiceStep] {
         guard let textUnit else { return [refusal] }
-        return [.run(.selectUnit(textUnit, unit == .document ? .current : choice(countingFrom: side)))]
+        let step = VoiceStep.run(.selectUnit(textUnit, unit == .document ? .current : choice(countingFrom: side)))
+        guard let container, let containerPlace, let outer = Unit(rawValue: container.rawValue) else { return [step] }
+        return Target(unit: outer, position: containerPlace.position, number: containerPlace.number).steps(countingFrom: .next) + [step]
     }
 
     /// Why the editor cannot use this target.
     var refusal: VoiceStep { unit == .named ? Self.namedRefusal : Self.linesRefusal }
 
+    static let placeRefusal = VoiceStep.refuse("I can only find words, sentences, and paragraphs by number, as in “select the third word”.")
+    static let eachRefusal = VoiceStep.refuse("I can only change one place at a time. For the whole document, say “select all” first.")
+    static let vagueRefusal = VoiceStep.refuse("How many? Say a number, as in “3 words” or “3 times”.")
     static let namedRefusal = VoiceStep.refuse("I can only do that with selected text. Say “select” and the words first.")
     static let linesRefusal = VoiceStep.refuse("I can only move by lines, as in “go down”. Try “sentence” or “paragraph”.")
 
-    /// A short, stable form for tests and logs, such as "word last 3 of paragraph".
+    /// A short, stable form for tests and logs, such as "word last 3 of paragraph" and "word first number 3".
     var code: String {
-        [unit.rawValue, position?.rawValue, count.map(String.init), container.map { "of \($0.rawValue)" }].compactMap { $0 }.joined(separator: " ")
+        [unit.rawValue, position?.rawValue, count.map(String.init), number.map { "number \($0)" },
+         container.map { "of \($0.rawValue)" }, containerPlace?.position.rawValue, containerPlace?.number.map { "number \($0)" }].compactMap { $0 }.joined(separator: " ")
     }
 
     var description: String {
         if unit == .named { return "the named text" }
-        let name = unit.rawValue
+        let name = unit.rawValue, outer = containerPlace.map { Self.name($0) + " " } ?? "", container = container.map { " of the \(outer)\($0.rawValue)" } ?? ""
+        if let position, number != nil { return "the \(Self.name(Place(position: position, number: number))) \(name)\(container)" }
         let number = count.map { $0 == 1 ? "" : "\($0) " } ?? ""
         let position = position.map { $0 == .current ? "this " : "the \($0.rawValue) " } ?? "the "
-        return position + number + ((count ?? 1) == 1 ? name : name + "s") + (container.map { " of the \($0.rawValue)" } ?? "")
+        return position + number + ((count ?? 1) == 1 ? name : name + "s") + container
+    }
+}
+
+extension Target {
+    /// "next", "3rd", or "2nd to last"
+    private static func name(_ place: Place) -> String {
+        guard let number = place.number.map(Words.ordinal) else { return place.position.rawValue }
+        return place.position == .last ? number + " to last" : number
     }
 }
 

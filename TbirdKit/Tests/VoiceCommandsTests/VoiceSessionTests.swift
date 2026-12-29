@@ -53,6 +53,36 @@ private struct BrokenModel: DecisionModel {
         #expect(!editor.canPerform(.undo))
     }
 
+    /// The cursor is in the second paragraph.
+    @Test(arguments: [
+        ("delete the second word", "One two. Three four.\nSix. Seven nine.\nTen eleven."),
+        ("delete the third word of the first paragraph", "One two. Four.\nSix. Seven eight nine.\nTen eleven."),
+        ("delete the 2nd to last word of the document", "One two. Three four.\nSix. Seven eight nine.\nEleven."),
+        ("delete the last word of the next paragraph", "One two. Three four.\nSix. Seven eight nine.\nTen."),
+        ("delete the first word of the previous paragraph", "Two. Three four.\nSix. Seven eight nine.\nTen eleven."),
+        ("delete the last couple of words", "One two. Three four.\nSix. Seven.\nTen eleven."),
+        ("delete paragraph 3", "One two. Three four.\nSix. Seven eight nine.\n"),
+        // None of these may do something else instead.
+        ("delete the seventh word", nil), ("delete the third paragraph of the paragraph", "One two. Three four.\nSix. Seven eight nine.\n"),
+        ("delete the last few words", nil), ("delete the first word of each paragraph", nil), ("delete the fourth row", nil),
+    ] as [(String, String?)])
+    func numbersFindTheRightText(phrase: String, text: String?) async {
+        let before = "One two. Three four.\nSix. Seven eight nine.\nTen eleven."
+        editor.perform(.selectAll)
+        editor.perform(.insertPlainText(before, matchingDestination: true, addingSpaces: false))
+        editor.perform(.select(31..<31))
+        await say(phrase)
+        #expect(editor.document.text.lowercased() == (text ?? before).lowercased(), "\(voice.feedback?.message ?? "")")
+        #expect(voice.feedback?.kind == (text == nil ? .refused : .done))
+    }
+
+    @Test func saysWhichPlaceIsMissing() async {
+        await say("select the ninth word", "delete the third to last sentence")
+        #expect(voice.log.suffix(2).map(\.feedback.message) == ["There is no 9th word here.", "There is no 3rd to last sentence here."])
+        await say("select the second word of the first sentence")
+        #expect(editor.selectedText == "two" && voice.feedback?.message == "Select the 2nd word of the first sentence")
+    }
+
     @Test func apostrophesAreAsInTypedText() async {
         editor.perform(.insertText(" I don’t."))
         await say("select the word don't")

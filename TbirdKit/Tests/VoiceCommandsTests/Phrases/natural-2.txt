@@ -85,7 +85,7 @@ I don't need this table => change.table.delete-table
 # History
 oops, go back => history.undo
 no no, take that back => history.undo
-undo the last couple of things please => history.undo
+undo the last couple of things please => history.undo | 2
 put it back the way I had it a second ago => history.undo
 wait, bring that change back => history.redo
 

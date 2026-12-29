@@ -8,6 +8,21 @@ import Testing
     #expect(Words("go to New York").text(from: 2) == "New York")
 }
 
+@Test(arguments: [
+    ("a hundred words", ["a", "100", "words"]), ("two hundred and five words", ["205", "words"]), ("2 dozen", ["24"]),
+    ("one thousand two hundred thirty four", ["1234"]), ("a hundred and more", ["a", "100", "and", "more"]),
+    ("one two three", ["1", "2", "3"]), ("twenty twenty", ["20", "20"]), ("20 1", ["20", "1"]), ("ten and five", ["10", "and", "5"]),
+    ("the 3rd or twenty-first word", ["the", "3rd", "or", "21st", "word"]), ("the second", ["the", "second"]), ("18pt", ["18", "pt"]),
+])
+func numbersAreOneWord(text: String, words: [String]) {
+    #expect(Words(text).texts == words)
+}
+
+@Test func ordinalsStandForPlaces() {
+    #expect(["second", "3rd", "21st", "112th", "2", "word", "nd"].map(Words.ordinal) == [2, 3, 21, 112, nil, nil, nil])
+    #expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 103, 111].map(Words.ordinal) == ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "103rd", "111th"])
+}
+
 @Test func onlyDigitsAreNumbers() {
     #expect(["3", "2.5", "nan", "inf", "infinity", "0x10", "-3", ""].map(Words.number) == [3, 2.5, nil, nil, nil, nil, nil, nil])
 }
