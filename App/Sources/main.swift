@@ -18,10 +18,11 @@ let about = AboutPanel(build: Diagnostics.build) {
 let updater = SoftwareUpdater { error in
     Diagnostics.shared.log.add(AppEvent(title: "Update failed", message: error.localizedDescription, isError: true))
 }
+let help = HelpWindow(appName: "tbird")
 MainMenu.install(
     in: app, appName: "tbird", about: about, updateItem: updater?.menuItem(), appItems: [AppSettings.window.menuItem(), AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
     clipboardItems: Formats.clipboardItems(), editItems: [Shortcuts.menu.item()], voiceItems: VoiceMenu.items(),
-    helpItems: [HelpWindow(appName: "tbird").menuItem(), .separator(), Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
+    helpItems: [help.menuItem(), .separator(), Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )
 AppAppearance.apply()
 ShadingFix.shared.start()

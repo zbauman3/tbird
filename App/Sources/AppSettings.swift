@@ -1,3 +1,4 @@
+import HelpCenter
 import KeyMapping
 import SettingsWindow
 import SwiftUI
@@ -6,8 +7,10 @@ import SwiftUI
 @MainActor
 enum AppSettings {
     static let window = SettingsWindow(panes: [
-        SettingsPane(id: "voice", title: "Voice", symbol: "waveform") { VoiceSettings(models: .shared) },
-        SettingsPane(id: "shortcuts", title: "Shortcuts", symbol: "keyboard") { KeyMapSettings(map: Shortcuts.map, actions: Shortcuts.actions) },
+        SettingsPane(id: "voice", title: "Voice", symbol: "waveform", showHelp: { help.open(.voiceCommands) }) { VoiceSettings(models: .shared) },
+        SettingsPane(id: "shortcuts", title: "Shortcuts", symbol: "keyboard", showHelp: { help.open(.shortcutMode) }) {
+            KeyMapSettings(map: Shortcuts.map, actions: Shortcuts.actions)
+        },
     ])
 }
 

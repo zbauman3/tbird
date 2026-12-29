@@ -31,6 +31,12 @@ public final class HelpWindow: NSObject {
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// Opens the window with a certain article, such as from the help button of a settings page.
+    public func open(_ article: HelpArticle) {
+        show(nil)
+        (window?.contentViewController as? HelpViewController)?.model.chosen = article.id
+    }
+
     func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: HelpViewController(articles: articles))
         window.title = "\(appName) Help"

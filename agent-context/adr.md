@@ -109,6 +109,7 @@ All ways to zoom set `EditorViewController.zoom`, which remembers it. New window
 - **Help > tbird Help (⌘?)** opens one window. It stays beside the document, and voice keeps working in the document.
 - **The editor itself shows the articles.** `EditorSession` can be read-only: then `perform` and `canPerform` refuse everything that could change the document, so menus and the text view follow by themselves. Find, copy, zoom, and dark mode work as in documents.
 - **Articles are Markdown files,** because they are easy to write and to compare. Markdown cannot say how wide columns are, so `HelpArticle.all` does.
+- **Settings pages link to their article** with the round help button of macOS (`SettingsPane(showHelp:)`).
 - **Phrases in the article on voice are tested.** Each one has to be a listed wording, so it works without the language model.
 
 **Consequences:** A new article is a file and one line. Read-only documents can be used elsewhere. Whoever changes a voice command has to change the article, too, and the test only notices phrases that stopped working.

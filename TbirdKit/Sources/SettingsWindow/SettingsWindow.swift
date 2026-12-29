@@ -9,12 +9,15 @@ public struct SettingsPane {
     let title: String, symbol: String
     let content: AnyView
 
-    /// `symbol` is the name of an SF Symbol.
-    public init(id: String, title: String, symbol: String, @ViewBuilder content: () -> some View) {
+    /// `symbol` is the name of an SF Symbol. With `showHelp`, the page has the round help button of macOS in its corner.
+    public init(id: String, title: String, symbol: String, showHelp: (() -> Void)? = nil, @ViewBuilder content: () -> some View) {
         self.id = id
         self.title = title
         self.symbol = symbol
-        self.content = AnyView(content())
+        self.content = AnyView(VStack(alignment: .trailing, spacing: 0) {
+            content()
+            if let showHelp { HelpLink(action: showHelp).padding([.horizontal, .bottom], 20) }
+        })
     }
 }
 

@@ -18,6 +18,18 @@ private func panes() -> [SettingsPane] {
 }
 
 @MainActor
+@Test func theHelpButtonMakesRoomForItself() throws {
+    let name = "SettingsHelpTests", store = try #require(UserDefaults(suiteName: name))
+    defer { store.removePersistentDomain(forName: name) }
+    let pane = SettingsPane(id: "one", title: "One", symbol: "1.circle", showHelp: {}) { Color.clear.frame(width: 400, height: 150) }
+    let window = SettingsWindow(panes: [pane], store: store).makeWindow()
+    window.orderFront(nil)
+    defer { window.close() }
+    window.layoutIfNeeded()
+    #expect(window.contentLayoutRect.width == 400 && window.contentLayoutRect.height > 180)
+}
+
+@MainActor
 @Test func theWindowFitsThePageAndRemembersIt() throws {
     let name = "SettingsWindowTests", store = try #require(UserDefaults(suiteName: name))
     store.removePersistentDomain(forName: name)

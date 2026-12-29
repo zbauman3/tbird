@@ -4,7 +4,7 @@ import MarkdownFormat
 
 /// One text in the Help window.
 ///
-/// To add one, write a Markdown file in `Articles`, and list it in `all`. Its first line is the title, such as
+/// To add one, write a Markdown file in `Articles`, give it a name here, and list it in `all`. Its first line is the title, such as
 /// "# Voice Commands".
 public struct HelpArticle: Identifiable, Sendable {
     /// The name of the file, without its ending.
@@ -12,11 +12,13 @@ public struct HelpArticle: Identifiable, Sendable {
     public let title: String
     public let document: RichDocument
 
+    // What to do, what to say, and what else to know.
+    public static let voiceCommands = HelpArticle("voice-commands", columnWidths: [0.2, 0.36, 0.44])
+    // The key, its action, and what that does.
+    public static let shortcutMode = HelpArticle("shortcut-mode", columnWidths: [0.1, 0.43, 0.47])
+
     /// In the order of the list in the window.
-    public static let all = [
-        // What to do, what to say, and what else to know.
-        HelpArticle("voice-commands", columnWidths: [0.2, 0.36, 0.44]),
-    ]
+    public static let all = [voiceCommands, shortcutMode]
 
     /// `columnWidths` is the share that each column takes, for the tables with as many columns. Markdown cannot say that.
     private init(_ id: String, columnWidths: [Double] = []) {

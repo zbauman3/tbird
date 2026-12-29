@@ -32,6 +32,27 @@ import Testing
     }
 }
 
+/// Someone looks for exactly these names in the menu of actions.
+@MainActor
+@Test func everyActionInTheArticleOnShortcutsExists() throws {
+    let table = try #require(HelpArticle.shortcutMode.document.blocks.compactMap { if case .table(let table) = $0 { table } else { nil } }.first)
+    let actions = table.rows.dropFirst().map { $0[1].paragraphs.map(\.text).joined() }
+    #expect(actions.count == 8)
+    for action in actions { #expect(EditorAction.with(id: action.replacing(" > ", with: "/")) != nil, "\(action)") }
+}
+
+@MainActor
+@Test func theWindowOpensWithACertainArticle() throws {
+    let help = HelpWindow(appName: "tbird")
+    help.open(.shortcutMode)
+    let window = try #require(NSApplication.shared.windows.last { $0.contentViewController is HelpViewController })
+    defer { window.close() }
+    let controller = try #require(window.contentViewController as? HelpViewController)
+    #expect(window.isVisible && controller.reader?.session.document == HelpArticle.shortcutMode.document)
+    help.open(.voiceCommands)
+    #expect(controller.model.chosen == HelpArticle.voiceCommands.id)
+}
+
 @MainActor
 @Test func theWindowShowsTheChosenArticle() throws {
     let articles = ["One", "Two"].map { HelpArticle(id: $0, markdown: "# \($0)\n\nText of \($0).") }
