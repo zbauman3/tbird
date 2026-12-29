@@ -5,11 +5,13 @@ import EditorCore
 import EditorUI
 import Foundation
 import HTMLFormat
+import KeyMapping
 import LayaModel
 import MarkdownFormat
 import MCPServer
 import SpeechInput
 import SpokenText
+import SwiftUI
 import VoiceCommands
 import WordFormat
 
@@ -150,6 +152,80 @@ func measureLargeParts() {
     long.window.close()
 }
 measureLargeParts()
+
+/// Whole key presses, from the event to the screen, with and without shortcut mode.
+@MainActor
+func measureKeys() {
+    guard watch.isWanted("keys") else { return }
+    let test = TestWindow(document), editor = (test.window.contentViewController as! DocumentViewController).editor
+    func key(_ characters: String, _ code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
+        NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: test.window.windowNumber,
+            context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!
+    }
+    func press(_ event: NSEvent) {
+        test.window.sendEvent(event)
+        test.show()
+    }
+    let store = UserDefaults(suiteName: "Benchmark")!
+    store.removePersistentDomain(forName: "Benchmark")
+    defer { store.removePersistentDomain(forName: "Benchmark") }
+    let map = KeyMap(store: store), letter = key("a", 0), bold = key("b", 11), arrow = key("\u{F703}", 124, [.function, .numericPad])
+    // More than anyone will have, with the ones in use at the end.
+    for number in 0..<100 { map.add(KeyCombination(String(UnicodeScalar(0x4E00 + number)!), .command), action: "Edit/Undo") }
+    map.add(KeyCombination("b"), action: "Format/Font/Bold")
+
+    test.moveToMiddle()
+    watch.measure("keys: a letter, nothing in between", times: 40) { press(letter) }
+    // The same as in the app.
+    editor.interceptKey = { [weak editor] event in
+        switch map.meaning(of: event) {
+        case .usual: return false
+        case .nothing: return true
+        case .action(let id):
+            if let action = EditorAction.with(id: id) { editor?.perform(action) }
+            return true
+        }
+    }
+    test.moveToMiddle()
+    watch.measure("keys: a letter, shortcut mode off", times: 40) { press(letter) }
+    watch.measure("keys: an arrow, shortcut mode off", times: 40) { press(arrow) }
+    map.isOn = true
+    watch.measure("keys: an arrow, shortcut mode on", times: 40) { press(arrow) }
+    watch.measure("keys: a letter that does nothing", times: 40) { press(letter) }
+    test.perform(.selectUnit(.word, .next(1)))
+    watch.measure("keys: B for bold", times: 40) { press(bold) }
+    watch.measure("keys: bold from a menu", times: 40) { test.perform(.toggle(.bold)) }
+    watch.measure("keys: 1,000 look-ups among 101", times: 20) { for _ in 0..<1000 { _ = map.meaning(of: bold) } }
+    map.isOn = false
+    watch.measure("keys: 1,000 look-ups, shortcut mode off", times: 20) { for _ in 0..<1000 { _ = map.meaning(of: bold) } }
+    test.window.close()
+
+    let actions = EditorAction.all.map { KeyAction(id: $0.id, path: $0.path) }
+    var page: NSWindow?
+    func showPage() {
+        page?.layoutIfNeeded()
+        page?.displayIfNeeded()
+        CATransaction.flush()
+    }
+    watch.measure("keys: open the settings, with 101", times: 5) {
+        page = NSWindow(contentViewController: NSHostingController(rootView: KeyMapSettings(map: map, actions: actions)))
+        page?.isReleasedWhenClosed = false
+        page?.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        page?.orderBack(nil)
+        showPage()
+    }
+    var number = 0
+    watch.measure("keys: add one in the settings", times: 10) {
+        number += 1
+        map.add(KeyCombination(String(UnicodeScalar(0x5E00 + number)!)), action: "Edit/Undo")
+        // SwiftUI looks at changes when the run loop goes around.
+        RunLoop.main.run(until: .now)
+        showPage()
+    }
+    page?.close()
+}
+measureKeys()
 
 func measureMemory() {
     guard watch.isWanted("memory") else { return }

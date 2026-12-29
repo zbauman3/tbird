@@ -56,7 +56,7 @@ let package = Package(
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
         .executableTarget(name: "Benchmark", dependencies: [
             "EditorCore", "EditorUI", "WordFormat", "MarkdownFormat", "HTMLFormat", "DocumentTools", "MCPServer", "SpeechInput", "SpokenText", "VoiceCommands",
-            "LayaModel", "DiagnosticLog",
+            "LayaModel", "DiagnosticLog", "KeyMapping",
         ], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
         .testTarget(name: "BarControlsTests", dependencies: ["BarControls"]),

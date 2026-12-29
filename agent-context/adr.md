@@ -30,6 +30,8 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 - **Before the text:** `EditorViewController.interceptKey` offers each key press before the text view, the input methods, and the menu bar get it. This only happens while the text has the keyboard. The box for the font, sheets, and Settings always type.
 - **Actions:** `EditorAction.all` is made from the lists that the menus use, so there is no second list of commands. An ID is the names of the menus and the item. `SavedActions.txt` in the tests has every ID, and a test fails when one is gone, because people saved it. `App/Sources/Shortcuts.swift` adds the actions for voice, and connects everything.
 
+**Speed:** Measured with `benchmark only=keys`, in a document of 60,000 words. Typing takes about 3 ms per letter, with or without this. Finding what a key does takes 0.005 ms among 101 mappings, so it needs no index. An ignored key takes 0.01 ms, and a mapped one as long as its menu item.
+
 **Consequences:** A new item in a menu of editor commands can be mapped right away. Dictation still writes in this mode, because nobody presses a key for it.
 
 ## ADR-0053: A Settings window

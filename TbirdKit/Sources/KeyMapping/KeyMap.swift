@@ -73,6 +73,14 @@ public final class KeyMap {
 
     // MARK: Changes
 
+    /// Adds a mapping, unless the keys do something already.
+    @discardableResult
+    public func add(_ keys: KeyCombination, action: String) -> Bool {
+        guard !mappings.contains(where: { $0.press == keys }) else { return false }
+        mappings.append(KeyMapping(press: keys, action: action))
+        return true
+    }
+
     /// Adds an empty mapping at the end.
     func add() -> KeyMapping.ID {
         let new = KeyMapping()

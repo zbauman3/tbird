@@ -42,9 +42,7 @@ struct KeyMapTests {
     }
 
     private func add(_ press: KeyCombination, _ action: String) {
-        let id = map.add()
-        #expect(map.set(press, for: id) == nil)
-        map.set(action, for: id)
+        #expect(map.add(press, action: action) && !map.add(press, action: "Something Else"))
     }
 
     @Test func keysOnlyRunActionsWhileItIsOn() throws {
