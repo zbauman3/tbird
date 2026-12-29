@@ -58,6 +58,7 @@ The microphone, the engine, knowing when a phrase has ended, and all of dictatio
 - [ ] Is Apple's option for atypical speech (`atypicalSpeech`) useful? Only the dictation recognizer has it
 - [ ] A way to write the name of a mark as a word when tbird takes it for the mark, such as "that long period was hard"
 - [ ] Place a mark elsewhere in one command, such as "add a comma after the last word". For now: "go to…", then "comma"
+- [ ] Delete a mark by its name. "Delete the period" deletes the character before the cursor, whatever it is. It should find the nearest one before the cursor, or refuse
 - [ ] Keep listening when the microphone changes, for example when headphones are plugged in. Now it stops and says so
 - [ ] Show progress when macOS has to download its speech files first
 - [ ] Should listening follow the user to another document? Now only one document hears the microphone
