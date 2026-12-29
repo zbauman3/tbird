@@ -20,7 +20,7 @@ let updater = SoftwareUpdater { error in
 }
 MainMenu.install(
     in: app, appName: "tbird", about: about, updateItem: updater?.menuItem(), appItems: [AppSettings.window.menuItem(), AssistantAccess.shared.menuItem()], exportItems: Formats.exportItems(), shareItems: Formats.shareItems(),
-    clipboardItems: Formats.clipboardItems(), voiceItems: VoiceMenu.items(),
+    clipboardItems: Formats.clipboardItems(), editItems: [Shortcuts.menu.item()], voiceItems: VoiceMenu.items(),
     helpItems: [HelpWindow(appName: "tbird").menuItem(), .separator(), Diagnostics.shared.exportItem()], developerItems: DeveloperTools.shared.items()
 )
 AppAppearance.apply()

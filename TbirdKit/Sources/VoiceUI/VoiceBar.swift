@@ -52,14 +52,16 @@ public struct VoiceBar: View {
 }
 
 /// Turns the microphone on and off, pauses it, and switches between dictation and commands. For a bar of controls, and
-/// as big as the others there.
-public struct VoiceControls: View {
+/// as big as the others there. `others` are controls for something else that belong in the same group.
+public struct VoiceControls<Others: View>: View {
     @Bindable var voice: VoiceSession
     let toggleMicrophone: () -> Void
+    let others: Others
 
-    public init(voice: VoiceSession, toggleMicrophone: @escaping () -> Void) {
+    public init(voice: VoiceSession, toggleMicrophone: @escaping () -> Void, @ViewBuilder others: () -> Others = EmptyView.init) {
         self.voice = voice
         self.toggleMicrophone = toggleMicrophone
+        self.others = others()
     }
 
     public var body: some View {
@@ -81,6 +83,7 @@ public struct VoiceControls: View {
             .help(voice.isPaused ? "Resume listening" : "Pause listening")
             .disabled(!voice.isMicrophoneOn)
             BarSwitch("Voice mode", selection: $voice.mode, choice(.dictation), choice(.command))
+            others
         }
         .fixedSize()
     }

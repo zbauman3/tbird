@@ -11,12 +11,12 @@ public enum MainMenu {
     ///
     /// `updateItem` goes right below the About item, and `appItems` in a group of their own after it.
     /// The app adds items for the formats it knows: `exportItems` and `shareItems` fill menus in
-    /// File, and `clipboardItems` go below Paste. `helpItems` go in Help, and `developerItems` in
+    /// File, and `clipboardItems` go below Paste, and `editItems` at the end of Edit. `helpItems` go in Help, and `developerItems` in
     /// Help > Developer Tools.
     /// `about` replaces the action of the About item.
     public static func install(
         in app: NSApplication, appName: String, about: AboutPanel? = nil, updateItem: NSMenuItem? = nil, appItems: [NSMenuItem] = [],
-        exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [],
+        exportItems: [NSMenuItem] = [], shareItems: [NSMenuItem] = [], clipboardItems: [NSMenuItem] = [], editItems: [NSMenuItem] = [],
         voiceItems: [NSMenuItem] = [], helpItems: [NSMenuItem] = [], developerItems: [NSMenuItem] = []
     ) {
         let services = NSMenu(title: "Services")
@@ -95,7 +95,7 @@ public enum MainMenu {
             .separator(),
             item("Link…", #selector(EditorViewController.editLink(_:)), "k"),
             CommandList.Item(title: "Remove Link", job: .command(.setLink(nil))).menuItem(),
-        ])
+        ] + (editItems.isEmpty ? [] : [.separator()] + editItems))
         let viewMenu = NSMenu("View", [
             item("Actual Size", #selector(EditorViewController.zoomToActualSize(_:)), "0"),
             item("Zoom In", #selector(EditorViewController.zoomIn(_:)), ">"),

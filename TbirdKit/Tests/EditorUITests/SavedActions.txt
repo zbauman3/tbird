@@ -1,0 +1,163 @@
+Edit/Undo
+Edit/Redo
+Edit/Cut
+Edit/Copy/With Styles
+Edit/Copy/Without Styles
+Edit/Copy/Styles Only
+Edit/Paste/With Styles
+Edit/Paste/Without Styles
+Edit/Paste/With Destination Styles
+Edit/Paste/Styles Only
+Edit/Delete/Character Before
+Edit/Delete/Character After
+Edit/Delete/Word Before
+Edit/Delete/Word After
+Edit/Link…
+Edit/Remove Link
+Edit/Word Count
+Move/Back One Character
+Move/Forward One Character
+Move/Back One Word
+Move/Forward One Word
+Move/Up One Line
+Move/Down One Line
+Move/Back One Paragraph
+Move/Forward One Paragraph
+Move/Previous Heading
+Move/Next Heading
+Move/Start of Document
+Move/End of Document
+Select/Word
+Select/Sentence
+Select/Paragraph
+Select/Everything
+Select/Nothing
+Select/Extend/Back One Character
+Select/Extend/Forward One Character
+Select/Extend/Back One Word
+Select/Extend/Forward One Word
+Select/Extend/Up One Line
+Select/Extend/Down One Line
+Format/Font/Bold
+Format/Font/Italic
+Format/Font/Underline
+Format/Font/Strikethrough
+Format/Font/Baseline/Superscript
+Format/Font/Baseline/Subscript
+Format/Text Color/Automatic
+Format/Text Color/Red
+Format/Text Color/Orange
+Format/Text Color/Yellow
+Format/Text Color/Green
+Format/Text Color/Teal
+Format/Text Color/Blue
+Format/Text Color/Purple
+Format/Text Color/Pink
+Format/Text Color/Brown
+Format/Text Color/Gray
+Format/Text Color/Black
+Format/Text Color/White
+Format/Text Color/Show Colors
+Format/Highlight/None
+Format/Highlight/Yellow
+Format/Highlight/Green
+Format/Highlight/Blue
+Format/Highlight/Pink
+Format/Highlight/Orange
+Format/Highlight/Purple
+Format/Highlight/Red
+Format/Highlight/Gray
+Format/Paragraph Style/Normal Text
+Format/Paragraph Style/Title
+Format/Paragraph Style/Subtitle
+Format/Paragraph Style/Heading 1
+Format/Paragraph Style/Heading 2
+Format/Paragraph Style/Heading 3
+Format/Paragraph Style/Heading 4
+Format/Paragraph Style/Heading 5
+Format/Paragraph Style/Heading 6
+Format/Alignment/Align Left
+Format/Alignment/Center
+Format/Alignment/Align Right
+Format/Alignment/Justify
+Format/Alignment/Increase Indent
+Format/Alignment/Decrease Indent
+Format/Spacing/Single
+Format/Spacing/1.15
+Format/Spacing/1.5
+Format/Spacing/Double
+Format/Spacing/Custom Line Spacing…
+Format/Spacing/Automatic Space Before
+Format/Spacing/No Space Before
+Format/Spacing/Custom Space Before…
+Format/Spacing/Automatic Space After
+Format/Spacing/No Space After
+Format/Spacing/Custom Space After…
+Format/List/Bulleted List
+Format/List/Numbered List
+Format/List/Checklist
+Format/List/Mark as Checked
+Format/List/Bullet Color/Automatic
+Format/List/Bullet Color/Red
+Format/List/Bullet Color/Orange
+Format/List/Bullet Color/Yellow
+Format/List/Bullet Color/Green
+Format/List/Bullet Color/Teal
+Format/List/Bullet Color/Blue
+Format/List/Bullet Color/Purple
+Format/List/Bullet Color/Pink
+Format/List/Bullet Color/Brown
+Format/List/Bullet Color/Gray
+Format/List/Bullet Color/Black
+Format/List/Bullet Color/White
+Format/Capitalization/Make Uppercase
+Format/Capitalization/Make Lowercase
+Format/Capitalization/Make Title Case
+Format/Copy Styles
+Format/Paste Styles
+Format/Clear Styles
+Table/Insert Table…
+Table/Add Row Above
+Table/Add Row Below
+Table/Add Column Before
+Table/Add Column After
+Table/Delete Rows
+Table/Delete Columns
+Table/Delete Table
+Table/Make Columns the Same Width
+Table/Row Height…
+Table/Cell Color/None
+Table/Cell Color/Yellow
+Table/Cell Color/Green
+Table/Cell Color/Blue
+Table/Cell Color/Pink
+Table/Cell Color/Orange
+Table/Cell Color/Purple
+Table/Cell Color/Red
+Table/Cell Color/Gray
+Table/Border Color/Automatic
+Table/Border Color/Red
+Table/Border Color/Orange
+Table/Border Color/Yellow
+Table/Border Color/Green
+Table/Border Color/Teal
+Table/Border Color/Blue
+Table/Border Color/Purple
+Table/Border Color/Pink
+Table/Border Color/Brown
+Table/Border Color/Gray
+Table/Border Color/Black
+Table/Border Color/White
+Table/Border Width/None
+Table/Border Width/Thin
+Table/Border Width/Medium
+Table/Border Width/Thick
+Table/Cell Padding/Small
+Table/Cell Padding/Normal
+Table/Cell Padding/Large
+Table/Vertical Alignment/Top
+Table/Vertical Alignment/Middle
+Table/Vertical Alignment/Bottom
+View/Zoom In
+View/Zoom Out
+View/Actual Size

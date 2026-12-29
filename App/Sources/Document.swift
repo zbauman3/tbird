@@ -2,6 +2,7 @@ import AppKit
 import AppleSpeech
 import EditorCore
 import EditorUI
+import KeyMapping
 import SpeechInput
 import UniformTypeIdentifiers
 import VoiceCommands
@@ -60,8 +61,9 @@ final class Document: NSDocument {
         let window = NSWindow(contentViewController: content)
         window.styleMask.insert(.fullSizeContentView)
         let bar = FormatBarController(editor: content.editor) { [weak self, voice] in
-            VoiceControls(voice: voice) { self?.toggleListening(nil) }
+            VoiceControls(voice: voice) { self?.toggleListening(nil) } others: { KeyModeToggle(map: Shortcuts.map) }
         }
+        Shortcuts.follow(content.editor, of: self)
         bar.add(to: window)
         window.setContentSize(NSSize(width: FormatBarController.usualWidth, height: 720))
         window.center()

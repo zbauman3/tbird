@@ -24,6 +24,7 @@ let package = Package(
         .library(name: "HelpCenter", targets: ["HelpCenter"]),
         .library(name: "SoftwareUpdate", targets: ["SoftwareUpdate"]),
         .library(name: "SettingsWindow", targets: ["SettingsWindow"]),
+        .library(name: "KeyMapping", targets: ["KeyMapping"]),
         .executable(name: "voice-model", targets: ["VoiceModelTool"]),
         .executable(name: "benchmark", targets: ["Benchmark"]),
     ],
@@ -51,6 +52,7 @@ let package = Package(
         .target(name: "HelpCenter", dependencies: ["EditorCore", "EditorUI", "MarkdownFormat"], resources: [.copy("Articles")]),
         .target(name: "SoftwareUpdate", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
         .target(name: "SettingsWindow"),
+        .target(name: "KeyMapping", dependencies: ["BarControls"]),
         .executableTarget(name: "VoiceModelTool", dependencies: ["VoiceCommands", "Decisions", "LayaModel"]),
         .executableTarget(name: "Benchmark", dependencies: [
             "EditorCore", "EditorUI", "WordFormat", "MarkdownFormat", "HTMLFormat", "DocumentTools", "MCPServer", "SpeechInput", "SpokenText", "VoiceCommands",
@@ -58,7 +60,7 @@ let package = Package(
         ], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "EditorCoreTests", dependencies: ["EditorCore"]),
         .testTarget(name: "BarControlsTests", dependencies: ["BarControls"]),
-        .testTarget(name: "EditorUITests", dependencies: ["EditorUI", "EditorCore"]),
+        .testTarget(name: "EditorUITests", dependencies: ["EditorUI", "EditorCore"], exclude: ["SavedActions.txt"]),
         .testTarget(name: "WordFormatTests", dependencies: ["WordFormat", "EditorCore"]),
         .testTarget(name: "MarkdownFormatTests", dependencies: ["MarkdownFormat", "EditorCore"]),
         .testTarget(name: "HTMLFormatTests", dependencies: ["HTMLFormat", "EditorCore"]),
@@ -74,6 +76,7 @@ let package = Package(
         .testTarget(name: "HelpCenterTests", dependencies: ["HelpCenter", "EditorCore", "EditorUI", "VoiceCommands"]),
         .testTarget(name: "SoftwareUpdateTests", dependencies: ["SoftwareUpdate"]),
         .testTarget(name: "SettingsWindowTests", dependencies: ["SettingsWindow"]),
+        .testTarget(name: "KeyMappingTests", dependencies: ["KeyMapping"]),
         .testTarget(name: "VoiceUITests", dependencies: ["VoiceUI", "VoiceCommands", "DiagnosticLog", "Decisions", "EditorCore", "SpeechInput"]),
     ],
     swiftLanguageModes: [.v6]

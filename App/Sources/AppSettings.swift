@@ -1,3 +1,4 @@
+import KeyMapping
 import SettingsWindow
 import SwiftUI
 
@@ -6,6 +7,7 @@ import SwiftUI
 enum AppSettings {
     static let window = SettingsWindow(panes: [
         SettingsPane(id: "voice", title: "Voice", symbol: "waveform") { VoiceSettings(models: .shared) },
+        SettingsPane(id: "shortcuts", title: "Shortcuts", symbol: "keyboard") { KeyMapSettings(map: Shortcuts.map, actions: Shortcuts.actions) },
     ])
 }
 
@@ -26,7 +28,7 @@ private struct VoiceSettings: View {
         }
         .formStyle(.grouped)
         .scrollDisabled(true)
-        .frame(width: 520)
+        .frame(width: 580)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

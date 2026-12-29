@@ -236,6 +236,8 @@ final class EditorTextView: NSTextView {
 
     // Extensions cannot store anything. Only the file named here uses these.
 
+    /// EditorTextView+Keys
+    var interceptKey: (NSEvent) -> Bool = { _ in false }
     /// EditorTextView+Mouse
     var press: MousePress?
     /// EditorTextView+Composing

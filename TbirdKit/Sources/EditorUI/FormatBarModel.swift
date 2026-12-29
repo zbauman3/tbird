@@ -122,16 +122,7 @@ final class FormatBarModel {
 
     func canRun(_ item: CommandList.Item) -> Bool {
         _ = openings
-        switch item.job {
-        case .command(let command): return session.canPerform(command)
-        case .action(let action):
-            let menuItem = NSMenuItem(title: item.title, action: action, keyEquivalent: "")
-            return switch target(for: action) {
-            case let target as any NSMenuItemValidation: target.validateMenuItem(menuItem)
-            case let target as any NSUserInterfaceValidations: target.validateUserInterfaceItem(menuItem)
-            case let target: target != nil
-            }
-        }
+        return editor?.canRun(item) ?? false
     }
 
     // MARK: Actions
@@ -156,7 +147,7 @@ final class FormatBarModel {
 
     func run(_ action: Selector) {
         editor?.focusText()
-        NSApp.sendAction(action, to: target(for: action), from: nil)
+        editor?.run(action)
     }
 
     // These return what the box should show then, which is the old value if the new one makes no sense.
@@ -199,11 +190,5 @@ final class FormatBarModel {
     /// The boxes also send what they already show, and then the text keeps following its style.
     private func change(_ change: TextFormatChange) {
         if !session.isVisible(change) { session.perform(.formatText(change)) }
-    }
-
-    /// Always this window's document, even while a control in the bar has the keyboard.
-    private func target(for action: Selector) -> AnyObject? {
-        let candidates: [NSResponder?] = [editor?.textView, editor, NSApp]
-        return candidates.lazy.compactMap { $0 }.first { $0.responds(to: action) }
     }
 }

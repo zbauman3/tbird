@@ -17,6 +17,21 @@ Completed work and settled decisions, moved here from [backlog.md](backlog.md). 
 
 -->
 
+## ADR-0054: Shortcut mode runs actions with single keys
+
+- **Date:** 2026-12-29
+- **Status:** Accepted
+
+**Context:** Pressing one key is much easier than typing or than holding several keys. People want to choose keys for what they do often, and need a mode in which those keys do not type.
+
+**Decision:** In shortcut mode, a key does what the user mapped it to, or nothing if it would only write something. Return, Tab, Delete, the arrows, and the usual shortcuts still work, unless they are mapped. Mapped keys only count in this mode, so mapping Command-S never takes saving away for good. The mode is separate from voice and its two modes, counts for all windows, and is off whenever tbird starts, so that nobody finds a keyboard that seems broken. The button is beside the voice mode switch, and Edit > Shortcut Mode (Option-Command-K) does the same. Settings > Shortcuts has the list.
+
+- **Keys:** `KeyMapping` holds the mappings, the mode, and the settings page, and says what a key press means. It knows actions only by ID and name. Keys are remembered by what they type without modifier keys, so they follow the keyboard layout.
+- **Before the text:** `EditorViewController.interceptKey` offers each key press before the text view, the input methods, and the menu bar get it. This only happens while the text has the keyboard. The box for the font, sheets, and Settings always type.
+- **Actions:** `EditorAction.all` is made from the lists that the menus use, so there is no second list of commands. An ID is the names of the menus and the item. `SavedActions.txt` in the tests has every ID, and a test fails when one is gone, because people saved it. `App/Sources/Shortcuts.swift` adds the actions for voice, and connects everything.
+
+**Consequences:** A new item in a menu of editor commands can be mapped right away. Dictation still writes in this mode, because nobody presses a key for it.
+
 ## ADR-0053: A Settings window
 
 - **Date:** 2026-12-29

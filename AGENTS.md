@@ -68,6 +68,7 @@ A thin app target sits on top of a local Swift package. Each module has its own 
 - `VoiceUI`: the microphone and pause buttons, the voice mode switch, the status bar, and the developer tools Simulate Speech and Debug Log. `VoiceRecorder` writes what voice reports into the log
 - `HelpCenter`: the window of Help > tbird Help, and its articles, which are Markdown files in `Articles/`. `HelpArticle.all` lists them (ADR-0048)
 - `SettingsWindow`: the window of tbird > Settings…, made from a list of pages. Knows nothing about them. Only `App/Sources/AppSettings.swift` knows which pages exist (ADR-0053)
+- `KeyMapping`: shortcut mode, in which keys run actions that the user chose instead of typing, and its settings page. Knows nothing about tbird. `App/Sources/Shortcuts.swift` connects it (ADR-0054)
 - `SoftwareUpdate`: finds and installs new versions with Sparkle. Knows nothing about tbird
 
 - `Benchmark`: a command line program that measures the speed of everything above
