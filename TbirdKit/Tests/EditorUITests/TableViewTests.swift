@@ -82,9 +82,10 @@ private func longTable() throws -> (EditorSession, EditorViewController, EditorT
     return (session, controller, view)
 }
 
-/// Whatever is left out while a part of a table is drawn must not be missing.
+/// Whatever is left out while a part of a table is drawn must not be missing. Scrolling slowly draws thin parts, and some of
+/// those have no text.
 @MainActor
-@Test func aPartOfATableLooksLikeThatPartOfAllOfIt() throws {
+@Test(arguments: [(2, 5), (9, 31), (90, 61)]) func aPartOfATableLooksLikeThatPartOfAllOfIt(partHeight: Int, step: Int) throws {
     let (session, controller, view) = try longTable()
     session.perform(.select(40..<900))
     func draw(_ rect: NSRect) throws -> NSBitmapImageRep {
@@ -98,10 +99,10 @@ private func longTable() throws -> (EditorSession, EditorViewController, EditorT
     let height = view.bounds.height.rounded(.down), all = try draw(NSRect(x: 0, y: 0, width: 640, height: height))
     let rowLength = all.bytesPerRow, whole = try #require(all.bitmapData)
     #expect(Set(UnsafeBufferPointer(start: whole, count: rowLength * Int(height))).count > 10, "There has to be something to compare")
-    for y in stride(from: 0, to: height - 90, by: 61) {
-        let part = try draw(NSRect(x: 0, y: y, width: 640, height: 90))
+    for y in stride(from: 0, to: Int(height) - partHeight, by: step) {
+        let part = try draw(NSRect(x: 0, y: y, width: 640, height: partHeight))
         #expect(part.bytesPerRow == rowLength)
-        #expect(memcmp(part.bitmapData, whole + Int(y) * rowLength, rowLength * 90) == 0, "At \(y)")
+        #expect(memcmp(part.bitmapData, whole + y * rowLength, rowLength * partHeight) == 0, "At \(y)")
     }
     withExtendedLifetime(controller) {}
 }
