@@ -89,7 +89,6 @@ final class Document: NSDocument {
         session.replaceDocument(document)
         importedName = name
         displayName = name
-        invalidateRestorableState()
         updateChangeCount(.changeDone)
     }
 
@@ -111,18 +110,33 @@ final class Document: NSDocument {
         close()
     }
 
-    // An imported document keeps its name until it is saved, even if the app is reopened first.
+    // An imported document keeps its name until it is saved, even if the app quits or crashes first. The name is
+    // attached to the file that macOS keeps unsaved changes in, because that file always comes back.
 
-    override func encodeRestorableState(with coder: NSCoder) {
-        super.encodeRestorableState(with: coder)
-        if fileURL == nil { coder.encode(importedName, forKey: "ImportedName") }
+    private static let importedNameAttribute = "com.zbauman3.tbird.imported-name"
+
+    override func write(to url: URL, ofType typeName: String, for operation: NSDocument.SaveOperationType, originalContentsURL: URL?) throws {
+        try super.write(to: url, ofType: typeName, for: operation, originalContentsURL: originalContentsURL)
+        if operation == .autosaveElsewhereOperation, let importedName { url.setExtendedAttribute(Self.importedNameAttribute, to: importedName) }
     }
 
+    override func read(from url: URL, ofType typeName: String) throws {
+        try super.read(from: url, ofType: typeName)
+        guard let name = url.extendedAttribute(Self.importedNameAttribute) else { return }
+        MainActor.assumeIsolated {
+            importedName = name
+            displayName = name
+        }
+    }
+
+    /// Versions up to 0.2.1 kept the name in the state of the window.
     override func restoreState(with coder: NSCoder) {
         super.restoreState(with: coder)
-        if fileURL == nil, let name = coder.decodeObject(of: NSString.self, forKey: "ImportedName") {
+        if fileURL == nil, importedName == nil, let name = coder.decodeObject(of: NSString.self, forKey: "ImportedName") {
             importedName = name as String
             displayName = importedName
+            // Nothing may change before the next time.
+            autosavedContentsFileURL?.setExtendedAttribute(Self.importedNameAttribute, to: name as String)
         }
     }
 
@@ -257,5 +271,20 @@ final class Document: NSDocument {
             savedUnfinishedText = nil
             unfinishedChanges = 0
         }
+    }
+}
+
+/// Small pieces of text that belong to a file, but not to its contents.
+extension URL {
+    fileprivate func setExtendedAttribute(_ name: String, to value: String) {
+        let data = Array(value.utf8)
+        setxattr(path(percentEncoded: false), name, data, data.count, 0, 0)
+    }
+
+    fileprivate func extendedAttribute(_ name: String) -> String? {
+        let path = path(percentEncoded: false), size = getxattr(path, name, nil, 0, 0, 0)
+        guard size > 0 else { return nil }
+        var data = [UInt8](repeating: 0, count: size)
+        return getxattr(path, name, &data, size, 0, 0) == size ? String(decoding: data, as: UTF8.self) : nil
     }
 }
