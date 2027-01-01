@@ -67,4 +67,11 @@ Switching modes, showing the current state and what was heard, and correcting mi
 
 - [ ] Are the ways to switch modes good enough? There are phrases, a toolbar switch, and a menu.
 - [ ] How does the app show the current state, what it heard, and what it is about to do? The first version has a bar below the text.
+- [ ] Play short sounds when voice changes state, so that nobody has to look at the screen to know. Each of these needs a sound that is easy to tell from the others:
+  - Dictation mode starts
+  - Command mode starts
+  - A command failed
+  - Listening is paused
+  - Listening resumes
+  - To decide: whether they can be turned off in Settings > Voice, and how to keep the microphone from hearing them as speech
 - [ ] How does the user correct a mistake?
